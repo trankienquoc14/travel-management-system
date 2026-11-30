@@ -372,31 +372,31 @@ const HomePage = () => {
     const heroSlides = [
         {
             id: 1,
-            image: 'https://images.unsplash.com/photo-1540206395-68808572332f?q=80&w=2000',
-            badge: '🌟 VietTravel ERP — Thương Hiệu Du Lịch Hàng Đầu 2026',
+            image: '/banners/banner-phuquoc.webp',
+            badge: '🌅 Phú Quốc — Thiên Đường Đảo Ngọc Hoàng Hôn',
             title: 'Hành Trình Trong Mơ, Kỷ Niệm Vô Giá',
-            subtitle: 'Trải nghiệm tour du lịch trọn gói cao cấp, tự thiết kế lịch trình và nhận ưu đãi độc bản.'
+            subtitle: 'Khám phá Thị trấn Hoàng Hôn Sunset Town, Cầu Hôn biểu tượng và nghỉ dưỡng biển đảo đẳng cấp.'
         },
         {
             id: 2,
-            image: 'https://images.unsplash.com/photo-1528127269322-539801943592?q=80&w=2000',
-            badge: '🛳️ Nghỉ dưỡng du thuyền 5 sao thượng hạng',
-            title: 'Vịnh Hạ Long — Kỳ Quan Thiên Nhiên Thế Giới',
-            subtitle: 'Thưởng ngoạn cảnh sắc kỳ vĩ trên du thuyền 5 sao cùng dịch vụ ẩm thực đẳng cấp.'
+            image: '/banners/banner-danang.jpg',
+            badge: '🌉 Cầu Vàng Bà Nà Hills — Biểu Tượng Du Lịch Quốc Tế',
+            title: 'Đà Nẵng & Tuyệt Tác Cầu Vàng Giữa Mây Trời',
+            subtitle: 'Dạo bước trên cây cầu lụa vàng giữa đôi bàn tay khổng lồ và chiêm ngưỡng cảnh sắc non nước kỳ vĩ.'
         },
         {
             id: 3,
-            image: 'https://images.unsplash.com/photo-1542314831-c6a4d14d8373?q=80&w=2000',
-            badge: '🏔️ Chinh phục đỉnh núi Fansipan mờ sương',
-            title: 'Sapa Nóc Nhà Đông Dương — Bản Sắc Vùng Cao',
-            subtitle: 'Tận hưởng không khí vùng cao trong lành, bản làng thanh bình và những mùa hoa rực rỡ.'
+            image: '/banners/banner-ninhbinh.webp',
+            badge: '🚣 Tràng An — Di Sản Văn Hóa & Thiên Nhiên Thế Giới',
+            title: 'Ninh Bình Non Nước Hữu Tình & Bến Thuyền Lễ Hội',
+            subtitle: 'Xuôi dòng sông ngọc bích khám phá hang động kỳ ảo, danh lam cổ tự và cảnh sắc non bồng.'
         },
         {
             id: 4,
-            image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?q=80&w=2000',
-            badge: '🎆 Di sản thế giới UNESCO Miền Trung',
-            title: 'Đà Nẵng & Phố Cổ Hội An Lung Linh Về Đêm',
-            subtitle: 'Đón bình minh bãi biển Mỹ Khê, dạo bước qua rặng đèn lồng cổ kính và những cây cầu biểu tượng.'
+            image: '/banners/banner-tayninh.webp',
+            badge: '⛰️ Nóc Nhà Nam Bộ — Đỉnh Núi Bà Đen Linh Thiêng',
+            title: 'Tây Ninh Chinh Phục Núi Bà & Tượng Phật Kỷ Lục',
+            subtitle: 'Chiêm bái Đại tượng Phật Bà Tây Bổ Đà Sơn trong ánh hoàng hôn rực rỡ trên đỉnh núi cao 986m.'
         }
     ];
 
