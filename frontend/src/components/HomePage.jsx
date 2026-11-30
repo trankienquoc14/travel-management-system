@@ -393,10 +393,10 @@ const HomePage = () => {
         },
         {
             id: 4,
-            image: '/banners/banner-tayninh.jpg',
-            badge: '⛰️ Nóc Nhà Nam Bộ — Đỉnh Núi Bà Đen Linh Thiêng',
-            title: 'Tây Ninh Chinh Phục Núi Bà & Tượng Phật Kỷ Lục',
-            subtitle: 'Chiêm bái Đại tượng Phật Bà Tây Bổ Đà Sơn, ngắm nhìn toàn cảnh mây trời và vườn hoa rực rỡ trên đỉnh núi cao 986m.'
+            image: '/banners/banner-mientay.webp',
+            badge: '🚣 Miền Tây Sông Nước — Mùa Nước Nổi Hữu Tình',
+            title: 'Mộc Mạc Miền Tây & Sắc Màu Hoa Súng Mùa Nước Nổi',
+            subtitle: 'Khám phá nét đẹp bình dị phương Nam, len lỏi qua những dòng kênh xanh và trải nghiệm văn hóa sông nước độc đáo.'
         }
     ];
 
