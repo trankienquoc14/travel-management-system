@@ -386,10 +386,10 @@ const HomePage = () => {
         },
         {
             id: 3,
-            image: '/banners/banner-ninhbinh.webp',
-            badge: '🚣 Tràng An — Di Sản Văn Hóa & Thiên Nhiên Thế Giới',
-            title: 'Ninh Bình Non Nước Hữu Tình & Bến Thuyền Lễ Hội',
-            subtitle: 'Xuôi dòng sông ngọc bích khám phá hang động kỳ ảo, danh lam cổ tự và cảnh sắc non bồng.'
+            image: '/banners/banner-sapa.jpg',
+            badge: '🏔️ Chinh Phục Đỉnh Fansipan — Nóc Nhà Đông Dương',
+            title: 'Sapa Kỳ Vĩ Giữa Biển Mây Hoàng Liên Sơn',
+            subtitle: 'Chạm tay vào cột mốc 3.143m kiêu hãnh giữa biển mây bồng bềnh và chiêm ngưỡng cảnh sắc đại ngàn Tây Bắc.'
         },
         {
             id: 4,
