@@ -454,13 +454,15 @@ const HomePage = () => {
                                         backgroundImage: `url("${slide.image}")`,
                                         backgroundSize: 'cover', backgroundPosition: 'center',
                                         width: '100%', height: '100%',
-                                        transform: isActive ? 'scale(1.05)' : 'scale(1)',
-                                        transition: 'transform 6s ease-out'
+                                        transform: isActive ? 'scale(1.025)' : 'scale(1)',
+                                        transition: 'transform 6s ease-out',
+                                        imageRendering: '-webkit-optimize-contrast',
+                                        filter: 'contrast(1.08) saturate(1.12) brightness(1.04)'
                                     }}
                                 />
                                 <div className="hero-gradient-overlay" style={{
                                     position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
-                                    background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%)'
+                                    background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.05) 40%, rgba(15, 23, 42, 0.55) 100%)'
                                 }} />
                                 
                                 <div className="hero-content-box" style={{
@@ -471,14 +473,15 @@ const HomePage = () => {
                                         background: 'rgba(255, 255, 255, 0.2)', backdropFilter: 'blur(8px)',
                                         color: '#ffffff', fontSize: '13px', fontWeight: '800', padding: '6px 16px',
                                         borderRadius: '20px', border: '1px solid rgba(255,255,255,0.3)',
-                                        display: 'inline-block', marginBottom: '16px'
+                                        display: 'inline-block', marginBottom: '16px',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
                                     }}>
                                         {slide.badge}
                                     </span>
-                                    <h1 style={{ fontSize: '38px', fontWeight: '900', letterSpacing: '-0.5px', lineHeight: '1.25', marginBottom: '12px' }}>
+                                    <h1 style={{ fontSize: '38px', fontWeight: '900', letterSpacing: '-0.5px', lineHeight: '1.25', marginBottom: '12px', textShadow: '0 2px 14px rgba(0, 0, 0, 0.8), 0 4px 30px rgba(0, 0, 0, 0.6)' }}>
                                         {slide.title}
                                     </h1>
-                                    <p style={{ fontSize: '16px', color: '#e2e8f0', fontWeight: '500', maxWidth: '680px', margin: '0 auto' }}>
+                                    <p style={{ fontSize: '16px', color: '#f8fafc', fontWeight: '500', maxWidth: '680px', margin: '0 auto', textShadow: '0 2px 8px rgba(0, 0, 0, 0.85)' }}>
                                         {slide.subtitle}
                                     </p>
                                 </div>

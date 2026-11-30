@@ -584,10 +584,10 @@ body {
     transform: scale(1) translate(0, 0);
   }
   50% {
-    transform: scale(1.08) translate(-1%, -1%);
+    transform: scale(1.025) translate(-0.5%, -0.5%);
   }
   100% {
-    transform: scale(1.15) translate(1%, 0);
+    transform: scale(1.01) translate(0.5%, 0);
   }
 }
 
@@ -624,10 +624,12 @@ body {
   background-size: cover;
   background-position: center;
   transition: transform 0.5s ease;
+  image-rendering: -webkit-optimize-contrast;
+  filter: contrast(1.08) saturate(1.12) brightness(1.04);
 }
 
 .hero-slide.active .hero-slide-bg {
-  animation: kenBurnsZoom 9s infinite alternate ease-in-out;
+  animation: kenBurnsZoom 12s infinite alternate ease-in-out;
 }
 
 .hero-gradient-overlay {
@@ -635,9 +637,9 @@ body {
   inset: 0;
   background: linear-gradient(
     180deg, 
-    rgba(15, 23, 42, 0.35) 0%, 
-    rgba(15, 23, 42, 0.6) 50%, 
-    rgba(15, 23, 42, 0.88) 100%
+    rgba(15, 23, 42, 0.22) 0%, 
+    rgba(15, 23, 42, 0.05) 40%, 
+    rgba(15, 23, 42, 0.55) 100%
   );
   z-index: 3;
 }
