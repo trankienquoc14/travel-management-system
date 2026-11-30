@@ -1073,17 +1073,8 @@ const ManagerApproveTours = () => {
                                             transition: 'all 0.15s ease'
                                         }}
                                     >
-                                        {isPending ? (
-                                            <>
-                                                <FileCheck2 size={16} />
-                                                <span>Thẩm định & Phê duyệt</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Eye size={16} />
-                                                <span>Xem chi tiết hồ sơ</span>
-                                            </>
-                                        )}
+                                        <Eye size={16} />
+                                        <span>Xem chi tiết</span>
                                     </button>
                                 </div>
                             );
@@ -1245,17 +1236,8 @@ const ManagerApproveTours = () => {
                                                 transition: 'all 0.15s ease'
                                             }}
                                         >
-                                            {isPending ? (
-                                                <>
-                                                    <FileCheck2 size={16} />
-                                                    <span>Thẩm định Sản phẩm</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Eye size={16} />
-                                                    <span>Xem chi tiết thiết kế</span>
-                                                </>
-                                            )}
+                                            <Eye size={16} />
+                                            <span>Xem chi tiết</span>
                                         </button>
                                     </div>
                                 </div>
@@ -1356,8 +1338,8 @@ const ManagerApproveTours = () => {
                                                             gap: '5px'
                                                         }}
                                                     >
-                                                        {isPending ? <FileCheck2 size={13} /> : <Eye size={13} />}
-                                                        <span>{isPending ? 'Phê duyệt' : 'Xem'}</span>
+                                                        <Eye size={13} />
+                                                        <span>Xem chi tiết</span>
                                                     </button>
                                                 </td>
                                             </tr>
@@ -1426,8 +1408,8 @@ const ManagerApproveTours = () => {
                                                             gap: '5px'
                                                         }}
                                                     >
-                                                        {isPending ? <FileCheck2 size={13} /> : <Eye size={13} />}
-                                                        <span>{isPending ? 'Thẩm định' : 'Xem'}</span>
+                                                        <Eye size={13} />
+                                                        <span>Xem chi tiết</span>
                                                     </button>
                                                 </td>
                                             </tr>
