@@ -181,9 +181,10 @@ const CustomerAIChatWidget = () => {
           })
         });
         const fallbackData = await fallbackRes.json();
-        if (fallbackData?.success && fallbackData?.data?.answer) {
+        const replyText = fallbackData?.data?.reply || fallbackData?.data?.answer;
+        if (fallbackData?.success && replyText) {
           setIsTyping(false);
-          upsertAiMessage(fallbackData.data.answer, {
+          upsertAiMessage(replyText, {
             suggestions: fallbackData.data.suggestions || [],
             handoffSuggested: Boolean(fallbackData.data.handoffSuggested)
           });
