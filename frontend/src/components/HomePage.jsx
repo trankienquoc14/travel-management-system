@@ -393,10 +393,10 @@ const HomePage = () => {
         },
         {
             id: 4,
-            image: '/banners/banner-tayninh.webp',
+            image: '/banners/banner-tayninh.jpg',
             badge: '⛰️ Nóc Nhà Nam Bộ — Đỉnh Núi Bà Đen Linh Thiêng',
             title: 'Tây Ninh Chinh Phục Núi Bà & Tượng Phật Kỷ Lục',
-            subtitle: 'Chiêm bái Đại tượng Phật Bà Tây Bổ Đà Sơn trong ánh hoàng hôn rực rỡ trên đỉnh núi cao 986m.'
+            subtitle: 'Chiêm bái Đại tượng Phật Bà Tây Bổ Đà Sơn, ngắm nhìn toàn cảnh mây trời và vườn hoa rực rỡ trên đỉnh núi cao 986m.'
         }
     ];
 
