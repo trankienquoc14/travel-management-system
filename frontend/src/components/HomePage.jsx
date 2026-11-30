@@ -372,7 +372,7 @@ const HomePage = () => {
     const heroSlides = [
         {
             id: 1,
-            image: '/banners/banner-phuquoc.webp',
+            image: '/banners/banner-phuquoc.jpg',
             badge: '🌅 Phú Quốc — Thiên Đường Đảo Ngọc Hoàng Hôn',
             title: 'Hành Trình Trong Mơ, Kỷ Niệm Vô Giá',
             subtitle: 'Khám phá Thị trấn Hoàng Hôn Sunset Town, Cầu Hôn biểu tượng và nghỉ dưỡng biển đảo đẳng cấp.'
