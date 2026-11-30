@@ -257,10 +257,10 @@ const TourDetail = () => {
                 while (Array.isArray(data)) data = data[0];
                 setTour(data);
 
-                // Tự động chuẩn hóa URL sang SEO slug nếu URL hiện tại đang dùng ID số trần (vd: /tour/50)
-                if (data && id && /^\d+$/.test(String(id).trim())) {
+                // Tự động chuẩn hóa URL sang SEO slug mã hóa nếu URL hiện tại đang lộ ID (vd: /tour/50 hoặc /tour/...-50)
+                if (data && id) {
                     const slug = createTourSlug(data);
-                    if (slug && slug !== id) {
+                    if (slug && slug !== id && (id.endsWith(`-${data.tour_id}`) || /^\d+$/.test(String(id).trim()))) {
                         navigate(`/tour/${slug}${location.hash || ''}`, { replace: true });
                     }
                 }
