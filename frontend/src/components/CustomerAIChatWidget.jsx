@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, Send, X, RotateCcw, Sparkles, Headset } from 'lucide-react';
+import { createTourSlug } from '../utils/slugify';
 
 const GATEWAY_URL = (
   import.meta.env.VITE_BACKEND_URL ||
@@ -280,7 +281,12 @@ const CustomerAIChatWidget = () => {
             key={i}
             onClick={() => {
               if (part.url.startsWith('/')) {
-                navigate(part.url);
+                let targetUrl = part.url;
+                const matchTour = targetUrl.match(/^\/tour\/(\d+)$/);
+                if (matchTour && part.label) {
+                  targetUrl = `/tour/${createTourSlug({ tour_id: matchTour[1], tour_name: part.label })}`;
+                }
+                navigate(targetUrl);
               } else {
                 window.open(part.url, '_blank');
               }

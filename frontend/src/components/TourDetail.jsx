@@ -4,7 +4,7 @@ import axios from 'axios';
 import CustomerFooter from './CustomerFooter';
 import CustomerNavbar from './CustomerNavbar';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
-import { extractTourId } from '../utils/slugify';
+import { extractTourId, createTourSlug } from '../utils/slugify';
 import { getImageUrl } from '../utils/imageUrl';
 import TourReviewModal from './TourReviewModal';
 import {
@@ -256,6 +256,14 @@ const TourDetail = () => {
                 let data = tourRes.data.data;
                 while (Array.isArray(data)) data = data[0];
                 setTour(data);
+
+                // Tự động chuẩn hóa URL sang SEO slug nếu URL hiện tại đang dùng ID số trần (vd: /tour/50)
+                if (data && id && /^\d+$/.test(String(id).trim())) {
+                    const slug = createTourSlug(data);
+                    if (slug && slug !== id) {
+                        navigate(`/tour/${slug}${location.hash || ''}`, { replace: true });
+                    }
+                }
             }
         } catch (error) {
             console.error('Lỗi tải tour:', error);
@@ -691,7 +699,7 @@ const TourDetail = () => {
                                                                 <Calendar size={15} color={isClosed ? '#B91C1C' : '#168BEB'} /> {dayOfWeek}, {dateStr}
                                                             </span>
                                                             <span style={{ color: '#486581', fontSize: '13.5px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                                                                <Tag size={14} color="#829AB1" /> {tour.tour_code || `${tour.tour_id}-DEP`}
+                                                                <Tag size={14} color="#829AB1" /> {tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}
                                                             </span>
                                                             {Number(dep.available_slots) <= 0 ? (
                                                                 <span className="tt-badge tt-badge-danger">Hết chỗ (0 chỗ)</span>
@@ -1243,7 +1251,7 @@ const TourDetail = () => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
                                     <Tag size={16} color="#168BEB" />
                                     <span>Mã chương trình:</span>
-                                    <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.tour_code || `${tour.tour_id}-DEP`}</strong>
+                                    <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
                                     <Clock size={16} color="#168BEB" />
@@ -1296,7 +1304,7 @@ const TourDetail = () => {
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
                                             <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Tag size={15} color="#168BEB" /> Mã tour:</span>
-                                            <strong style={{ color: '#102A43' }}>{tour.tour_code || `${tour.tour_id}-DEP`}</strong>
+                                            <strong style={{ color: '#102A43' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
                                             <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><MapPin size={15} color="#168BEB" /> Khởi hành:</span>

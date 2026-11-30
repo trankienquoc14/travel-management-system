@@ -1211,7 +1211,7 @@ const BookingFormInner = () => {
                             <div>
                                 <h3 style={{ fontSize: '14px', color: '#0f172a', margin: '0 0 8px 0', lineHeight: '1.4' }}>{title}</h3>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '13px' }}>
-                                    <Tag size={14} /> {tour?.tour_code || `${tour?.tour_id || quote?.quote_id}-DEP`}
+                                    <Tag size={14} /> {tour?.tour_code || (tour?.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : (quote?.quote_id ? `QUOTE-${String(quote.quote_id).padStart(3, '0')}` : ''))}
                                 </div>
                             </div>
                         </div>
