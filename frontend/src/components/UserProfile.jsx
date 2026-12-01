@@ -221,49 +221,131 @@ const UserProfile = ({ onProfileUpdated }) => {
 
     if (loading) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '360px', gap: '14px' }}>
-                <div style={{ width: '42px', height: '42px', border: '4px solid #e2e8f0', borderTop: '4px solid #0194f3', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600' }}>Đang tải thông tin hồ sơ...</div>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '360px', gap: '14px', fontFamily: '"Outfit", "Inter", -apple-system, sans-serif' }}>
+                <div style={{ width: '42px', height: '42px', border: '3.5px solid #e2e8f0', borderTop: '3.5px solid #0194f3', borderRadius: '50%', animation: 'spin 0.9s linear infinite' }} />
+                <div style={{ fontSize: '14.5px', color: '#64748b', fontWeight: '600' }}>Đang tải thông tin hồ sơ...</div>
                 <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
             </div>
         );
     }
 
     return (
-        <div style={{ maxWidth: '860px', margin: '0 auto', fontFamily: '"Outfit", "Inter", -apple-system, sans-serif' }}>
+        <div className="up-wrapper" style={{ maxWidth: '840px', margin: '0 auto', fontFamily: '"Outfit", "Inter", -apple-system, sans-serif', color: '#0f172a' }}>
+            <style>{`
+                .up-input {
+                    width: 100%;
+                    height: 44px;
+                    padding: 0 14px;
+                    border-radius: 12px;
+                    border: 1.5px solid #e2e8f0;
+                    background-color: #f8fafc;
+                    color: #0f172a;
+                    font-size: 14px;
+                    font-weight: 500;
+                    font-family: inherit;
+                    outline: none;
+                    box-sizing: border-box;
+                    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .up-input:hover:not(:disabled) {
+                    border-color: #cbd5e1;
+                    background-color: #ffffff;
+                }
+                .up-input:focus:not(:disabled) {
+                    border-color: #0194f3;
+                    background-color: #ffffff;
+                    box-shadow: 0 0 0 4px rgba(1, 148, 243, 0.12);
+                }
+                .up-input:disabled {
+                    background-color: #f1f5f9;
+                    border-color: #e2e8f0;
+                    color: #64748b;
+                    cursor: not-allowed;
+                }
+                .up-tab-btn {
+                    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .up-tab-btn:hover {
+                    color: #0f172a !important;
+                }
+                .up-avatar-upload:hover {
+                    transform: scale(1.08);
+                    background-color: #f0f9ff !important;
+                }
+                .up-submit-btn {
+                    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .up-submit-btn:hover:not(:disabled) {
+                    transform: translateY(-1px);
+                    box-shadow: 0 8px 20px rgba(1, 148, 243, 0.34) !important;
+                    filter: brightness(1.03);
+                }
+                .up-submit-btn:active:not(:disabled) {
+                    transform: translateY(0);
+                }
+                .up-eye-btn {
+                    transition: background-color 0.15s ease, transform 0.15s ease;
+                }
+                .up-eye-btn:hover {
+                    background-color: #e2e8f0 !important;
+                }
+                @media (max-width: 680px) {
+                    .user-profile-header-card {
+                        flex-direction: column !important;
+                        text-align: center !important;
+                        padding: 22px 18px !important;
+                        gap: 14px !important;
+                    }
+                    .up-header-badges {
+                        justify-content: center !important;
+                    }
+                    .up-header-meta {
+                        justify-content: center !important;
+                    }
+                    .user-profile-form-grid {
+                        grid-template-columns: 1fr !important;
+                        gap: 14px !important;
+                    }
+                    .user-profile-body-card {
+                        padding: 20px 18px !important;
+                    }
+                }
+            `}</style>
+
             {/* Header Profile Hero Card */}
             <div className="user-profile-header-card" style={{
-                background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #075985 100%)',
-                borderRadius: '24px',
-                padding: '28px 32px',
+                background: 'linear-gradient(135deg, #0b1f3a 0%, #0369a1 58%, #0194f3 100%)',
+                borderRadius: '20px',
+                padding: '22px 28px',
                 color: '#fff',
-                boxShadow: '0 12px 30px -5px rgba(3, 105, 161, 0.3)',
-                marginBottom: '24px',
+                boxShadow: '0 12px 28px -6px rgba(3, 105, 161, 0.28)',
+                marginBottom: '18px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '24px',
+                gap: '22px',
                 position: 'relative',
-                overflow: 'hidden'
+                overflow: 'hidden',
+                border: '1px solid rgba(255,255,255,0.12)'
             }}>
                 {/* Background Decor Shapes */}
-                <div style={{ position: 'absolute', width: '220px', height: '220px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', top: '-60px', right: '-40px', pointerEvents: 'none' }} />
-                <div style={{ position: 'absolute', width: '120px', height: '120px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)', bottom: '-30px', right: '120px', pointerEvents: 'none' }} />
+                <div style={{ position: 'absolute', width: '210px', height: '210px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(125,211,252,0.22) 0%, transparent 70%)', top: '-70px', right: '-30px', pointerEvents: 'none' }} />
+                <div style={{ position: 'absolute', width: '130px', height: '130px', borderRadius: '50%', background: 'rgba(255,255,255,0.06)', bottom: '-40px', right: '110px', pointerEvents: 'none' }} />
 
                 {/* Avatar Preview + Upload Trigger */}
-                <div style={{ position: 'relative', flexShrink: 0 }}>
+                <div style={{ position: 'relative', flexShrink: 0, zIndex: 1 }}>
                     <div style={{
-                        width: '96px',
-                        height: '96px',
+                        width: '84px',
+                        height: '84px',
                         borderRadius: '50%',
-                        background: '#ffffff',
+                        background: 'linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%)',
                         color: '#0284c7',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '34px',
+                        fontSize: '30px',
                         fontWeight: '800',
-                        boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-                        border: '3px solid rgba(255,255,255,0.85)',
+                        boxShadow: '0 8px 22px rgba(0,0,0,0.22)',
+                        border: '3px solid rgba(255,255,255,0.9)',
                         overflow: 'hidden'
                     }}>
                         {avatar ? (
@@ -277,23 +359,24 @@ const UserProfile = ({ onProfileUpdated }) => {
                         )}
                     </div>
                     <label
+                        className="up-avatar-upload"
                         style={{
                             position: 'absolute',
-                            bottom: '0',
-                            right: '0',
+                            bottom: '-2px',
+                            right: '-2px',
                             background: '#ffffff',
                             color: '#0284c7',
-                            width: '32px',
-                            height: '32px',
+                            width: '30px',
+                            height: '30px',
                             borderRadius: '50%',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
                             boxShadow: '0 3px 10px rgba(0,0,0,0.25)',
-                            fontSize: '15px',
+                            fontSize: '14px',
                             border: '2px solid #ffffff',
-                            transition: 'transform 0.15s ease'
+                            transition: 'transform 0.15s ease, background-color 0.15s ease'
                         }}
                         title="Tải lên ảnh đại diện mới (< 3MB)"
                     >
@@ -308,58 +391,62 @@ const UserProfile = ({ onProfileUpdated }) => {
                 </div>
 
                 {/* Info Text */}
-                <div style={{ flex: 1, zIndex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <h2 style={{ margin: 0, fontSize: '24px', fontWeight: '800', letterSpacing: '-0.4px' }}>
+                <div style={{ flex: 1, zIndex: 1, minWidth: 0 }}>
+                    <div className="up-header-badges" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <h2 style={{ margin: 0, fontSize: '22px', fontWeight: '800', letterSpacing: '-0.3px', lineHeight: '1.25' }}>
                             {fullName || 'Người dùng'}
                         </h2>
                         <span style={{
-                            background: 'rgba(255, 255, 255, 0.2)',
+                            background: 'rgba(255, 255, 255, 0.18)',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
                             color: '#ffffff',
                             padding: '3px 12px',
-                            borderRadius: '20px',
+                            borderRadius: '999px',
                             fontSize: '12px',
                             fontWeight: '700',
-                            backdropFilter: 'blur(4px)'
+                            backdropFilter: 'blur(6px)'
                         }}>
                             {profile?.role_name || 'Khách hàng'}
                         </span>
                     </div>
-                    <div style={{ margin: '6px 0 0 0', opacity: 0.92, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>✉️</span> {profile?.email}
+                    <div className="up-header-meta" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '13.5px', color: 'rgba(241, 245, 249, 0.92)' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span>✉️</span> {profile?.email}
+                        </span>
+                        {profile?.phone && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <span>📞</span> {profile.phone}
+                            </span>
+                        )}
                     </div>
-                    {profile?.phone && (
-                        <div style={{ margin: '4px 0 0 0', opacity: 0.9, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span>📞</span> {profile.phone}
-                        </div>
-                    )}
                 </div>
             </div>
 
             {/* Navigation Tabs (Hồ sơ cá nhân & Đổi mật khẩu) */}
             <div style={{
-                display: 'flex',
-                gap: '8px',
-                background: '#f1f5f9',
-                padding: '6px',
-                borderRadius: '16px',
-                marginBottom: '20px'
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '6px',
+                background: '#eef2f7',
+                padding: '5px',
+                borderRadius: '14px',
+                border: '1px solid #e2e8f0',
+                marginBottom: '18px'
             }}>
                 <button
                     type="button"
+                    className="up-tab-btn"
                     onClick={() => { setActiveTab('profile'); setMessage({ type: '', text: '' }); }}
                     style={{
-                        flex: 1,
-                        padding: '12px 20px',
-                        borderRadius: '12px',
+                        padding: '10px 18px',
+                        borderRadius: '10px',
                         border: 'none',
                         background: activeTab === 'profile' ? '#ffffff' : 'transparent',
-                        color: activeTab === 'profile' ? '#0284c7' : '#64748b',
+                        color: activeTab === 'profile' ? '#0194f3' : '#64748b',
                         fontWeight: '700',
-                        fontSize: '15px',
+                        fontSize: '14px',
                         cursor: 'pointer',
-                        boxShadow: activeTab === 'profile' ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-                        transition: 'all 0.2s ease',
+                        boxShadow: activeTab === 'profile' ? '0 2px 8px rgba(15, 23, 42, 0.08)' : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -370,19 +457,18 @@ const UserProfile = ({ onProfileUpdated }) => {
                 </button>
                 <button
                     type="button"
+                    className="up-tab-btn"
                     onClick={() => { setActiveTab('password'); setMessage({ type: '', text: '' }); }}
                     style={{
-                        flex: 1,
-                        padding: '12px 20px',
-                        borderRadius: '12px',
+                        padding: '10px 18px',
+                        borderRadius: '10px',
                         border: 'none',
                         background: activeTab === 'password' ? '#ffffff' : 'transparent',
-                        color: activeTab === 'password' ? '#0284c7' : '#64748b',
+                        color: activeTab === 'password' ? '#0194f3' : '#64748b',
                         fontWeight: '700',
-                        fontSize: '15px',
+                        fontSize: '14px',
                         cursor: 'pointer',
-                        boxShadow: activeTab === 'password' ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-                        transition: 'all 0.2s ease',
+                        boxShadow: activeTab === 'password' ? '0 2px 8px rgba(15, 23, 42, 0.08)' : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -396,23 +482,25 @@ const UserProfile = ({ onProfileUpdated }) => {
             {/* Alert Notification Box */}
             {message.text && (
                 <div style={{
-                    padding: '14px 18px',
-                    borderRadius: '14px',
-                    marginBottom: '20px',
+                    padding: '12px 16px',
+                    borderRadius: '12px',
+                    marginBottom: '18px',
                     fontWeight: '600',
-                    fontSize: '14px',
+                    fontSize: '13.5px',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '12px',
+                    gap: '10px',
                     background: message.type === 'error' ? '#fef2f2' : '#ecfdf5',
                     color: message.type === 'error' ? '#b91c1c' : '#047857',
-                    border: message.type === 'error' ? '1px solid #fecaca' : '1px solid #a7f3d0'
+                    border: message.type === 'error' ? '1px solid #fecaca' : '1px solid #a7f3d0',
+                    borderLeft: `4px solid ${message.type === 'error' ? '#dc2626' : '#10b981'}`
                 }}>
-                    <span style={{ fontSize: '18px' }}>{message.type === 'error' ? '⚠️' : '✅'}</span>
+                    <span style={{ fontSize: '16px' }}>{message.type === 'error' ? '⚠️' : '✅'}</span>
                     <span style={{ flex: 1 }}>{message.text}</span>
                     <button
+                        type="button"
                         onClick={() => setMessage({ type: '', text: '' })}
-                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'inherit', padding: 0 }}
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '15px', color: 'inherit', padding: '2px 4px', opacity: 0.75 }}
                     >
                         ✕
                     </button>
@@ -422,16 +510,16 @@ const UserProfile = ({ onProfileUpdated }) => {
             {/* Content Container */}
             <div className="user-profile-body-card" style={{
                 background: '#ffffff',
-                padding: '30px',
+                padding: '26px 28px',
                 borderRadius: '20px',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
+                boxShadow: '0 6px 24px rgba(15, 23, 42, 0.04)',
                 border: '1px solid #e2e8f0'
             }}>
                 {/* ================================= TAB 1: HỒ SƠ CÁ NHÂN ================================= */}
                 {activeTab === 'profile' && (
                     <form onSubmit={handleSaveProfile}>
-                        <div style={{ marginBottom: '22px' }}>
-                            <h3 style={{ margin: '0 0 6px 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
+                        <div style={{ marginBottom: '20px', paddingBottom: '14px', borderBottom: '1px solid #f1f5f9' }}>
+                            <h3 style={{ margin: '0 0 4px 0', fontSize: '17.5px', fontWeight: '800', color: '#0f172a' }}>
                                 Thông tin tài khoản
                             </h3>
                             <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
@@ -439,7 +527,7 @@ const UserProfile = ({ onProfileUpdated }) => {
                             </p>
                         </div>
 
-                        <div className="user-profile-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px', marginBottom: '24px' }}>
+                        <div className="user-profile-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px', marginBottom: '18px' }}>
                             {/* Họ và tên */}
                             <div>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
@@ -447,42 +535,24 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 </label>
                                 <input
                                     type="text"
+                                    className="up-input"
                                     value={fullName}
                                     onChange={(e) => setFullName(e.target.value)}
                                     placeholder="Ví dụ: Nguyễn Văn A"
                                     required
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        boxSizing: 'border-box'
-                                    }}
                                 />
                             </div>
 
                             {/* Email (Chỉ đọc) */}
                             <div>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                                    Email <span style={{ color: '#64748b', fontWeight: '500' }}>(Chỉ đọc)</span>
+                                    Email <span style={{ color: '#64748b', fontWeight: '500', fontSize: '12px' }}>(Chỉ đọc)</span>
                                 </label>
                                 <input
                                     type="email"
+                                    className="up-input"
                                     value={profile?.email || ''}
                                     disabled
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #e2e8f0',
-                                        background: '#f8fafc',
-                                        color: '#64748b',
-                                        fontSize: '14px',
-                                        boxSizing: 'border-box',
-                                        cursor: 'not-allowed'
-                                    }}
                                 />
                             </div>
 
@@ -493,18 +563,10 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 </label>
                                 <input
                                     type="tel"
+                                    className="up-input"
                                     value={phone}
                                     onChange={(e) => setPhone(e.target.value)}
                                     placeholder="Ví dụ: 0912345678 (10 số)"
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        boxSizing: 'border-box'
-                                    }}
                                 />
                             </div>
 
@@ -514,18 +576,10 @@ const UserProfile = ({ onProfileUpdated }) => {
                                     Giới tính
                                 </label>
                                 <select
+                                    className="up-input"
                                     value={gender}
                                     onChange={(e) => setGender(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        background: '#fff',
-                                        boxSizing: 'border-box'
-                                    }}
+                                    style={{ cursor: 'pointer' }}
                                 >
                                     <option value="Male">Nam</option>
                                     <option value="Female">Nữ</option>
@@ -540,17 +594,9 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 </label>
                                 <input
                                     type="date"
+                                    className="up-input"
                                     value={dateOfBirth}
                                     onChange={(e) => setDateOfBirth(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        boxSizing: 'border-box'
-                                    }}
                                 />
                             </div>
 
@@ -561,61 +607,43 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 </label>
                                 <input
                                     type="text"
+                                    className="up-input"
                                     value={profile?.created_at ? new Date(profile.created_at).toLocaleDateString('vi-VN') : 'Mới khởi tạo'}
                                     disabled
-                                    style={{
-                                        width: '100%',
-                                        padding: '11px 14px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #e2e8f0',
-                                        background: '#f8fafc',
-                                        color: '#64748b',
-                                        fontSize: '14px',
-                                        boxSizing: 'border-box',
-                                        cursor: 'not-allowed'
-                                    }}
                                 />
                             </div>
                         </div>
 
                         {/* Địa chỉ (Toàn hàng) */}
-                        <div style={{ marginBottom: '28px' }}>
+                        <div style={{ marginBottom: '24px' }}>
                             <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                                 Địa chỉ
                             </label>
                             <input
                                 type="text"
+                                className="up-input"
                                 value={address}
                                 onChange={(e) => setAddress(e.target.value)}
                                 placeholder="Ví dụ: Số 123 Đường Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh"
-                                style={{
-                                    width: '100%',
-                                    padding: '11px 14px',
-                                    borderRadius: '10px',
-                                    border: '1px solid #cbd5e1',
-                                    fontSize: '14px',
-                                    outline: 'none',
-                                    boxSizing: 'border-box'
-                                }}
                             />
                         </div>
 
                         {/* Nút submit: Lưu hồ sơ cá nhân (Luồng 4) */}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '18px', borderTop: '1px dashed #e2e8f0' }}>
                             <button
                                 type="submit"
+                                className="up-submit-btn"
                                 disabled={saving}
                                 style={{
-                                    padding: '12px 28px',
-                                    background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                                    padding: '11px 26px',
+                                    background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
                                     color: '#ffffff',
                                     border: 'none',
                                     borderRadius: '12px',
-                                    fontSize: '15px',
+                                    fontSize: '14.5px',
                                     fontWeight: '700',
                                     cursor: saving ? 'not-allowed' : 'pointer',
-                                    boxShadow: '0 4px 14px rgba(2, 132, 199, 0.3)',
-                                    transition: 'all 0.2s',
+                                    boxShadow: '0 4px 14px rgba(1, 148, 243, 0.26)',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '8px'
@@ -629,17 +657,17 @@ const UserProfile = ({ onProfileUpdated }) => {
 
                 {/* ================================= TAB 2: ĐỔI MẬT KHẨU ================================= */}
                 {activeTab === 'password' && (
-                    <form onSubmit={handleChangePassword}>
-                        <div style={{ marginBottom: '22px' }}>
+                    <form onSubmit={handleChangePassword} style={{ maxWidth: '520px', margin: '0 auto' }}>
+                        <div style={{ marginBottom: '22px', paddingBottom: '14px', borderBottom: '1px solid #f1f5f9', textAlign: 'center' }}>
                             <h3 style={{ margin: '0 0 6px 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
                                 Thay đổi mật khẩu tài khoản
                             </h3>
-                            <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+                            <p style={{ margin: 0, fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>
                                 Mật khẩu mới cần có độ dài tối thiểu từ 6 ký tự để đảm bảo tính an toàn
                             </p>
                         </div>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', maxWidth: '520px', marginBottom: '28px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
                             {/* Mật khẩu hiện tại (Luồng 3.1) */}
                             <div>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
@@ -648,32 +676,32 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         type={showCurrentPassword ? 'text' : 'password'}
+                                        className="up-input"
                                         value={currentPassword}
                                         onChange={(e) => setCurrentPassword(e.target.value)}
                                         placeholder="Nhập mật khẩu hiện tại"
                                         required
-                                        style={{
-                                            width: '100%',
-                                            padding: '11px 40px 11px 14px',
-                                            borderRadius: '10px',
-                                            border: '1px solid #cbd5e1',
-                                            fontSize: '14px',
-                                            outline: 'none',
-                                            boxSizing: 'border-box'
-                                        }}
+                                        style={{ paddingRight: '44px' }}
                                     />
                                     <button
                                         type="button"
+                                        className="up-eye-btn"
                                         onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                                         style={{
                                             position: 'absolute',
-                                            right: '10px',
+                                            right: '6px',
                                             top: '50%',
                                             transform: 'translateY(-50%)',
                                             border: 'none',
                                             background: 'transparent',
+                                            width: '32px',
+                                            height: '32px',
+                                            borderRadius: '8px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
                                             cursor: 'pointer',
-                                            fontSize: '16px',
+                                            fontSize: '15px',
                                             color: '#64748b'
                                         }}
                                     >
@@ -690,32 +718,32 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         type={showNewPassword ? 'text' : 'password'}
+                                        className="up-input"
                                         value={newPassword}
                                         onChange={(e) => setNewPassword(e.target.value)}
                                         placeholder="Tối thiểu 6 ký tự"
                                         required
-                                        style={{
-                                            width: '100%',
-                                            padding: '11px 40px 11px 14px',
-                                            borderRadius: '10px',
-                                            border: '1px solid #cbd5e1',
-                                            fontSize: '14px',
-                                            outline: 'none',
-                                            boxSizing: 'border-box'
-                                        }}
+                                        style={{ paddingRight: '44px' }}
                                     />
                                     <button
                                         type="button"
+                                        className="up-eye-btn"
                                         onClick={() => setShowNewPassword(!showNewPassword)}
                                         style={{
                                             position: 'absolute',
-                                            right: '10px',
+                                            right: '6px',
                                             top: '50%',
                                             transform: 'translateY(-50%)',
                                             border: 'none',
                                             background: 'transparent',
+                                            width: '32px',
+                                            height: '32px',
+                                            borderRadius: '8px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
                                             cursor: 'pointer',
-                                            fontSize: '16px',
+                                            fontSize: '15px',
                                             color: '#64748b'
                                         }}
                                     >
@@ -732,32 +760,32 @@ const UserProfile = ({ onProfileUpdated }) => {
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         type={showConfirmPassword ? 'text' : 'password'}
+                                        className="up-input"
                                         value={confirmPassword}
                                         onChange={(e) => setConfirmPassword(e.target.value)}
                                         placeholder="Nhập lại mật khẩu mới"
                                         required
-                                        style={{
-                                            width: '100%',
-                                            padding: '11px 40px 11px 14px',
-                                            borderRadius: '10px',
-                                            border: '1px solid #cbd5e1',
-                                            fontSize: '14px',
-                                            outline: 'none',
-                                            boxSizing: 'border-box'
-                                        }}
+                                        style={{ paddingRight: '44px' }}
                                     />
                                     <button
                                         type="button"
+                                        className="up-eye-btn"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                         style={{
                                             position: 'absolute',
-                                            right: '10px',
+                                            right: '6px',
                                             top: '50%',
                                             transform: 'translateY(-50%)',
                                             border: 'none',
                                             background: 'transparent',
+                                            width: '32px',
+                                            height: '32px',
+                                            borderRadius: '8px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
                                             cursor: 'pointer',
-                                            fontSize: '16px',
+                                            fontSize: '15px',
                                             color: '#64748b'
                                         }}
                                     >
@@ -768,23 +796,25 @@ const UserProfile = ({ onProfileUpdated }) => {
                         </div>
 
                         {/* Nút submit: Xác nhận đổi mật khẩu (Luồng 3.2) */}
-                        <div style={{ display: 'flex', justifyContent: 'flex-start', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '18px', borderTop: '1px dashed #e2e8f0' }}>
                             <button
                                 type="submit"
+                                className="up-submit-btn"
                                 disabled={saving}
                                 style={{
-                                    padding: '12px 28px',
-                                    background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                                    width: '100%',
+                                    padding: '12px 26px',
+                                    background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
                                     color: '#ffffff',
                                     border: 'none',
                                     borderRadius: '12px',
-                                    fontSize: '15px',
+                                    fontSize: '14.5px',
                                     fontWeight: '700',
                                     cursor: saving ? 'not-allowed' : 'pointer',
-                                    boxShadow: '0 4px 14px rgba(2, 132, 199, 0.3)',
-                                    transition: 'all 0.2s',
+                                    boxShadow: '0 4px 14px rgba(1, 148, 243, 0.26)',
                                     display: 'inline-flex',
                                     alignItems: 'center',
+                                    justifyContent: 'center',
                                     gap: '8px'
                                 }}
                             >
