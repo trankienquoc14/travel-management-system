@@ -1,4 +1,5 @@
 const sequelize = require('../config/database');
+const { validateOperationalPermission } = require('../utils/operationGuard');
 
 const syncExpiredDeparturesStatus = async () => {
   try {
@@ -140,6 +141,7 @@ exports.getAssignedTrips = async (req, res) => {
         d.return_date,
         d.max_slots,
         d.status,
+        d.operational_status,
         MAX(COALESCE(v.license_plate, d.vehicle_number)) AS vehicle_number,
         MAX(v.vehicle_type) AS vehicle_type,
         MAX(v.brand_model) AS brand_model,
@@ -392,6 +394,13 @@ exports.updateTripStatus = async (req, res) => {
 
     if (!['Open', 'Closed', 'Completed'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ' });
+    }
+
+    if (status === 'Closed' || status === 'Completed') {
+      const guard = await validateOperationalPermission(sequelize, departureId, status === 'Completed' ? 'complete' : 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+      }
     }
 
     const [depRow] = await sequelize.query(`SELECT return_date FROM departures WHERE departure_id = ?`, { replacements: [departureId] });

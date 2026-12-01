@@ -1,4 +1,5 @@
 const sequelize = require('../config/database');
+const { validateOperationalPermission } = require('../utils/operationGuard');
 
 let isCheckinColumnVerified = false;
 const ensurePassengerCheckinSchema = async () => {
@@ -156,6 +157,7 @@ exports.getAssignedWork = async (req, res) => {
         d.return_date,
         d.max_slots,
         d.status,
+        d.operational_status,
         t.tour_id,
         t.tour_name,
         CONCAT('TOUR-', t.tour_id) AS tour_code,
@@ -311,23 +313,25 @@ exports.checkinPassenger = async (req, res) => {
     // Kiểm tra trạng thái đơn hàng & chuyến đi (Tiền điều kiện: chuyến đi chuẩn bị xuất phát hoặc đang diễn ra)
     let bookingStatus = null;
     let departureStatus = null;
+    let departureId = null;
     let bId = null;
 
     if (typeof passengerId === 'string' && passengerId.startsWith('b')) {
       bId = parseInt(passengerId.substring(1));
       const [bRows] = await sequelize.query(`
-        SELECT b.booking_status, d.status as departure_status
+        SELECT b.booking_status, b.departure_id, d.status as departure_status
         FROM bookings b
         LEFT JOIN departures d ON b.departure_id = d.departure_id
         WHERE b.booking_id = ?
       `, { replacements: [bId] });
       if (bRows.length > 0) {
         bookingStatus = bRows[0].booking_status;
+        departureId = bRows[0].departure_id;
         departureStatus = bRows[0].departure_status;
       }
     } else {
       const [pRows] = await sequelize.query(`
-        SELECT b.booking_status, b.booking_id, d.status as departure_status
+        SELECT b.booking_status, b.booking_id, b.departure_id, d.status as departure_status
         FROM booking_passengers bp 
         JOIN bookings b ON bp.booking_id = b.booking_id 
         LEFT JOIN departures d ON b.departure_id = d.departure_id
@@ -336,7 +340,15 @@ exports.checkinPassenger = async (req, res) => {
       if (pRows.length > 0) {
         bookingStatus = pRows[0].booking_status;
         bId = pRows[0].booking_id;
+        departureId = pRows[0].departure_id;
         departureStatus = pRows[0].departure_status;
+      }
+    }
+
+    if (departureId) {
+      const guard = await validateOperationalPermission(sequelize, departureId, 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
       }
     }
 
@@ -426,13 +438,17 @@ exports.qrCheckinPassenger = async (req, res) => {
       });
     }
 
-    // Kiểm tra tiền điều kiện: chuyến đi phải ở trạng thái chuẩn bị xuất phát (Open) hoặc đang diễn ra (Closed)
+    // Kiểm tra tiền điều kiện: chuyến đi phải được xác nhận vận hành, đúng ngày khởi hành và chưa hoàn thành
     if (departure_id) {
-      const [depRows] = await sequelize.query(
-        `SELECT status FROM departures WHERE departure_id = ?`,
-        { replacements: [departure_id] }
-      );
-      if (depRows.length > 0 && depRows[0].status === 'Completed') {
+      const guard = await validateOperationalPermission(sequelize, departure_id, 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({
+          success: false,
+          error_code: guard.errorCode,
+          message: guard.message
+        });
+      }
+      if (guard.departure?.status === 'Completed') {
         return res.status(400).json({
           success: false,
           error_code: 'TRIP_COMPLETED',
@@ -637,6 +653,13 @@ exports.updateDepartureStatus = async (req, res) => {
 
     if (!['Open', 'Closed', 'Completed'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Trạng thái chuyến đi không hợp lệ!' });
+    }
+
+    if (status === 'Closed' || status === 'Completed') {
+      const guard = await validateOperationalPermission(sequelize, departureId, status === 'Completed' ? 'complete' : 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+      }
     }
 
     const [depRow] = await sequelize.query(`SELECT return_date FROM departures WHERE departure_id = ?`, { replacements: [departureId] });
@@ -932,6 +955,11 @@ exports.createDepartureUpdate = async (req, res) => {
     const { departureId } = req.params;
     const { location, activity, description, itinerary_id, milestone_index, delay_minutes, delay_reason } = req.body;
     const userId = req.user.user_id;
+
+    const guard = await validateOperationalPermission(sequelize, departureId, 'operate');
+    if (!guard.ok) {
+      return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+    }
 
     const [guide] = await sequelize.query('SELECT guide_id FROM guides WHERE user_id = ?', {
       replacements: [userId]

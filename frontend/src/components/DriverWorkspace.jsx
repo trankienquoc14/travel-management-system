@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { getOperationStatusInfo } from '../utils/operationGuard';
 import '../styles/partner.css';
 
 const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -452,22 +453,33 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
       </div>
 
       <div style={{ display: 'flex', gap: '8px' }}>
-        {selectedDeparture && selectedDeparture.status === 'Open' && (
-          <button
-            onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Closed')}
-            style={{ padding: '8px 14px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
-          >
-            🚀 Đóng nhận khách & Xuất phát
-          </button>
-        )}
-        {selectedDeparture && selectedDeparture.status === 'Closed' && (
-          <button
-            onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Completed')}
-            style={{ padding: '8px 14px', background: '#166534', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
-          >
-            ✅ Hoàn thành Chuyến xe
-          </button>
-        )}
+        {(() => {
+          const opInfo = getOperationStatusInfo(selectedDeparture);
+          return (
+            <>
+              {selectedDeparture && selectedDeparture.status === 'Open' && (
+                <button
+                  disabled={!opInfo.canOperate}
+                  title={opInfo.canOperate ? 'Đóng nhận khách & Xuất phát' : opInfo.reason}
+                  onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Closed')}
+                  style={{ padding: '8px 14px', background: opInfo.canOperate ? '#d97706' : '#cbd5e1', color: opInfo.canOperate ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: opInfo.canOperate ? 'pointer' : 'not-allowed', fontSize: '12px' }}
+                >
+                  🚀 Đóng nhận khách & Xuất phát
+                </button>
+              )}
+              {selectedDeparture && selectedDeparture.status === 'Closed' && (
+                <button
+                  disabled={!opInfo.canComplete}
+                  title={opInfo.canComplete ? 'Hoàn thành Chuyến xe' : opInfo.completeReason}
+                  onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Completed')}
+                  style={{ padding: '8px 14px', background: opInfo.canComplete ? '#166534' : '#cbd5e1', color: opInfo.canComplete ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: opInfo.canComplete ? 'pointer' : 'not-allowed', fontSize: '12px' }}
+                >
+                  ✅ Hoàn thành Chuyến xe
+                </button>
+              )}
+            </>
+          );
+        })()}
       </div>
     </div>
   );
@@ -749,9 +761,19 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                           {t.guide_phone && <div style={{ fontSize: '11px', color: '#64748b' }}>📞 {t.guide_phone}</div>}
                         </td>
                         <td style={{ padding: '14px' }}>
-                          <span style={{ background: badge.bg, color: badge.color, fontSize: '11px', fontWeight: '800', padding: '4px 10px', borderRadius: '12px' }}>
-                            {badge.text}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
+                            <span style={{ background: badge.bg, color: badge.color, fontSize: '11px', fontWeight: '800', padding: '4px 10px', borderRadius: '12px' }}>
+                              {badge.text}
+                            </span>
+                            {(() => {
+                              const tOp = getOperationStatusInfo(t);
+                              return tOp.badge ? (
+                                <span style={{ background: tOp.badge.bg, color: tOp.badge.color, fontSize: '10.5px', fontWeight: '700', padding: '3px 8px', borderRadius: '10px' }}>
+                                  {tOp.badge.text}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
                         </td>
                         <td style={{ padding: '14px', textAlign: 'center' }}>
                           <button
@@ -793,6 +815,27 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
         ) : (
           <div>
             {renderDepartureSelector()}
+
+            {(() => {
+              const opInfo = getOperationStatusInfo(selectedDeparture);
+              if (!opInfo.canOperate && opInfo.reason) {
+                return (
+                  <div style={{
+                    marginBottom: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    background: selectedDeparture?.operational_status === 'Cancelled' ? '#fef2f2' : '#fffbeb',
+                    border: `1px solid ${selectedDeparture?.operational_status === 'Cancelled' ? '#fecaca' : '#fde68a'}`,
+                    color: selectedDeparture?.operational_status === 'Cancelled' ? '#991b1b' : '#92400e',
+                    fontSize: '13px',
+                    fontWeight: '600'
+                  }}>
+                    🔒 {opInfo.reason}
+                  </div>
+                );
+              }
+              return null;
+            })()}
 
             {/* TAB: LỊCH TRÌNH & ĐIỂM ĐÓN TRẢ */}
             {activeTab === 'driver_schedule' && (

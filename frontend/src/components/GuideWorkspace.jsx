@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
+import { getOperationStatusInfo } from '../utils/operationGuard';
 import '../styles/partner.css';
 
 const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -852,22 +853,33 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
       </div>
 
       <div style={{ display: 'flex', gap: '8px' }}>
-        {selectedDeparture && selectedDeparture.status === 'Open' && (
-          <button
-            onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Closed')}
-            style={{ padding: '8px 14px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer', fontSize: '12px' }}
-          >
-            🚀 Đóng đoàn & Đi Tour
-          </button>
-        )}
-        {selectedDeparture && selectedDeparture.status === 'Closed' && (
-          <button
-            onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Completed')}
-            style={{ padding: '8px 14px', background: '#166534', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
-          >
-            ✅ Hoàn thành Tour
-          </button>
-        )}
+        {(() => {
+          const opInfo = getOperationStatusInfo(selectedDeparture);
+          return (
+            <>
+              {selectedDeparture && selectedDeparture.status === 'Open' && (
+                <button
+                  disabled={!opInfo.canOperate}
+                  title={opInfo.canOperate ? 'Đóng nhận khách & Bắt đầu đi tour' : opInfo.reason}
+                  onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Closed')}
+                  style={{ padding: '8px 14px', background: opInfo.canOperate ? '#d97706' : '#cbd5e1', color: opInfo.canOperate ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: opInfo.canOperate ? 'pointer' : 'not-allowed', fontSize: '12px' }}
+                >
+                  🚀 Đóng đoàn & Đi Tour
+                </button>
+              )}
+              {selectedDeparture && selectedDeparture.status === 'Closed' && (
+                <button
+                  disabled={!opInfo.canComplete}
+                  title={opInfo.canComplete ? 'Hoàn thành chuyến đi' : opInfo.completeReason}
+                  onClick={() => handleStatusChange(selectedDeparture.departure_id, 'Completed')}
+                  style={{ padding: '8px 14px', background: opInfo.canComplete ? '#166534' : '#cbd5e1', color: opInfo.canComplete ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: opInfo.canComplete ? 'pointer' : 'not-allowed', fontSize: '12px' }}
+                >
+                  ✅ Hoàn thành Tour
+                </button>
+              )}
+            </>
+          );
+        })()}
         {selectedDeparture && (
           <button
             onClick={() => setShowReportModal(true)}
@@ -1182,20 +1194,30 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                           </div>
                         </td>
                         <td style={{ padding: '14px' }}>
-                          <span style={{
-                            background: colors.bg,
-                            color: colors.text,
-                            fontSize: '11px',
-                            fontWeight: '800',
-                            padding: '4px 10px',
-                            borderRadius: '12px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px'
-                          }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.dot }} />
-                            {getStatusText(w.status, w.departure_date)}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
+                            <span style={{
+                              background: colors.bg,
+                              color: colors.text,
+                              fontSize: '11px',
+                              fontWeight: '800',
+                              padding: '4px 10px',
+                              borderRadius: '12px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px'
+                            }}>
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.dot }} />
+                              {getStatusText(w.status, w.departure_date)}
+                            </span>
+                            {(() => {
+                              const wOp = getOperationStatusInfo(w);
+                              return wOp.badge ? (
+                                <span style={{ background: wOp.badge.bg, color: wOp.badge.color, fontSize: '10.5px', fontWeight: '700', padding: '3px 8px', borderRadius: '10px' }}>
+                                  {wOp.badge.text}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
                         </td>
                         <td style={{ padding: '14px', textAlign: 'center' }}>
                           <button
@@ -1366,43 +1388,52 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                       {isCurrentActive ? '✅ Đang quản lý đoàn' : '💼 Quản lý đoàn này'}
                     </button>
 
-                    {w.status === 'Open' && (
-                      <button
-                        onClick={() => handleStatusChange(w.departure_id, 'Closed')}
-                        style={{
-                          padding: '10px 14px',
-                          background: '#fff',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '8px',
-                          color: '#d97706',
-                          fontWeight: '600',
-                          fontSize: '13px',
-                          cursor: 'pointer'
-                        }}
-                        title="Đóng nhận khách để xuất phát đi tour"
-                      >
-                        Đi Tour
-                      </button>
-                    )}
+                    {(() => {
+                      const wOp = getOperationStatusInfo(w);
+                      return (
+                        <>
+                          {w.status === 'Open' && (
+                            <button
+                              disabled={!wOp.canOperate}
+                              onClick={() => handleStatusChange(w.departure_id, 'Closed')}
+                              style={{
+                                padding: '10px 14px',
+                                background: wOp.canOperate ? '#fff' : '#f1f5f9',
+                                border: '1px solid #cbd5e1',
+                                borderRadius: '8px',
+                                color: wOp.canOperate ? '#d97706' : '#94a3b8',
+                                fontWeight: '600',
+                                fontSize: '13px',
+                                cursor: wOp.canOperate ? 'pointer' : 'not-allowed'
+                              }}
+                              title={wOp.canOperate ? 'Đóng nhận khách để xuất phát đi tour' : wOp.reason}
+                            >
+                              Đi Tour
+                            </button>
+                          )}
 
-                    {w.status === 'Closed' && (
-                      <button
-                        onClick={() => handleStatusChange(w.departure_id, 'Completed')}
-                        style={{
-                          padding: '10px 14px',
-                          background: '#dcfce7',
-                          border: '1px solid #bbf7d0',
-                          borderRadius: '8px',
-                          color: '#15803d',
-                          fontWeight: '700',
-                          fontSize: '13px',
-                          cursor: 'pointer'
-                        }}
-                        title="Hoàn thành & kết thúc chuyến đi"
-                      >
-                        Xong
-                      </button>
-                    )}
+                          {w.status === 'Closed' && (
+                            <button
+                              disabled={!wOp.canComplete}
+                              onClick={() => handleStatusChange(w.departure_id, 'Completed')}
+                              style={{
+                                padding: '10px 14px',
+                                background: wOp.canComplete ? '#dcfce7' : '#f1f5f9',
+                                border: '1px solid #bbf7d0',
+                                borderRadius: '8px',
+                                color: wOp.canComplete ? '#15803d' : '#94a3b8',
+                                fontWeight: '700',
+                                fontSize: '13px',
+                                cursor: wOp.canComplete ? 'pointer' : 'not-allowed'
+                              }}
+                              title={wOp.canComplete ? 'Hoàn thành & kết thúc chuyến đi' : wOp.completeReason}
+                            >
+                              Xong
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -1431,6 +1462,27 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
         <div>
           {/* Render Bộ Chọn Đoàn ERP ở trên cùng của mọi trang chi tiết */}
           {renderDepartureSelector()}
+
+          {(() => {
+            const opInfo = getOperationStatusInfo(selectedDeparture);
+            if (!opInfo.canOperate && opInfo.reason) {
+              return (
+                <div style={{
+                  marginBottom: '16px',
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  background: selectedDeparture?.operational_status === 'Cancelled' ? '#fef2f2' : '#fffbeb',
+                  border: `1px solid ${selectedDeparture?.operational_status === 'Cancelled' ? '#fecaca' : '#fde68a'}`,
+                  color: selectedDeparture?.operational_status === 'Cancelled' ? '#991b1b' : '#92400e',
+                  fontSize: '13px',
+                  fontWeight: '600'
+                }}>
+                  🔒 {opInfo.reason}
+                </div>
+              );
+            }
+            return null;
+          })()}
 
           {/* Cấu trúc Grid 2 cột */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
@@ -1462,31 +1514,38 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                       </p>
                     </div>
                     <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        disabled={selectedDeparture?.status === 'Completed'}
-                        onClick={() => {
-                          setQrActiveTab('camera');
-                          setShowQrModal(true);
-                          setQrScanMsg(null);
-                        }}
-                        style={{
-                          padding: '9px 16px',
-                          background: selectedDeparture?.status === 'Completed' ? '#94a3b8' : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontSize: '13px',
-                          fontWeight: '700',
-                          cursor: selectedDeparture?.status === 'Completed' ? 'not-allowed' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          boxShadow: selectedDeparture?.status === 'Completed' ? 'none' : '0 2px 8px rgba(2,132,199,0.3)'
-                        }}
-                      >
-                        📷 Quét mã QR Điểm danh
-                      </button>
+                      {(() => {
+                        const opInfo = getOperationStatusInfo(selectedDeparture);
+                        const qrDisabled = selectedDeparture?.status === 'Completed' || !opInfo.canOperate;
+                        return (
+                          <button
+                            type="button"
+                            disabled={qrDisabled}
+                            title={qrDisabled ? (opInfo.reason || 'Chuyến đi đã hoàn thành') : 'Quét mã QR điểm danh khách'}
+                            onClick={() => {
+                              setQrActiveTab('camera');
+                              setShowQrModal(true);
+                              setQrScanMsg(null);
+                            }}
+                            style={{
+                              padding: '9px 16px',
+                              background: qrDisabled ? '#94a3b8' : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: '8px',
+                              fontSize: '13px',
+                              fontWeight: '700',
+                              cursor: qrDisabled ? 'not-allowed' : 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              boxShadow: qrDisabled ? 'none' : '0 2px 8px rgba(2,132,199,0.3)'
+                            }}
+                          >
+                            📷 Quét mã QR Điểm danh
+                          </button>
+                        );
+                      })()}
                       <input 
                         type="text" 
                         placeholder="Tìm tên khách trên danh sách, mã vé, CCCD..." 
