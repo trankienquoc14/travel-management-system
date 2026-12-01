@@ -328,8 +328,33 @@ body {
 
 .sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item {
   margin-left: 0 !important;
-  padding: 10px 14px !important;
+  padding: 10px 12px !important;
+  font-size: 13px !important;
   font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0194f3;
+  border-radius: 11px !important;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item:hover {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  border-left-color: #0194f3 !important;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+  transform: none !important;
+}
+
+.sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item.active,
+.sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item.active:hover {
+  background: linear-gradient(135deg, #0194f3 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #0284c7 !important;
+  border-left: 4px solid #0369a1 !important;
+  box-shadow: 0 6px 16px rgba(1, 148, 243, 0.32) !important;
 }
 
 .sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item::before {
