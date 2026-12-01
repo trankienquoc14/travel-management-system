@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const driverController = require('../controllers/driverController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, restrictTo } = require('../middleware/authMiddleware');
 const multer = require('multer');
 const path = require('path');
 
@@ -45,14 +45,14 @@ router.get('/all-drivers', protect, driverController.getAllDriversList);
 router.get('/work', protect, driverController.getAssignedTrips);
 router.get('/departures/:departureId/passengers', protect, driverController.getDeparturePassengers);
 router.get('/tours/:tourId/itinerary', protect, driverController.getTripItinerary);
-router.put('/departures/:departureId/status', protect, driverController.updateTripStatus);
+router.put('/departures/:departureId/status', protect, restrictTo(1, 3, 8), driverController.updateTripStatus);
 
 // Chi phí chuyến đi (xăng dầu, cầu đường, đỗ xe, rửa xe, sửa chữa...)
 router.get('/departures/:departureId/expenses', protect, driverController.getTripExpenses);
-router.post('/expenses', protect, handleExpenseUpload, driverController.createTripExpense);
+router.post('/expenses', protect, restrictTo(1, 3, 8), handleExpenseUpload, driverController.createTripExpense);
 
 // Sự cố & bảo dưỡng xe
 router.get('/departures/:departureId/incidents', protect, driverController.getVehicleIncidents);
-router.post('/incidents', protect, upload.single('image'), driverController.reportVehicleIncident);
+router.post('/incidents', protect, restrictTo(1, 3, 8), upload.single('image'), driverController.reportVehicleIncident);
 
 module.exports = router;
