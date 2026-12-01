@@ -37,32 +37,53 @@ const PartnerForm = ({ editData, onBack }) => {
     }, [editData]);
 
     const handleChange = (e) => {
+        const { name, value } = e.target;
+        const nextValue = name === "phone" ? value.replace(/\D/g, "").slice(0, 11) : value;
 
         setFormData({
-
             ...formData,
-
-            [e.target.name]: e.target.value
-
+            [name]: nextValue
         });
-
     };
 
     const handleSubmit = async (e) => {
 
         e.preventDefault();
 
-        if (!formData.partner_name.trim()) {
-            return alert("Vui lòng nhập tên đối tác.");
+        const partnerName = formData.partner_name.trim();
+        const contactName = formData.contact_name.trim();
+        const phone = formData.phone.trim();
+        const email = formData.email.trim();
+        const address = formData.address.trim();
+
+        if (partnerName.length < 2 || partnerName.length > 150) {
+            return alert("Tên đối tác phải từ 2 đến 150 ký tự.");
         }
 
-        if (!formData.contact_name.trim()) {
-            return alert("Vui lòng nhập người liên hệ.");
+        if (contactName.length < 2 || contactName.length > 100 || /^\d+$/.test(contactName)) {
+            return alert("Người liên hệ phải từ 2 đến 100 ký tự và không được chỉ gồm chữ số.");
         }
 
-        if (!formData.phone.trim()) {
-            return alert("Vui lòng nhập số điện thoại.");
+        if (!/^0\d{9,10}$/.test(phone)) {
+            return alert("Số điện thoại phải bắt đầu bằng số 0 và có đúng 10 hoặc 11 chữ số.");
         }
+
+        if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120)) {
+            return alert("Email không đúng định dạng hợp lệ.");
+        }
+
+        if (address.length < 5 || address.length > 255) {
+            return alert("Địa chỉ phải từ 5 đến 255 ký tự.");
+        }
+
+        const payload = {
+            ...formData,
+            partner_name: partnerName,
+            contact_name: contactName,
+            phone,
+            email,
+            address
+        };
 
         setIsSubmitting(true);
 
@@ -76,7 +97,7 @@ const PartnerForm = ({ editData, onBack }) => {
 
                     `http://localhost:5000/api/partners/${editData.partner_id}`,
 
-                    formData,
+                    payload,
 
                     {
                         headers: {
@@ -94,7 +115,7 @@ const PartnerForm = ({ editData, onBack }) => {
 
                     "http://localhost:5000/api/partners",
 
-                    formData,
+                    payload,
 
                     {
                         headers: {
@@ -163,6 +184,8 @@ const PartnerForm = ({ editData, onBack }) => {
                             name="partner_name"
                             value={formData.partner_name}
                             onChange={handleChange}
+                            maxLength={150}
+                            placeholder="VD: Khách sạn 4★ Vinpearl Nha Trang"
                             required
                         />
 
@@ -200,26 +223,33 @@ const PartnerForm = ({ editData, onBack }) => {
 
                     <div className="form-group">
 
-                        <label>Người liên hệ</label>
+                        <label>Người liên hệ *</label>
 
                         <input
                             type="text"
                             name="contact_name"
                             value={formData.contact_name}
                             onChange={handleChange}
+                            maxLength={100}
+                            placeholder="VD: Nguyễn Văn A"
+                            required
                         />
 
                     </div>
 
                     <div className="form-group">
 
-                        <label>Số điện thoại</label>
+                        <label>Số điện thoại *</label>
 
                         <input
-                            type="text"
+                            type="tel"
+                            inputMode="numeric"
                             name="phone"
                             value={formData.phone}
                             onChange={handleChange}
+                            maxLength={11}
+                            placeholder="VD: 0901234567 (10-11 số)"
+                            required
                         />
 
                     </div>
@@ -233,19 +263,24 @@ const PartnerForm = ({ editData, onBack }) => {
                             name="email"
                             value={formData.email}
                             onChange={handleChange}
+                            maxLength={120}
+                            placeholder="VD: contact@partner.vn"
                         />
 
                     </div>
 
                     <div className="form-group full-width">
 
-                        <label>Địa chỉ</label>
+                        <label>Địa chỉ *</label>
 
                         <input
                             type="text"
                             name="address"
                             value={formData.address}
                             onChange={handleChange}
+                            maxLength={255}
+                            placeholder="VD: 123 Trần Phú, Nha Trang, Khánh Hòa"
+                            required
                         />
 
                     </div>
