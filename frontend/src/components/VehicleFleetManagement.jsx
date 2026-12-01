@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { LayoutGrid, List } from 'lucide-react';
 
 const GATEWAY_URL = 'http://localhost:5000';
 
@@ -17,6 +18,7 @@ const VehicleFleetManagement = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
   // Form state
   const [formData, setFormData] = useState({
@@ -254,22 +256,72 @@ const VehicleFleetManagement = () => {
     groupedVehicles[cat].push(v);
   });
 
+  const availableVehiclesCount = vehicles.filter(v => v.status === 'AVAILABLE' && !v.current_tour && !v.current_maintenance).length;
+  const inTourVehiclesCount = vehicles.filter(v => v.status === 'IN_TOUR' || v.current_tour).length;
+  const maintVehiclesCount = vehicles.filter(v => v.status === 'MAINTENANCE' || v.current_maintenance).length;
+
   return (
     <div style={{ padding: '24px', backgroundColor: '#f8fafc', minHeight: '100vh', fontFamily: "'Inter', sans-serif" }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '20px',
+        flexWrap: 'wrap',
+        gap: '16px',
+        backgroundColor: '#ffffff',
+        padding: '20px 24px',
+        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+      }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h1 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
             🚌 Quản Lý Đội Xe & Phân Loại Phương Tiện
           </h1>
-          <p style={{ color: '#64748b', margin: '4px 0 0 0', fontSize: '14px' }}>
+          <p style={{ color: '#64748b', margin: '6px 0 0 0', fontSize: '13px' }}>
             Phân loại theo dòng xe, quản lý chi tiết mã xe, biển số, hình ảnh và kiểm soát lịch bảo dưỡng.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button onClick={fetchVehicles} style={styles.btnSecondary}>🔄 Tải lại dữ liệu</button>
-          <button onClick={() => openAddModal(null)} style={styles.btnPrimary}>➕ Thêm Phương Tiện Mới</button>
+          <button
+            onClick={() => openAddModal(null)}
+            style={{
+              ...styles.btnPrimary,
+              background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
+              boxShadow: '0 4px 12px rgba(1, 148, 243, 0.25)'
+            }}
+          >
+            ➕ Thêm Phương Tiện Mới
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Summary Cards */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '14px',
+        marginBottom: '20px'
+      }}>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0194f3' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Tổng phương tiện</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginTop: '6px' }}>{vehicles.length}</div>
+        </div>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #10b981' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Sẵn sàng hoạt động</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#059669', marginTop: '6px' }}>{availableVehiclesCount}</div>
+        </div>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #f59e0b' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đang phục vụ Tour</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#d97706', marginTop: '6px' }}>{inTourVehiclesCount}</div>
+        </div>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #ef4444' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đang bảo dưỡng</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#dc2626', marginTop: '6px' }}>{maintVehiclesCount}</div>
         </div>
       </div>
 
@@ -333,14 +385,63 @@ const VehicleFleetManagement = () => {
             </select>
           </div>
 
-          {/* Reset button */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', height: '100%' }}>
+          {/* Reset button & View Toggle */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '100%' }}>
             <button 
               onClick={() => { setSelectedCategory('ALL'); setSelectedStatus('ALL'); setSearchTerm(''); }}
-              style={{ ...styles.btnSecondary, width: '100%', padding: '10px' }}
+              style={{ ...styles.btnSecondary, flex: 1, padding: '10px', whiteSpace: 'nowrap' }}
             >
               🧹 Xóa bộ lọc
             </button>
+
+            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0' }}>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                title="Hiển thị dạng thẻ"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '7px 10px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  background: viewMode === 'grid' ? '#ffffff' : 'transparent',
+                  color: viewMode === 'grid' ? '#0284c7' : '#64748b',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                }}
+              >
+                <LayoutGrid size={15} />
+                Dạng thẻ
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                title="Hiển thị dạng bảng"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '7px 10px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  background: viewMode === 'table' ? '#ffffff' : 'transparent',
+                  color: viewMode === 'table' ? '#0284c7' : '#64748b',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                }}
+              >
+                <List size={15} />
+                Dạng bảng
+              </button>
+            </div>
           </div>
 
         </div>
@@ -348,6 +449,76 @@ const VehicleFleetManagement = () => {
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: '60px', color: '#64748b' }}>⏳ Đang tải thông tin đội xe...</div>
+      ) : viewMode === 'table' && filteredVehicles.length > 0 ? (
+        <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Mã xe & Biển số</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700' }}>Tên xe & Dòng xe</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Loại xe & Số chỗ</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Giá vốn / Giá bán</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', textAlign: 'center', whiteSpace: 'nowrap' }}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredVehicles.map(v => {
+                const isMaint = v.status === 'MAINTENANCE' || v.current_maintenance;
+                const isTour = v.status === 'IN_TOUR' || v.current_tour;
+                return (
+                  <tr key={v.vehicle_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontWeight: '800', color: '#2563eb' }}>{v.license_plate}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{v.vehicle_code || `XE-${v.vehicle_id}`}</div>
+                    </td>
+                    <td style={{ padding: '12px 14px' }}>
+                      <div style={{ fontWeight: '700', color: '#0f172a' }}>{v.vehicle_name || v.brand_model || 'Chưa cập nhật'}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                        Màu: {v.color || 'Trắng'}{v.brand_model && v.brand_model !== v.vehicle_name ? ` • ${v.brand_model}` : ''}
+                      </div>
+                    </td>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontWeight: '600', color: '#1e293b' }}>{v.vehicle_type || `Xe ${v.seat_capacity} chỗ`}</div>
+                      <div style={{ fontSize: '12px', color: '#0284c7', fontWeight: '600' }}>{v.seat_capacity} chỗ</div>
+                    </td>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                      <div style={{ color: '#059669', fontWeight: '700' }}>Vốn: {Number(v.base_cost || 0).toLocaleString('vi-VN')} đ</div>
+                      <div style={{ color: '#d97706', fontWeight: '700', fontSize: '12px', marginTop: '2px' }}>Bán: {Number(v.selling_price || v.price || 0).toLocaleString('vi-VN')} đ</div>
+                    </td>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                      <span style={styles.badge(v.status)}>
+                        {isMaint ? '🔴 Bảo dưỡng' : isTour ? '🟡 Đang đi Tour' : '🟢 Sẵn sàng'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                        <button
+                          onClick={() => openAddModal(v)}
+                          style={{ ...styles.btnSmall, backgroundColor: '#3b82f6', color: '#fff' }}
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          onClick={() => { setSelectedVehicle(v); fetchHistory(v.vehicle_id); setShowMaintModal(true); }}
+                          style={{ ...styles.btnSmall, backgroundColor: '#64748b', color: '#fff' }}
+                        >
+                          Xem tình trạng
+                        </button>
+                        <button
+                          onClick={() => handleDelete(v.vehicle_id, v.license_plate)}
+                          style={{ ...styles.btnSmall, backgroundColor: '#ef4444', color: '#fff' }}
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
           
