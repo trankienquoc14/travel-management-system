@@ -493,7 +493,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #0194f3'
+                      borderLeft: '4px solid #06b6d4'
                     }}
                   >
                     <span>🚌 QUẢN LÝ ĐỘI XE</span>
@@ -573,7 +573,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #f59e0b'
+                      borderLeft: '4px solid #ef4444'
                     }}
                   >
                     <span>⚙️ ĐIỀU HÀNH & VẬN HÀNH TOUR</span>
@@ -631,7 +631,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #f59e0b'
+                      borderLeft: '4px solid #6366f1'
                     }}
                   >
                     <span>🤝 YÊU CẦU DỊCH VỤ ĐỐI TÁC</span>
@@ -749,7 +749,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #0284c7'
+                      borderLeft: '4px solid #0d9488'
                     }}
                   >
                     <span>🚌 CÔNG VIỆC CHUYẾN ĐI</span>
