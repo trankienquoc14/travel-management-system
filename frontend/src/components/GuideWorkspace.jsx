@@ -1504,7 +1504,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
           })()}
 
           {/* Cấu trúc Grid 2 cột */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
+          <div className="guide-detail-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
             
             {/* CỘT TRÁI - NỘI DUNG TỪNG TRANG CHI TIẾT */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

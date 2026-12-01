@@ -393,7 +393,7 @@ const TourDetail = () => {
                 <CustomerNavbar activeTab="explore" />
                 <div className="tt-container" style={{ padding: '40px 24px' }}>
                     <div className="tt-skeleton" style={{ height: '320px', borderRadius: '18px', marginBottom: '28px' }} />
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: '28px' }}>
+                    <div className="tour-detail-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: '28px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <div className="tt-skeleton" style={{ height: '120px' }} />
                             <div className="tt-skeleton" style={{ height: '240px' }} />

@@ -67,6 +67,7 @@ const KeepAliveTab = ({ tabKey, currentTab, visitedTabs, children, style = {} })
 
 const Dashboard = () => {
   const [user, setUser] = useState(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isPersonalOpen, setIsPersonalOpen] = useState(false);
   const [isWorkOpen, setIsWorkOpen] = useState(true);
 
@@ -244,8 +245,31 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-layout">
-      <aside className="sidebar">
-        <div className="sidebar-logo"><h2 style={{ color: '#0f172a' }}>TravelVN<span style={{ color: '#0194f3' }}> ERP</span></h2></div>
+      {mobileSidebarOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className={`sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}
+        onClick={(e) => {
+          if (e.target.closest('li') && window.innerWidth <= 1024) {
+            setMobileSidebarOpen(false);
+          }
+        }}
+      >
+        <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h2 style={{ color: '#0f172a', margin: 0 }}>TravelVN<span style={{ color: '#0194f3' }}> ERP</span></h2>
+          <button
+            type="button"
+            className="mobile-sidebar-toggle"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
         <div className="sidebar-scrollable" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', paddingRight: '2px' }}>
           <div 
             className="sidebar-subtitle" 
@@ -826,7 +850,17 @@ const Dashboard = () => {
 
       <main className="main-content">
         <header className="top-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="header-search"><input type="text" placeholder="Tìm kiếm mã booking, tên khách..." /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+            <button
+              type="button"
+              className="mobile-sidebar-toggle"
+              onClick={() => setMobileSidebarOpen(prev => !prev)}
+              aria-label="Mở menu điều hướng"
+            >
+              ☰
+            </button>
+            <div className="header-search"><input type="text" placeholder="Tìm kiếm mã booking, tên khách..." /></div>
+          </div>
           
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             {/* 🚀 CHẤM CÔNG GPS DÀNH CHO TẤT CẢ NHÂN VIÊN (TRỪ CUSTOMER) */}

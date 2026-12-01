@@ -6,6 +6,7 @@ import App from './App.jsx';
 // DÒNG NÀY CỰC KỲ QUAN TRỌNG: Gọi file CSS dùng chung cho toàn hệ thống
 import './index.css';
 import './styles/traveltech.css';
+import './styles/responsive.css';
 
 // Tự động chuyển hướng toàn bộ request axios từ http://localhost:5000 sang API Gateway trong môi trường Production
 const PRODUCTION_GATEWAY = (

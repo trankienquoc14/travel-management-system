@@ -1,0 +1,269 @@
+/* ==========================================================================
+   GLOBAL MOBILE & TABLET RESPONSIVE STYLESHEET (TravelVN ERP)
+   Áp dụng đồng bộ cho tất cả trang Khách hàng, Quản trị, HDV, Tài xế & Đối tác
+   ========================================================================== */
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+/* Nút hamburger mặc định ẩn trên Desktop */
+.mobile-sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 20px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+}
+
+.mobile-sidebar-toggle:hover {
+  background: #e2e8f0;
+}
+
+.mobile-sidebar-backdrop {
+  display: none;
+}
+
+/* ==========================================================================
+   TABLET & SMALL DESKTOP (<= 1024px)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .dashboard-container,
+  .dashboard-layout {
+    position: relative;
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .mobile-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .mobile-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1998;
+  }
+
+  .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px !important;
+    min-width: 280px !important;
+    max-width: 82vw;
+    z-index: 1999 !important;
+    transform: translateX(-105%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 6px 0 24px rgba(15, 23, 42, 0.16);
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .main-content {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 100%;
+  }
+
+  .top-header {
+    height: auto !important;
+    min-height: 68px;
+    padding: 10px 18px !important;
+    gap: 10px;
+  }
+
+  .header-search {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 260px;
+  }
+
+  .header-search input {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* Grid 2 cột lớn chuyển về 1 cột */
+  .tour-detail-grid,
+  .guide-detail-grid {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+}
+
+/* ==========================================================================
+   MOBILE & PHABLET (<= 768px)
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* Header ERP gọn gàng trên mobile */
+  .top-header {
+    padding: 10px 14px !important;
+    flex-wrap: nowrap;
+  }
+
+  .header-search {
+    display: none !important;
+  }
+
+  .user-profile .user-info {
+    display: none !important;
+  }
+
+  .logout-btn {
+    padding: 7px 10px !important;
+    font-size: 12px !important;
+  }
+
+  /* Vùng nội dung chính */
+  .content-body,
+  .dashboard-content,
+  .page-content,
+  .main-content > div {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  /* Các lưới KPI / thống kê / form nhiều cột */
+  .stats-grid,
+  .kpi-grid,
+  .dashboard-grid,
+  .booking-grid-2,
+  .my-bookings-stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Thẻ đơn hàng trong MyBookings xếp dọc */
+  .booking-card-row {
+    flex-direction: column !important;
+  }
+
+  /* Bảng dữ liệu cuộn ngang mượt trên mobile */
+  .table-container,
+  .table-wrapper,
+  .table-responsive {
+    width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  /* Modal & Popup luôn vừa màn hình mobile */
+  .modal-content,
+  .modal-box,
+  .modal-card {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    padding: 16px !important;
+    margin: 12px !important;
+  }
+
+  /* Thanh filter & tab cuộn ngang mượt mà không bị rớt chữ xấu */
+  .filter-tabs,
+  .tab-bar {
+    overflow-x: auto;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  /* Trang Login / Register */
+  .login-container,
+  .auth-wrapper,
+  .auth-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 16px !important;
+    flex-direction: column !important;
+  }
+
+  /* Form inputs không tràn viền */
+  input,
+  select,
+  textarea {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Thanh nút hành động */
+  .action-buttons,
+  .form-actions {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  /* Chuông thông báo dropdown không bị tràn khỏi mép phải/trái */
+  .notification-dropdown,
+  .staff-notification-dropdown {
+    width: calc(100vw - 24px) !important;
+    max-width: 360px !important;
+    right: -40px !important;
+  }
+}
+
+/* ==========================================================================
+   SMALL MOBILE (<= 480px)
+   ========================================================================== */
+@media (max-width: 480px) {
+  .top-header {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .mobile-sidebar-toggle {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  h1 {
+    font-size: 20px !important;
+  }
+
+  h2 {
+    font-size: 18px !important;
+  }
+
+  h3 {
+    font-size: 16px !important;
+  }
+
+  /* Nút GPS CheckIn thu gọn chữ trên điện thoại nhỏ */
+  .gps-checkin-compact-btn {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+  }
+}
