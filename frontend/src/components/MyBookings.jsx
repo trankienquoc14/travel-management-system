@@ -9,8 +9,10 @@ import ReschedulePaymentModal from './ReschedulePaymentModal';
 import TourReviewModal from './TourReviewModal';
 import { Star } from 'lucide-react';
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl, getImageUrl as resolveAppImageUrl } from '../utils/imageUrl';
 
-const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const GATEWAY_URL = getBaseApiUrl();
+const FALLBACK_BOOKING_IMAGE = 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=1000';
 const PAYMENT_DEADLINE_SECONDS = 600; // Thời hạn thanh toán chuyển khoản: 10 phút (600 giây)
 
 const getDaysLeftBeforeDeparture = (depDateStr) => {
@@ -715,11 +717,8 @@ const MyBookings = () => {
     };
 
     const getImageUrl = (url) => {
-        if (!url) return 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=1000';
-        if (url.startsWith('http')) return url;
-        let imagePath = url.startsWith('/') ? url.substring(1) : url;
-        if (!imagePath.startsWith('uploads/')) imagePath = `uploads/${imagePath}`;
-        return `${GATEWAY_URL}/${imagePath}`;
+        if (!url || url === 'undefined' || url === 'null') return FALLBACK_BOOKING_IMAGE;
+        return resolveAppImageUrl(url);
     };
 
     // Calculated KPI Summary
@@ -818,61 +817,179 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
 
     const renderStatusBadge = (status, booking = null) => {
         const finalStatus = booking ? getEffectiveBookingStatus(booking) : status;
+        const baseBadgeStyle = {
+            padding: '5px 12px',
+            borderRadius: '999px',
+            fontSize: '12.5px',
+            fontWeight: '700',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            whiteSpace: 'nowrap',
+            letterSpacing: '0.1px'
+        };
         switch (finalStatus) {
             case 'Confirmed':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', fontSize: '13px', fontWeight: '700' }}>✅ Đã xác nhận</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>✅ Đã xác nhận</span>;
             case 'Pending':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#fffbeb', color: '#d97706', border: '1px solid #fde68a', fontSize: '13px', fontWeight: '700' }}>⏳ Chờ xử lý</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }}>⏳ Chờ xử lý</span>;
             case 'Completed':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#f0f9ff', color: '#0284c7', border: '1px solid #bae6fd', fontSize: '13px', fontWeight: '700' }}>🎉 Đã hoàn thành</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#f0f9ff', color: '#0369a1', border: '1px solid #bae6fd' }}>🎉 Đã hoàn thành</span>;
             case 'Cancelled':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', fontSize: '13px', fontWeight: '700' }}>❌ Đã hủy</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }}>❌ Đã hủy</span>;
             default:
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#f1f5f9', color: '#64748b', fontSize: '13px', fontWeight: '700' }}>{finalStatus}</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>{finalStatus}</span>;
         }
     };
 
     const renderPaymentBadge = (status) => {
+        const baseBadgeStyle = {
+            padding: '5px 12px',
+            borderRadius: '999px',
+            fontSize: '12.5px',
+            fontWeight: '700',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            whiteSpace: 'nowrap',
+            letterSpacing: '0.1px'
+        };
         switch (status) {
             case 'Paid':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#dcfce7', color: '#166534', border: '1px solid #86efac', fontSize: '13px', fontWeight: '700' }}>💵 Đã thanh toán</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>💵 Đã thanh toán</span>;
             case 'Unpaid':
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fca5a5', fontSize: '13px', fontWeight: '700' }}>⏳ Chưa thanh toán</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3' }}>⏳ Chưa thanh toán</span>;
             default:
-                return <span style={{ padding: '6px 14px', borderRadius: '20px', background: '#f1f5f9', color: '#64748b', fontSize: '13px', fontWeight: '700' }}>{status}</span>;
+                return <span style={{ ...baseBadgeStyle, background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>{status}</span>;
         }
     };
 
     return (
-        <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', fontFamily: '"Outfit", "Inter", sans-serif' }}>
+        <div style={{ backgroundColor: '#f4f7fb', minHeight: '100vh', fontFamily: '"Outfit", "Inter", sans-serif' }}>
+            <style>{`
+                .mb-filter-bar {
+                    scrollbar-width: none;
+                    -ms-overflow-style: none;
+                }
+                .mb-filter-bar::-webkit-scrollbar {
+                    display: none;
+                }
+                .mb-filter-tab {
+                    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .mb-filter-tab:hover {
+                    transform: translateY(-1px);
+                }
+                .mb-kpi-card {
+                    transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+                }
+                .mb-kpi-card:hover {
+                    transform: translateY(-2px);
+                    background: rgba(255, 255, 255, 0.14) !important;
+                    border-color: rgba(255, 255, 255, 0.28) !important;
+                }
+                .my-booking-item-card {
+                    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+                }
+                .my-booking-item-card:hover {
+                    transform: translateY(-3px);
+                    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.08) !important;
+                    border-color: #cbd5e1 !important;
+                }
+                .my-booking-item-card:hover .mb-cover-photo {
+                    transform: scale(1.05);
+                }
+                .mb-cover-photo {
+                    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .mb-meta-grid {
+                    display: grid;
+                    grid-template-columns: repeat(4, minmax(0, 1fr));
+                    gap: 12px;
+                }
+                .mb-meta-cell {
+                    position: relative;
+                    padding: 4px 8px;
+                }
+                .mb-meta-cell:not(:last-child)::after {
+                    content: '';
+                    position: absolute;
+                    right: -6px;
+                    top: 15%;
+                    height: 70%;
+                    width: 1px;
+                    background: #e2e8f0;
+                }
+                .mb-action-btn {
+                    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .mb-action-btn:hover:not(:disabled) {
+                    transform: translateY(-1px);
+                    filter: brightness(1.04);
+                }
+                .mb-action-btn:active:not(:disabled) {
+                    transform: translateY(0);
+                }
+                @media (max-width: 820px) {
+                    .mb-meta-grid {
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                        gap: 12px 16px;
+                    }
+                    .mb-meta-cell::after {
+                        display: none;
+                    }
+                    .mb-meta-cell {
+                        padding: 2px 0;
+                    }
+                }
+            `}</style>
             <div className="no-print"><CustomerNavbar activeTab="my-bookings" /></div>
 
-            <div className="no-print my-bookings-page-wrapper" style={{ maxWidth: '1200px', margin: '0 auto', padding: '36px 20px' }}>
+            <div className="no-print my-bookings-page-wrapper" style={{ maxWidth: '1180px', margin: '0 auto', padding: '32px 20px 56px' }}>
                 
                 {/* 1. Header Banner & KPI Summary */}
-                <div className="my-bookings-hero-card" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', borderRadius: '24px', padding: '32px', color: '#fff', boxShadow: '0 10px 30px rgba(15,23,42,0.15)', marginBottom: '32px' }}>
-                    <h2 style={{ margin: '0 0 8px 0', fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>
-                        📦 Đơn Hàng Tour Du Lịch Của Tôi
-                    </h2>
-                    <p style={{ margin: '0 0 24px 0', opacity: 0.8, fontSize: '15px' }}>
-                        Quản lý toàn bộ vé điện tử, lịch trình di chuyển và trạng thái thanh toán chuyến đi.
-                    </p>
+                <div
+                    className="my-bookings-hero-card"
+                    style={{
+                        position: 'relative',
+                        overflow: 'hidden',
+                        background: 'linear-gradient(135deg, #0b1f3a 0%, #0f3a6e 52%, #0284c7 100%)',
+                        borderRadius: '24px',
+                        padding: '32px 34px',
+                        color: '#fff',
+                        boxShadow: '0 16px 38px rgba(11, 31, 58, 0.18)',
+                        marginBottom: '26px',
+                        border: '1px solid rgba(255, 255, 255, 0.12)'
+                    }}
+                >
+                    {/* Subtle decorative light orbs */}
+                    <div style={{ position: 'absolute', top: '-70px', right: '-40px', width: '260px', height: '260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 70%)', pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', bottom: '-90px', left: '25%', width: '240px', height: '240px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(59, 130, 246, 0.22) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
-                    <div className="my-bookings-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-                        <div style={{ background: 'rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)', padding: '16px 20px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.12)' }}>
-                            <div style={{ fontSize: '13px', opacity: 0.8, textTransform: 'uppercase', fontWeight: '600', marginBottom: '4px' }}>TỔNG SỐ ĐƠN HÀNG</div>
-                            <div style={{ fontSize: '24px', fontWeight: '800', color: '#38bdf8' }}>{bookings.length} Chuyến đi</div>
-                        </div>
+                    <div style={{ position: 'relative', zIndex: 1 }}>
+                        <h2 style={{ margin: '0 0 8px 0', fontSize: '26px', fontWeight: '800', letterSpacing: '-0.4px', lineHeight: '1.25' }}>
+                            📦 Đơn Hàng Tour Du Lịch Của Tôi
+                        </h2>
+                        <p style={{ margin: '0 0 26px 0', color: 'rgba(226, 232, 240, 0.9)', fontSize: '14.5px', maxWidth: '640px', lineHeight: '1.5' }}>
+                            Quản lý toàn bộ vé điện tử, lịch trình di chuyển và trạng thái thanh toán chuyến đi.
+                        </p>
 
-                        <div style={{ background: 'rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)', padding: '16px 20px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.12)' }}>
-                            <div style={{ fontSize: '13px', opacity: 0.8, textTransform: 'uppercase', fontWeight: '600', marginBottom: '4px' }}>TỔNG TIỀN ĐÃ THANH TOÁN</div>
-                            <div style={{ fontSize: '24px', fontWeight: '800', color: '#4ade80' }}>{formatCurrency(totalSpent)}</div>
-                        </div>
+                        <div className="my-bookings-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '16px' }}>
+                            <div className="mb-kpi-card" style={{ background: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(12px)', padding: '18px 22px', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.16)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}>
+                                <div style={{ fontSize: '11.5px', color: 'rgba(226, 232, 240, 0.85)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.6px', marginBottom: '6px' }}>TỔNG SỐ ĐƠN HÀNG</div>
+                                <div style={{ fontSize: '24px', fontWeight: '800', color: '#7dd3fc', fontVariantNumeric: 'tabular-nums' }}>{bookings.length} Chuyến đi</div>
+                            </div>
 
-                        <div style={{ background: 'rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)', padding: '16px 20px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.12)' }}>
-                            <div style={{ fontSize: '13px', opacity: 0.8, textTransform: 'uppercase', fontWeight: '600', marginBottom: '4px' }}>CHUYẾN ĐI SẮP TỚI</div>
-                            <div style={{ fontSize: '18px', fontWeight: '800', color: '#fba518' }}>
-                                {upcomingBooking ? formatDate(upcomingBooking.departure_date) : 'Chưa có lịch'}
+                            <div className="mb-kpi-card" style={{ background: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(12px)', padding: '18px 22px', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.16)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}>
+                                <div style={{ fontSize: '11.5px', color: 'rgba(226, 232, 240, 0.85)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.6px', marginBottom: '6px' }}>TỔNG TIỀN ĐÃ THANH TOÁN</div>
+                                <div style={{ fontSize: '24px', fontWeight: '800', color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(totalSpent)}</div>
+                            </div>
+
+                            <div className="mb-kpi-card" style={{ background: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(12px)', padding: '18px 22px', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.16)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}>
+                                <div style={{ fontSize: '11.5px', color: 'rgba(226, 232, 240, 0.85)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.6px', marginBottom: '6px' }}>CHUYẾN ĐI SẮP TỚI</div>
+                                <div style={{ fontSize: '22px', fontWeight: '800', color: '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>
+                                    {upcomingBooking ? formatDate(upcomingBooking.departure_date) : 'Chưa có lịch'}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -880,19 +997,53 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
 
                 {alertMsg.text && (
                     <div style={{
-                        padding: '14px 20px', borderRadius: '14px', marginBottom: '24px', fontSize: '15px', fontWeight: '600',
-                        backgroundColor: alertMsg.type === 'success' ? '#f0fdf4' : '#fef2f2',
-                        color: alertMsg.type === 'success' ? '#15803d' : '#b91c1c',
-                        border: `1px solid ${alertMsg.type === 'success' ? '#bbf7d0' : '#fecaca'}`
+                        padding: '14px 18px',
+                        borderRadius: '14px',
+                        marginBottom: '22px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        backgroundColor: alertMsg.type === 'success' ? '#f0fdf4' : (alertMsg.type === 'info' ? '#eff6ff' : '#fef2f2'),
+                        color: alertMsg.type === 'success' ? '#15803d' : (alertMsg.type === 'info' ? '#1d4ed8' : '#b91c1c'),
+                        border: `1px solid ${alertMsg.type === 'success' ? '#bbf7d0' : (alertMsg.type === 'info' ? '#bfdbfe' : '#fecaca')}`,
+                        borderLeft: `4px solid ${alertMsg.type === 'success' ? '#16a34a' : (alertMsg.type === 'info' ? '#2563eb' : '#dc2626')}`,
+                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)'
                     }}>
-                        {alertMsg.text}
+                        <span>{alertMsg.text}</span>
+                        <button
+                            type="button"
+                            onClick={() => setAlertMsg({ type: '', text: '' })}
+                            aria-label="Đóng thông báo"
+                            style={{
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'inherit',
+                                opacity: 0.7,
+                                cursor: 'pointer',
+                                fontSize: '16px',
+                                fontWeight: '700',
+                                padding: '2px 6px',
+                                flexShrink: 0
+                            }}
+                        >
+                            ✕
+                        </button>
                     </div>
                 )}
 
                 {/* 2. Filter Tabs & ViewMode Toggle */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px', marginBottom: '24px' }}>
-                    
-                    <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '4px' }}>
+                <div style={{
+                    background: '#ffffff',
+                    padding: '8px',
+                    borderRadius: '18px',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+                    marginBottom: '24px'
+                }}>
+                    <div className="mb-filter-bar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', alignItems: 'center' }}>
                         {[
                             { id: 'All', label: '📋 Tất cả đơn hàng' },
                             { id: 'Completed', label: '🎉 Đã hoàn thành' },
@@ -900,45 +1051,65 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                             { id: 'Pending', label: '⏳ Chờ xử lý' },
                             { id: 'Paid', label: '💵 Đã thanh toán' },
                             { id: 'Cancelled', label: '❌ Đã hủy' }
-                        ].map(tab => (
-                            <button
-                                key={tab.id}
-                                onClick={() => setFilterStatus(tab.id)}
-                                style={{
-                                    padding: '10px 20px',
-                                    borderRadius: '30px',
-                                    border: filterStatus === tab.id ? 'none' : '1px solid #cbd5e1',
-                                    background: filterStatus === tab.id ? '#0194f3' : '#ffffff',
-                                    color: filterStatus === tab.id ? '#ffffff' : '#475569',
-                                    fontWeight: '700',
-                                    fontSize: '14px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    boxShadow: filterStatus === tab.id ? '0 4px 12px rgba(1, 148, 243, 0.3)' : 'none'
-                                }}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
+                        ].map(tab => {
+                            const isActive = filterStatus === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    className="mb-filter-tab"
+                                    onClick={() => setFilterStatus(tab.id)}
+                                    style={{
+                                        padding: '9px 18px',
+                                        borderRadius: '12px',
+                                        border: isActive ? '1px solid transparent' : '1px solid transparent',
+                                        background: isActive ? 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)' : 'transparent',
+                                        color: isActive ? '#ffffff' : '#475569',
+                                        fontWeight: '700',
+                                        fontSize: '13.5px',
+                                        cursor: 'pointer',
+                                        whiteSpace: 'nowrap',
+                                        boxShadow: isActive ? '0 4px 12px rgba(1, 148, 243, 0.28)' : 'none'
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        if (!isActive) {
+                                            e.currentTarget.style.background = '#f1f5f9';
+                                            e.currentTarget.style.color = '#0f172a';
+                                        }
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        if (!isActive) {
+                                            e.currentTarget.style.background = 'transparent';
+                                            e.currentTarget.style.color = '#475569';
+                                        }
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
                 {/* 3. Bookings List Cards */}
                 {loading ? (
-                    <div style={{ textAlign: 'center', padding: '60px', background: '#fff', borderRadius: '20px', fontSize: '16px', color: '#0194f3', fontWeight: '700' }}>
+                    <div style={{ textAlign: 'center', padding: '64px 24px', background: '#ffffff', borderRadius: '22px', border: '1px solid #e2e8f0', boxShadow: '0 4px 20px rgba(15,23,42,0.03)', fontSize: '15.5px', color: '#0194f3', fontWeight: '700' }}>
                         ⏳ Đang tải thông tin đơn hàng...
                     </div>
                 ) : filteredBookings.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '60px', background: '#fff', borderRadius: '24px', border: '1px solid #e2e8f0' }}>
-                        <div style={{ fontSize: '48px', marginBottom: '16px' }}>🏝️</div>
+                    <div style={{ textAlign: 'center', padding: '64px 24px', background: '#ffffff', borderRadius: '22px', border: '1.5px dashed #cbd5e1', boxShadow: '0 4px 20px rgba(15,23,42,0.03)' }}>
+                        <div style={{ width: '74px', height: '74px', borderRadius: '50%', background: '#f0f9ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', margin: '0 auto 16px auto' }}>🏝️</div>
                         <h3 style={{ fontSize: '20px', color: '#0f172a', fontWeight: '800', margin: '0 0 8px 0' }}>Chưa tìm thấy đơn hàng nào</h3>
-                        <p style={{ color: '#64748b', margin: '0 0 20px 0' }}>Bạn chưa có đơn đặt tour trong danh mục này.</p>
-                        <button onClick={() => window.location.href = '/home'} style={{ padding: '12px 24px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' }}>
+                        <p style={{ color: '#64748b', margin: '0 0 22px 0', fontSize: '14.5px' }}>Bạn chưa có đơn đặt tour trong danh mục này.</p>
+                        <button
+                            className="mb-action-btn"
+                            onClick={() => window.location.href = '/home'}
+                            style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '14px', cursor: 'pointer', boxShadow: '0 6px 16px rgba(1, 148, 243, 0.25)' }}
+                        >
                             ✨ Khám phá các dịch vụ hấp dẫn
                         </button>
                     </div>
                 ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                         
                             {filteredBookings.map((booking) => {
                                 const isCustom = Boolean(booking.quote_id);
@@ -954,33 +1125,102 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                     (isTransfer ? remainingPaySec > 0 : true);
 
                                 return (
-                                    <div key={booking.booking_id} className="my-booking-item-card" style={{ display: 'flex', flexWrap: 'wrap', backgroundColor: '#ffffff', borderRadius: '24px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 20px rgba(0,0,0,0.04)', transition: 'all 0.3s ease' }}>
+                                    <div
+                                        key={booking.booking_id}
+                                        className="my-booking-item-card"
+                                        style={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            backgroundColor: '#ffffff',
+                                            borderRadius: '22px',
+                                            overflow: 'hidden',
+                                            border: '1px solid #e2e8f0',
+                                            boxShadow: '0 6px 24px rgba(15, 23, 42, 0.045)'
+                                        }}
+                                    >
                                         
                                         {/* Left Cover Image */}
-                                        <div className="my-booking-cover-img" style={{ width: '280px', minHeight: '200px', backgroundImage: `url(${getImageUrl(booking.image_url)})`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative' }}>
-                                            <div style={{ position: 'absolute', top: '14px', left: '14px', background: isCustom ? '#7e22ce' : '#0284c7', color: '#fff', padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+                                        <div
+                                            className="my-booking-cover-img"
+                                            style={{
+                                                width: '290px',
+                                                minHeight: '235px',
+                                                position: 'relative',
+                                                overflow: 'hidden',
+                                                backgroundColor: '#e2e8f0',
+                                                flexShrink: 0
+                                            }}
+                                        >
+                                            <img
+                                                src={getImageUrl(booking.image_url)}
+                                                alt={booking.tour_name || 'Tour'}
+                                                className="mb-cover-photo"
+                                                onError={(e) => {
+                                                    e.currentTarget.onerror = null;
+                                                    e.currentTarget.src = FALLBACK_BOOKING_IMAGE;
+                                                }}
+                                                style={{
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    objectFit: 'cover',
+                                                    display: 'block',
+                                                    position: 'absolute',
+                                                    inset: 0
+                                                }}
+                                            />
+                                            <div style={{
+                                                position: 'absolute',
+                                                inset: 0,
+                                                background: 'linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(15,23,42,0) 45%, rgba(15,23,42,0.32) 100%)',
+                                                pointerEvents: 'none'
+                                            }} />
+                                            <div style={{
+                                                position: 'absolute',
+                                                top: '14px',
+                                                left: '14px',
+                                                background: isCustom ? 'rgba(126, 34, 206, 0.88)' : 'rgba(2, 132, 199, 0.88)',
+                                                backdropFilter: 'blur(8px)',
+                                                color: '#ffffff',
+                                                padding: '5px 12px',
+                                                borderRadius: '10px',
+                                                fontSize: '12px',
+                                                fontWeight: '700',
+                                                border: '1px solid rgba(255,255,255,0.22)',
+                                                boxShadow: '0 4px 12px rgba(0,0,0,0.18)'
+                                            }}>
                                                 {isCustom ? '🛎️ Tour Thiết Kế Riêng' : '🗺️ Tour Trọn Gói'}
                                             </div>
                                         </div>
 
                                         {/* Content Info */}
-                                        <div className="my-booking-content-info" style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minWidth: '300px' }}>
+                                        <div className="my-booking-content-info" style={{ flex: 1, padding: '22px 26px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minWidth: '300px', gap: '14px' }}>
                                             <div>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', marginBottom: '12px' }}>
-                                                    <div>
-                                                        <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '700', letterSpacing: '0.5px' }}>
+                                                {/* Header Row: Code + Title + Status Badges */}
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                                                    <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+                                                        <span style={{
+                                                            display: 'inline-block',
+                                                            fontSize: '11.5px',
+                                                            color: '#475569',
+                                                            background: '#f1f5f9',
+                                                            padding: '3px 10px',
+                                                            borderRadius: '8px',
+                                                            fontWeight: '800',
+                                                            letterSpacing: '0.5px',
+                                                            marginBottom: '6px'
+                                                        }}>
                                                             MÃ ĐƠN: #BKG-{booking.booking_id.toString().padStart(4, '0')}
                                                         </span>
-                                                        <h3 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4' }}>
+                                                        <h3 style={{ margin: 0, fontSize: '19.5px', fontWeight: '800', color: '#0f172a', lineHeight: '1.35', letterSpacing: '-0.2px' }}>
                                                             {booking.tour_name}
                                                         </h3>
                                                     </div>
 
-                                                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', flexShrink: 0 }}>
                                                         {Number(booking.reschedule_count || 0) >= 1 && (
                                                             <span style={{
-                                                                padding: '4px 10px', background: '#eff6ff', color: '#1d4ed8',
-                                                                border: '1px solid #bfdbfe', borderRadius: '12px', fontSize: '12px', fontWeight: '800'
+                                                                padding: '5px 11px', background: '#eff6ff', color: '#1d4ed8',
+                                                                border: '1px solid #bfdbfe', borderRadius: '999px', fontSize: '12px', fontWeight: '800', whiteSpace: 'nowrap'
                                                             }}>
                                                                 🔄 Đã đổi lịch (1/1 lần)
                                                             </span>
@@ -993,20 +1233,22 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                 {/* Thông báo đếm ngược hạn thanh toán chuyển khoản (CK) */}
                                                 {isTransfer && showPayNowBtn && (
                                                     <div style={{
-                                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
-                                                        padding: '10px 14px', marginBottom: '12px', borderRadius: '12px',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px',
+                                                        padding: '10px 14px', marginBottom: '14px', borderRadius: '12px',
                                                         backgroundColor: remainingPaySec <= 120 ? '#fef2f2' : '#fffbeb',
                                                         border: `1px solid ${remainingPaySec <= 120 ? '#fecaca' : '#fde68a'}`,
-                                                        color: remainingPaySec <= 120 ? '#b91c1c' : '#b45309',
-                                                        fontSize: '13px', fontWeight: '700'
+                                                        borderLeft: `4px solid ${remainingPaySec <= 120 ? '#dc2626' : '#d97706'}`,
+                                                        color: remainingPaySec <= 120 ? '#991b1b' : '#92400e',
+                                                        fontSize: '13px', fontWeight: '600', lineHeight: '1.45'
                                                     }}>
-                                                        <span>
+                                                        <span style={{ flex: '1 1 280px' }}>
                                                             🏦 Đơn thanh toán Chuyển khoản (QR) • Vui lòng hoàn tất thanh toán trước khi hết hạn giữ chỗ
                                                         </span>
                                                         <span style={{
-                                                            padding: '3px 10px', borderRadius: '20px',
+                                                            padding: '4px 12px', borderRadius: '999px',
                                                             backgroundColor: remainingPaySec <= 120 ? '#dc2626' : '#d97706',
-                                                            color: '#ffffff', fontWeight: '800', fontSize: '12.5px'
+                                                            color: '#ffffff', fontWeight: '800', fontSize: '12px',
+                                                            whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums'
                                                         }}>
                                                             ⏱️ Còn {formatCountdown(remainingPaySec)}
                                                         </span>
@@ -1016,20 +1258,22 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                 {/* Hướng dẫn cho đơn thanh toán tiền mặt có thể đổi sang chuyển khoản VietQR */}
                                                 {isCash && booking.payment_status === 'Unpaid' && booking.booking_status !== 'Cancelled' && !isBookingCompleted(booking) && (
                                                     <div style={{
-                                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
-                                                        padding: '10px 14px', marginBottom: '12px', borderRadius: '12px',
-                                                        backgroundColor: '#eff6ff',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px',
+                                                        padding: '10px 14px', marginBottom: '14px', borderRadius: '12px',
+                                                        backgroundColor: '#f0f7ff',
                                                         border: '1px solid #bfdbfe',
+                                                        borderLeft: '4px solid #2563eb',
                                                         color: '#1e40af',
-                                                        fontSize: '13px', fontWeight: '600'
+                                                        fontSize: '13px', fontWeight: '500', lineHeight: '1.45'
                                                     }}>
-                                                        <span>
+                                                        <span style={{ flex: '1 1 280px' }}>
                                                             💵 Đơn đặt tiền mặt tại văn phòng • Bạn có thể bấm <strong>Chuyển Khoản Ngay (VietQR)</strong> để tự động xác nhận đơn tức thì.
                                                         </span>
                                                         <span style={{
-                                                            padding: '3px 10px', borderRadius: '20px',
-                                                            backgroundColor: '#2563eb',
-                                                            color: '#ffffff', fontWeight: '700', fontSize: '12px'
+                                                            padding: '4px 12px', borderRadius: '999px',
+                                                            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                                                            color: '#ffffff', fontWeight: '700', fontSize: '11.5px',
+                                                            whiteSpace: 'nowrap', flexShrink: 0, boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)'
                                                         }}>
                                                             Hỗ trợ VietQR 24/7
                                                         </span>
@@ -1037,40 +1281,71 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                 )}
 
                                                 {/* Details Grid */}
-                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', background: '#f8fafc', padding: '14px 18px', borderRadius: '16px', margin: '16px 0', border: '1px solid #f1f5f9', fontSize: '14px' }}>
-                                                    <div>
-                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: '600' }}>📅 NGÀY KHỞI HÀNH</span>
-                                                        <strong style={{ color: '#0f172a' }}>{formatDate(booking.departure_date)}</strong>
+                                                <div
+                                                    className="mb-meta-grid"
+                                                    style={{
+                                                        background: '#f8fafc',
+                                                        padding: '14px 16px',
+                                                        borderRadius: '14px',
+                                                        border: '1px solid #edf2f7',
+                                                        fontSize: '14px'
+                                                    }}
+                                                >
+                                                    <div className="mb-meta-cell">
+                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', letterSpacing: '0.4px', marginBottom: '4px' }}>📅 NGÀY KHỞI HÀNH</span>
+                                                        <strong style={{ color: '#0f172a', fontSize: '14.5px', fontWeight: '700' }}>{formatDate(booking.departure_date)}</strong>
                                                     </div>
-                                                    <div>
-                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: '600' }}>⏱️ THỜI GIAN</span>
-                                                        <strong style={{ color: '#0f172a' }}>{booking.duration_days || 3} Ngày</strong>
+                                                    <div className="mb-meta-cell">
+                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', letterSpacing: '0.4px', marginBottom: '4px' }}>⏱️ THỜI GIAN</span>
+                                                        <strong style={{ color: '#0f172a', fontSize: '14.5px', fontWeight: '700' }}>{booking.duration_days || 3} Ngày</strong>
                                                     </div>
-                                                    <div>
-                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: '600' }}>👥 SỐ HÀNH KHÁCH</span>
-                                                        <strong style={{ color: '#0f172a' }}>{booking.num_people} Người</strong>
+                                                    <div className="mb-meta-cell">
+                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', letterSpacing: '0.4px', marginBottom: '4px' }}>👥 SỐ HÀNH KHÁCH</span>
+                                                        <strong style={{ color: '#0f172a', fontSize: '14.5px', fontWeight: '700' }}>{booking.num_people} Người</strong>
                                                     </div>
-                                                    <div>
-                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: '600' }}>📍 ĐIỂM ĐẾN</span>
-                                                        <strong style={{ color: '#0f172a' }}>{booking.destination || 'Việt Nam'}</strong>
+                                                    <div className="mb-meta-cell">
+                                                        <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', letterSpacing: '0.4px', marginBottom: '4px' }}>📍 ĐIỂM ĐẾN</span>
+                                                        <strong style={{ color: '#0f172a', fontSize: '14.5px', fontWeight: '700' }}>{booking.destination || 'Việt Nam'}</strong>
                                                     </div>
                                                 </div>
                                             </div>
 
                                             {/* Bottom Action Footer */}
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
-                                                <div>
+                                            <div style={{
+                                                display: 'flex',
+                                                justifyContent: 'space-between',
+                                                alignItems: 'center',
+                                                flexWrap: 'wrap',
+                                                gap: '14px',
+                                                paddingTop: '14px',
+                                                borderTop: '1.5px dashed #e2e8f0'
+                                            }}>
+                                                <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
                                                     <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Tổng thanh toán: </span>
-                                                    <span style={{ fontSize: '22px', fontWeight: '800', color: '#059669', marginLeft: '6px' }}>
+                                                    <span style={{ fontSize: '22px', fontWeight: '800', color: '#059669', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.3px' }}>
                                                         {formatCurrency(booking.total_amount)}
                                                     </span>
                                                 </div>
 
-                                                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', gap: '9px', flexWrap: 'wrap', alignItems: 'center' }}>
                                                     {/* Button Nút Xem Chi Tiết */}
                                                     <button
+                                                        className="mb-action-btn"
                                                         onClick={() => setDetailBooking(booking)}
-                                                        style={{ padding: '10px 18px', backgroundColor: '#0194f3', color: '#ffffff', border: 'none', borderRadius: '12px', cursor: 'pointer', fontWeight: '700', fontSize: '13.5px', boxShadow: '0 4px 12px rgba(1, 148, 243, 0.25)', transition: 'all 0.2s' }}
+                                                        style={{
+                                                            padding: '9px 16px',
+                                                            background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
+                                                            color: '#ffffff',
+                                                            border: 'none',
+                                                            borderRadius: '11px',
+                                                            cursor: 'pointer',
+                                                            fontWeight: '700',
+                                                            fontSize: '13.5px',
+                                                            boxShadow: '0 4px 12px rgba(1, 148, 243, 0.24)',
+                                                            display: 'inline-flex',
+                                                            alignItems: 'center',
+                                                            gap: '6px'
+                                                        }}
                                                     >
                                                         👁️ Xem Chi Tiết Đơn
                                                     </button>
@@ -1078,22 +1353,22 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                     {/* Nút Gửi lại vé về Email khi đơn đã thanh toán */}
                                                     {booking.payment_status === 'Paid' && (
                                                         <button
+                                                            className="mb-action-btn"
                                                             onClick={() => handleResendEmail(booking.booking_id)}
                                                             disabled={resendingEmailId === booking.booking_id}
                                                             title="Gửi lại vé điện tử chính thức về địa chỉ email của bạn"
                                                             style={{
-                                                                padding: '10px 14px',
+                                                                padding: '9px 14px',
                                                                 backgroundColor: '#f0fdf4',
                                                                 color: '#166534',
                                                                 border: '1px solid #bbf7d0',
-                                                                borderRadius: '12px',
+                                                                borderRadius: '11px',
                                                                 cursor: resendingEmailId === booking.booking_id ? 'not-allowed' : 'pointer',
                                                                 fontWeight: '700',
                                                                 fontSize: '13px',
                                                                 display: 'inline-flex',
                                                                 alignItems: 'center',
-                                                                gap: '6px',
-                                                                transition: 'all 0.2s'
+                                                                gap: '6px'
                                                             }}
                                                         >
                                                             {resendingEmailId === booking.booking_id ? '⏳ Đang gửi mail...' : '📧 Gửi lại vé về Email'}
@@ -1103,26 +1378,26 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                     {/* Luồng chính 1: Khách hàng chọn tour có trạng thái "Đã hoàn thành" và nhấn nút "Đánh giá chuyến đi" */}
                                                     {isBookingCompleted(booking) && booking.booking_status !== 'Cancelled' && (
                                                         <button
+                                                            className="mb-action-btn"
                                                             onClick={() => setReviewModalData({ tour: booking, booking })}
                                                             style={{
-                                                                padding: '10px 18px',
+                                                                padding: '9px 16px',
                                                                 background: booking.reviewed_id
                                                                     ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
                                                                     : 'linear-gradient(135deg, #ff8c00 0%, #ea580c 100%)',
                                                                 color: '#ffffff',
                                                                 border: 'none',
-                                                                borderRadius: '12px',
+                                                                borderRadius: '11px',
                                                                 cursor: 'pointer',
                                                                 fontWeight: '800',
                                                                 fontSize: '13.5px',
-                                                                boxShadow: '0 4px 14px rgba(234, 88, 12, 0.3)',
+                                                                boxShadow: '0 4px 14px rgba(234, 88, 12, 0.28)',
                                                                 display: 'inline-flex',
                                                                 alignItems: 'center',
-                                                                gap: '6px',
-                                                                transition: 'all 0.2s'
+                                                                gap: '6px'
                                                             }}
                                                         >
-                                                            <Star size={16} fill="#ffffff" color="#ffffff" />
+                                                            <Star size={15} fill="#ffffff" color="#ffffff" />
                                                             {booking.reviewed_id
                                                                 ? `⭐ Đã đánh giá (${booking.user_rating || 5}★) - Cập nhật`
                                                                 : '⭐ Đánh giá chuyến đi'}
@@ -1134,11 +1409,11 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                         booking.change_request_status === 'Pending' ? (
                                                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                                                 <span style={{ 
-                                                                    padding: '8px 14px', 
-                                                                    background: '#fef3c7', 
+                                                                    padding: '8px 13px', 
+                                                                    background: '#fffbeb', 
                                                                     color: '#b45309', 
                                                                     border: '1px solid #fde68a', 
-                                                                    borderRadius: '12px', 
+                                                                    borderRadius: '11px', 
                                                                     fontWeight: '700', 
                                                                     fontSize: '12.5px',
                                                                     display: 'inline-flex',
@@ -1150,12 +1425,13 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                                 {booking.change_request_type === 'Reschedule' && Number(booking.change_request_fee_amount || 0) > 0 && (
                                                                     <button
                                                                         type="button"
+                                                                        className="mb-action-btn"
                                                                         onClick={() => setRescheduleModalBookingId(booking.booking_id)}
                                                                         style={{
                                                                             padding: '8px 14px',
                                                                             background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                                                                             color: '#ffffff',
-                                                                            borderRadius: '12px',
+                                                                            borderRadius: '11px',
                                                                             border: 'none',
                                                                             fontWeight: '800',
                                                                             fontSize: '12.5px',
@@ -1172,6 +1448,7 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                             </div>
                                                         ) : (
                                                             <button
+                                                                className="mb-action-btn"
                                                                 onClick={() => {
                                                                     setSelectedBooking(booking);
                                                                     setRequestType('Cancel');
@@ -1180,7 +1457,20 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                                     setRefundBankInfo({ bankName: '', accountNumber: '', accountHolder: '' });
                                                                 }}
                                                                 title={daysLeft !== null ? `Còn ${daysLeft} ngày trước khởi hành (Đủ điều kiện Hủy / Đổi lịch)` : 'Gửi yêu cầu Hủy / Đổi lịch'}
-                                                                style={{ padding: '10px 18px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '12px', cursor: 'pointer', fontWeight: '700', fontSize: '13.5px', transition: 'all 0.2s' }}
+                                                                style={{
+                                                                    padding: '9px 15px',
+                                                                    backgroundColor: '#ffffff',
+                                                                    color: '#334155',
+                                                                    border: '1px solid #cbd5e1',
+                                                                    borderRadius: '11px',
+                                                                    cursor: 'pointer',
+                                                                    fontWeight: '700',
+                                                                    fontSize: '13.5px',
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '6px',
+                                                                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
+                                                                }}
                                                             >
                                                                 🔄 Hủy / Đổi Lịch
                                                             </button>
@@ -1191,11 +1481,11 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                                         daysLeft !== null &&
                                                         daysLeft < 3 && (
                                                             <span style={{
-                                                                padding: '8px 14px',
+                                                                padding: '8px 13px',
                                                                 background: '#f8fafc',
                                                                 color: '#94a3b8',
                                                                 border: '1px solid #e2e8f0',
-                                                                borderRadius: '12px',
+                                                                borderRadius: '11px',
                                                                 fontWeight: '600',
                                                                 fontSize: '12.5px'
                                                             }}>
@@ -1206,9 +1496,23 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
 
                                                     {/* Nút Thanh Toán Ngay / Chuyển khoản VietQR */}
                                                     {showPayNowBtn && (
-                                                        <button 
+                                                        <button
+                                                            className="mb-action-btn"
                                                             onClick={() => setSepayModalData({ bookingId: booking.booking_id, type: 'tour' })}
-                                                            style={{ padding: '10px 20px', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', cursor: 'pointer', fontWeight: '800', fontSize: '13.5px', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.28)', display: 'flex', alignItems: 'center', gap: '6px' }}
+                                                            style={{
+                                                                padding: '9px 18px',
+                                                                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                                                color: '#ffffff',
+                                                                border: 'none',
+                                                                borderRadius: '11px',
+                                                                cursor: 'pointer',
+                                                                fontWeight: '800',
+                                                                fontSize: '13.5px',
+                                                                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.28)',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '6px'
+                                                            }}
                                                         >
                                                             <span>
                                                                 {isTransfer 
