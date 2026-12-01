@@ -292,6 +292,7 @@ const HomePage = () => {
         const matchAccommodation = checkAccommodationMatch(tour, preferences.accommodationLevel);
 
         const matchPromoTab = !trendingTab.includes('Ưu đãi') || Number(tour.base_price || 0) <= 4500000;
+        const matchUpcomingTab = trendingTab !== '📅 Sắp khởi hành' || (Number(tour.upcoming_departures_count || 0) > 0 && Boolean(tour.next_departure_date));
 
         let matchRegion = true;
         if (selectedRegion !== 'Tất cả') {
@@ -314,13 +315,22 @@ const HomePage = () => {
 
         return matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
                matchPurposes && matchInterests && matchCompanions && 
-               matchTransports && matchPriorities && matchPace && matchAccommodation && matchPromoTab && matchRegion;
+               matchTransports && matchPriorities && matchPace && matchAccommodation && matchPromoTab && matchUpcomingTab && matchRegion;
     }).map(tour => ({
         ...tour,
         _aiMatchScore: calculateMatchScore(tour, preferences)
     })).sort((a, b) => {
+        const aHasDep = Number(a.upcoming_departures_count || 0) > 0 && Boolean(a.next_departure_date);
+        const bHasDep = Number(b.upcoming_departures_count || 0) > 0 && Boolean(b.next_departure_date);
+        if (aHasDep !== bHasDep) return aHasDep ? -1 : 1;
+
         if (trendingTab === 'Bán chạy') return (b.tour_id || 0) - (a.tour_id || 0);
         if (trendingTab === 'Giá tốt' || trendingTab.includes('Ưu đãi')) return Number(a.base_price || 0) - Number(b.base_price || 0);
+
+        if (aHasDep && bHasDep) {
+            const diffDate = new Date(a.next_departure_date) - new Date(b.next_departure_date);
+            if (diffDate !== 0) return diffDate;
+        }
         return b._aiMatchScore - a._aiMatchScore;
     });
 
@@ -985,7 +995,7 @@ const HomePage = () => {
 
                         {/* TAB SORTING */}
                         <div style={{ display: 'flex', gap: '6px', background: '#e2e8f0', padding: '4px', borderRadius: '14px', overflowX: 'auto', maxWidth: '100%' }} className="hide-scrollbar">
-                            {['Tất cả', 'Ưu đãi đặc quyền', 'Bán chạy', 'Giá tốt'].map(tab => (
+                            {['Tất cả', '📅 Sắp khởi hành', 'Ưu đãi đặc quyền', 'Bán chạy', 'Giá tốt'].map(tab => (
                                 <button 
                                     key={tab}
                                     onClick={() => setTrendingTab(tab)}
@@ -1102,9 +1112,21 @@ const HomePage = () => {
                                                 <span style={{ fontWeight: '700', color: '#f59e0b' }}>⭐ {tour.average_rating ? Number(tour.average_rating).toFixed(1) : '5.0'} ({tour.review_count || 0})</span>
                                             </div>
 
-                                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 14px 0', height: '64px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 8px 0', height: '42px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                                 {tour.tour_name}
                                             </h3>
+
+                                            <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600' }}>
+                                                {tour.next_departure_date ? (
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ecfdf5', color: '#047857', padding: '3px 8px', borderRadius: '6px' }}>
+                                                        📅 Khởi hành: {new Date(tour.next_departure_date).toLocaleDateString('vi-VN')}
+                                                    </span>
+                                                ) : (
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f1f5f9', color: '#64748b', padding: '3px 8px', borderRadius: '6px' }}>
+                                                        ⏳ Sắp mở lịch
+                                                    </span>
+                                                )}
+                                            </div>
 
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto' }}>
                                                 <div>

@@ -44,7 +44,39 @@ exports.syncExpiredDeparturesStatus = syncExpiredDeparturesStatus;
 exports.getAllTours = async (req, res) => {
   try {
     await syncExpiredDeparturesStatus();
-    const tours = await Tour.findAll({ where: { status: 'Active', is_custom: 0 } });
+    const [tours] = await sequelize.query(`
+      SELECT t.*,
+        (
+          SELECT MIN(d.departure_date)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND d.departure_date > CURDATE()
+        ) AS next_departure_date,
+        (
+          SELECT COUNT(*)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND d.departure_date > CURDATE()
+        ) AS upcoming_departures_count,
+        (
+          SELECT COALESCE(SUM(d.available_slots), 0)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND d.departure_date > CURDATE()
+        ) AS total_available_slots
+      FROM tours t
+      WHERE t.status = 'Active' AND t.is_custom = 0
+      ORDER BY
+        CASE WHEN next_departure_date IS NOT NULL THEN 0 ELSE 1 END ASC,
+        next_departure_date ASC,
+        t.tour_id DESC
+    `);
     res.status(200).json({ success: true, data: tours });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
