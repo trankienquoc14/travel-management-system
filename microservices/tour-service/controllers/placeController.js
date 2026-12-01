@@ -1,4 +1,5 @@
 const sequelize = require('../config/database');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 // Lấy danh sách địa điểm theo điểm đến (Dùng cho Staff Thiết kế Tour)
 exports.getPlacesByDestination = async (req, res) => {
@@ -45,7 +46,7 @@ exports.createPlace = async (req, res) => {
         const { destination_id, partner_id, place_name, category, description, estimated_price, status } = req.body;
         
         let finalImageUrl = req.body.image_url || '';
-        if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+        if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
         const [result] = await sequelize.query(`
             INSERT INTO places (destination_id, partner_id, place_name, category, description, estimated_price, image_url, status) 
@@ -58,7 +59,7 @@ exports.createPlace = async (req, res) => {
                 category || 'Tham quan', 
                 description || '', 
                 estimated_price || 0, 
-                image_url || '', 
+                finalImageUrl || '',
                 status || 'Active'
             ] 
         });
@@ -77,7 +78,7 @@ exports.updatePlace = async (req, res) => {
         const { destination_id, partner_id, place_name, category, description, estimated_price, status } = req.body;
 
         let finalImageUrl = req.body.image_url || req.body.existing_image_url || '';
-        if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+        if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
         await sequelize.query(`
             UPDATE places 

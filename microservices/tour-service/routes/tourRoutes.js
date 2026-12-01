@@ -3,6 +3,7 @@ const router = express.Router();
 const tourController = require('../controllers/tourController');
 const vehicleController = require('../controllers/vehicleController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
+const { cloudinaryUploadMiddleware } = require('../../shared-cloudinary');
 
 // === CẤU HÌNH MULTER ĐỂ LƯU ẢNH UPLOAD ===
 const multer = require('multer');
@@ -31,12 +32,12 @@ router.post('/preferences', tourController.saveCustomerPreferences);
 router.post('/behavior-log', tourController.logCustomerBehavior);
 
 // 2. CÁC ROUTE QUẢN LÝ VẬN HÀNH (Chỉ Staff, Manager, Admin)
-router.post('/design', protect, restrictTo(1, 3, 4), upload.any(), tourController.saveFixedTourDesign);
+router.post('/design', protect, restrictTo(1, 3, 4), upload.any(), cloudinaryUploadMiddleware('travelvn/tours'), tourController.saveFixedTourDesign);
 
 // --- STAFF ROUTES (RBAC Protected) ---
 router.get('/staff/tours', protect, restrictTo(1, 3, 4), tourController.getAllFixedTours);
-router.post('/staff/tours', protect, restrictTo(1, 3, 4), upload.any(), tourController.saveFixedTourDesign);
-router.put('/staff/tours/:id', protect, restrictTo(1, 3, 4), upload.any(), tourController.saveFixedTourDesign);
+router.post('/staff/tours', protect, restrictTo(1, 3, 4), upload.any(), cloudinaryUploadMiddleware('travelvn/tours'), tourController.saveFixedTourDesign);
+router.put('/staff/tours/:id', protect, restrictTo(1, 3, 4), upload.any(), cloudinaryUploadMiddleware('travelvn/tours'), tourController.saveFixedTourDesign);
 router.put('/staff/tours/:id/status', protect, restrictTo(1, 3), tourController.updateTourStatus);
 router.get('/staff/tours/:id', protect, restrictTo(1, 3, 4), tourController.getFixedTourById);
 router.get('/staff/destination-resources', protect, restrictTo(1, 3, 4), tourController.getDestinationResources);
@@ -45,13 +46,13 @@ router.get('/staff/destination-resources', protect, restrictTo(1, 3, 4), tourCon
 router.get('/admin/guide-schedule', protect, restrictTo(1, 3), tourController.getGuideSchedule);
 router.get('/admin/vehicles', protect, restrictTo(1, 3), tourController.getVehicles);
 router.get('/admin/:id', protect, restrictTo(1, 3), tourController.getTourOperationalDetail);
-router.post('/admin/save', protect, restrictTo(1, 3), upload.single('image'), tourController.saveTourOperationalSchedule);
+router.post('/admin/save', protect, restrictTo(1, 3), upload.single('image'), cloudinaryUploadMiddleware('travelvn/tours'), tourController.saveTourOperationalSchedule);
 
 if (tourController.createTour) {
-    router.post('/', protect, restrictTo(1, 3, 4), upload.single('image'), tourController.createTour);
+    router.post('/', protect, restrictTo(1, 3, 4), upload.single('image'), cloudinaryUploadMiddleware('travelvn/tours'), tourController.createTour);
 }
 if (tourController.updateTour) {
-    router.put('/:id', protect, restrictTo(1, 3, 4), upload.single('image'), tourController.updateTour);
+    router.put('/:id', protect, restrictTo(1, 3, 4), upload.single('image'), cloudinaryUploadMiddleware('travelvn/tours'), tourController.updateTour);
 }
 
 router.delete('/:id', protect, restrictTo(1, 3), tourController.deleteTour);
@@ -68,8 +69,8 @@ router.post('/operations/departures/:id/decision', protect, restrictTo(1, 3), to
 // === HỆ THỐNG QUẢN LÝ ĐỘI XE & ĐIỀU XE TOUR ===
 router.get('/fleet/public-vehicles', vehicleController.getAllVehicles);
 router.get('/fleet/vehicles', protect, vehicleController.getAllVehicles);
-router.post('/fleet/vehicles', protect, restrictTo(1, 3), upload.single('image'), vehicleController.createVehicle);
-router.put('/fleet/vehicles/:id', protect, restrictTo(1, 3), upload.single('image'), vehicleController.updateVehicle);
+router.post('/fleet/vehicles', protect, restrictTo(1, 3), upload.single('image'), cloudinaryUploadMiddleware('travelvn/vehicles'), vehicleController.createVehicle);
+router.put('/fleet/vehicles/:id', protect, restrictTo(1, 3), upload.single('image'), cloudinaryUploadMiddleware('travelvn/vehicles'), vehicleController.updateVehicle);
 router.delete('/fleet/vehicles/:id', protect, restrictTo(1, 3), vehicleController.deleteVehicle);
 
 router.get('/fleet/available-vehicles', protect, vehicleController.getAvailableVehicles);
@@ -127,7 +128,7 @@ const handleReviewUpload = (req, res, next) => {
 
 router.get('/:id/reviews', reviewController.getTourReviews);
 router.get('/:id/my-review', protect, reviewController.getMyReviewForTour);
-router.post('/:id/reviews', protect, handleReviewUpload, reviewController.submitTourReview);
+router.post('/:id/reviews', protect, handleReviewUpload, cloudinaryUploadMiddleware('travelvn/reviews'), reviewController.submitTourReview);
 
 router.get('/:id', tourController.getTourById);
 

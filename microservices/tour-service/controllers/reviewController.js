@@ -1,6 +1,7 @@
 const sequelize = require('../config/database');
 const path = require('path');
 const fs = require('fs');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 // Lấy danh sách đánh giá của 1 tour (Công khai)
 exports.getTourReviews = async (req, res) => {
@@ -276,7 +277,7 @@ exports.submitTourReview = async (req, res) => {
 
     if (req.files && req.files.length > 0) {
       req.files.forEach(file => {
-        imagesList.push(`/uploads/${file.filename}`);
+        imagesList.push(resolveUploadedFileUrl(file));
       });
     }
 

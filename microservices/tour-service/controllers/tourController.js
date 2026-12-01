@@ -4,6 +4,7 @@ const sequelize = require('../config/database');
 const Tour = require('../models/Tour');
 const jwt = require('jsonwebtoken');
 const { broadcastRealtime } = require('../../shared/realtimeNotifier');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 const notifyTourEvent = (type, data = {}) => {
   broadcastRealtime('realtime:tour', { type, ...data });
@@ -139,7 +140,7 @@ exports.createTour = async (req, res) => {
     const created_by = req.user?.id || req.user?.user_id;
 
     let finalImageUrl = '';
-    if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
     await sequelize.query(`
       INSERT INTO tours (tour_name, description, destination, duration_days, base_price, image_url, status, created_by)
@@ -160,7 +161,7 @@ exports.updateTour = async (req, res) => {
     const { tour_name, description, destination, duration_days, base_price, status, existing_image_url } = req.body;
 
     let finalImageUrl = existing_image_url || '';
-    if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
     await sequelize.query(`
       UPDATE tours 
@@ -303,7 +304,7 @@ exports.saveTourOperationalSchedule = async (req, res) => {
     const departures = req.body.departures ? JSON.parse(req.body.departures) : [];
 
     let finalImageUrl = existing_image_url || '';
-    if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
     let targetTourId = tour_id && tour_id !== 'null' ? Number(tour_id) : null;
 
@@ -660,12 +661,12 @@ exports.saveFixedTourDesign = async (req, res) => {
 
         if (req.files && Array.isArray(req.files)) {
             const mainImg = req.files.find(f => f.fieldname === 'image');
-            if (mainImg) finalImageUrl = `/uploads/${mainImg.filename}`;
+            if (mainImg) finalImageUrl = resolveUploadedFileUrl(mainImg);
 
             req.files.forEach(f => {
                 if (f.fieldname.startsWith('dayImage_')) {
                     const dayIdx = f.fieldname.split('_')[1];
-                    dayImages[dayIdx] = `/uploads/${f.filename}`;
+                    dayImages[dayIdx] = resolveUploadedFileUrl(f);
                 }
             });
         }

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const placeController = require('../controllers/placeController');
 const { protect } = require('../middleware/authMiddleware');
+const { cloudinaryUploadMiddleware } = require('../../shared-cloudinary');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -27,10 +28,10 @@ router.get('/all', placeController.getAllPlaces);
 router.get('/', placeController.getPlacesByDestination);
 
 // Create place
-router.post('/', protect, upload.single('image'), placeController.createPlace);
+router.post('/', protect, upload.single('image'), cloudinaryUploadMiddleware('travelvn/places'), placeController.createPlace);
 
 // Update place
-router.put('/:id', protect, upload.single('image'), placeController.updatePlace);
+router.put('/:id', protect, upload.single('image'), cloudinaryUploadMiddleware('travelvn/places'), placeController.updatePlace);
 
 // Delete place
 router.delete('/:id', protect, placeController.deletePlace);

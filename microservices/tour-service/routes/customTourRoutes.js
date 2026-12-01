@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const customTourController = require('../controllers/customTourController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
+const { cloudinaryUploadMiddleware } = require('../../shared-cloudinary');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -62,7 +63,7 @@ router.post('/requests/:id/submit-manager-quote', protect, restrictTo(1, 2, 3, 4
   return customTourController.sendInitialQuote(req, res, next);
 });
 router.put('/requests/:id/start-design', protect, restrictTo(1, 2, 3, 4), customTourController.startDesigning);
-router.post('/requests/:id/submit-manager', protect, restrictTo(1, 2, 3, 4), upload.any(), customTourController.submitToManager);
+router.post('/requests/:id/submit-manager', protect, restrictTo(1, 2, 3, 4), upload.any(), cloudinaryUploadMiddleware('travelvn/custom-tours'), customTourController.submitToManager);
 router.post('/quotes/:quoteId/manager-review', protect, restrictTo(1, 2, 3), customTourController.managerReview);
 router.post('/quotes/:quoteId/send-to-customer', protect, restrictTo(1, 2, 3, 4), customTourController.sendToCustomer);
 

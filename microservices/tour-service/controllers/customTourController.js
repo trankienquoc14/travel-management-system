@@ -1,6 +1,7 @@
 const sequelize = require('../config/database');
 const { sendBookingConfirmationEmail } = require('../utils/emailService');
 const { broadcastRealtime } = require('../../shared/realtimeNotifier');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 const notifyRequestChange = (type, data = {}) => {
     broadcastRealtime('realtime:request', { type, ...data });
@@ -784,7 +785,7 @@ exports.submitToManager = async (req, res) => {
             req.files.forEach(f => {
                 if (f.fieldname.startsWith('dayImage_')) {
                     const dayIdx = f.fieldname.split('_')[1];
-                    dayImages[dayIdx] = `/uploads/${f.filename}`;
+                    dayImages[dayIdx] = resolveUploadedFileUrl(f);
                 }
             });
         }

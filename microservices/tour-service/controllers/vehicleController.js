@@ -1,4 +1,5 @@
 const sequelize = require('../config/database');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 // 1. LẤY DANH SÁCH TẤT CẢ XE & TRẠNG THÁI HIỆN TẠI (LIÊN KẾT VỚI SERVICES & VEHICLE_SERVICE_DETAILS)
 exports.getAllVehicles = async (req, res) => {
@@ -101,7 +102,7 @@ exports.createVehicle = async (req, res) => {
 
     let finalImageUrl = image_url;
     if (req.file) {
-      finalImageUrl = `/uploads/${req.file.filename}`;
+      finalImageUrl = resolveUploadedFileUrl(req.file);
     }
 
     if (!license_plate) {
@@ -169,7 +170,7 @@ exports.updateVehicle = async (req, res) => {
 
     let finalImageUrl = image_url;
     if (req.file) {
-      finalImageUrl = `/uploads/${req.file.filename}`;
+      finalImageUrl = resolveUploadedFileUrl(req.file);
     }
 
     const resolved = await resolveVehicleServiceLink(service_id, seat_capacity, vehicle_type);
