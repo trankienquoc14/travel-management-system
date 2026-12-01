@@ -1105,23 +1105,42 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: '10px',
         fontSize: '12px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           {faceProfile?.avatar ? (
             <img 
               src={getImageUrl(faceProfile.avatar)} 
-              alt="Hồ sơ gốc" 
-              style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} 
+              alt=""
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                if (e.currentTarget.nextSibling) {
+                  e.currentTarget.nextSibling.style.display = 'flex';
+                }
+              }}
+              style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981', flexShrink: 0 }} 
             />
-          ) : (
-            <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#f59e0b', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>!</div>
-          )}
-          <div>
+          ) : null}
+          <div style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            background: profileDescriptor ? '#10b981' : '#f59e0b',
+            color: '#fff',
+            display: faceProfile?.avatar ? 'none' : 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 'bold',
+            flexShrink: 0
+          }}>
+            {profileDescriptor ? '✓' : '!'}
+          </div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: '700', color: profileDescriptor ? '#166534' : '#92400e' }}>
               {profileDescriptor ? '✅ Đã kích hoạt hồ sơ FaceID' : '⚠️ Chưa đăng ký khuôn mặt mẫu'}
             </div>
-            <div style={{ color: '#64748b', fontSize: '11px' }}>
+            <div style={{ color: '#64748b', fontSize: '11px', lineHeight: '1.35' }}>
               {profileDescriptor ? 'Hệ thống sẽ đối soát khuôn mặt camera trực tiếp với ảnh gốc' : 'Cần chụp khuôn mặt chính chủ để hệ thống đối soát'}
             </div>
           </div>
@@ -1137,10 +1156,12 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             color: profileDescriptor ? '#0f766e' : '#ffffff',
             border: profileDescriptor ? '1px solid #cbd5e1' : 'none',
             borderRadius: '8px',
-            padding: '6px 12px',
+            padding: '7px 12px',
             fontWeight: '700',
-            fontSize: '11px',
-            cursor: 'pointer'
+            fontSize: '11.5px',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           {profileDescriptor ? '🔄 Đổi ảnh mẫu' : '📸 Đăng ký FaceID'}

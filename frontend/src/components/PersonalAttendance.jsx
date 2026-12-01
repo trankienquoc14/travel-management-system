@@ -86,15 +86,27 @@ const PersonalAttendance = () => {
     <div style={{ padding: '24px', backgroundColor: '#f8fafc', minHeight: '85vh', fontFamily: "'Inter', sans-serif" }}>
       
       {/* HEADER SECTION */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '20px',
+        flexWrap: 'wrap',
+        gap: '16px',
+        background: '#ffffff',
+        padding: '20px 24px',
+        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+      }}>
         <div>
           <div style={{ fontSize: '12px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             🏢 CHẤM CÔNG NỘI BỘ • XÁC THỰC KÉP KHUÔN MẶT AI & GPS REALTIME
           </div>
-          <h2 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h2 style={{ margin: '4px 0 0 0', fontSize: '22px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
             👤📍 Điểm Danh Khuôn Mặt & GPS Cá Nhân
           </h2>
-          <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '14px' }}>
+          <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '13px' }}>
             Thực hiện chấm công bằng nhận diện khuôn mặt sinh trắc học AI và tọa độ GPS thực tế
           </p>
         </div>
@@ -104,7 +116,7 @@ const PersonalAttendance = () => {
           <select 
             value={selectedMonth} 
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: '700', color: '#1e293b', outline: 'none' }}
+            style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: '700', color: '#1e293b', outline: 'none', background: '#f8fafc' }}
           >
             {[...Array(12)].map((_, i) => (
               <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>
@@ -113,7 +125,7 @@ const PersonalAttendance = () => {
           <select 
             value={selectedYear} 
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: '700', color: '#1e293b', outline: 'none' }}
+            style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: '700', color: '#1e293b', outline: 'none', background: '#f8fafc' }}
           >
             {[2024, 2025, 2026, 2027].map(y => (
               <option key={y} value={y}>{y}</option>
@@ -123,7 +135,7 @@ const PersonalAttendance = () => {
       </div>
 
       {/* GRID CONTAINER: KHUNG ĐIỂM DANH KẾT HỢP + BẢNG THỐNG KÊ CÁ NHÂN */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '24px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(420px, 1.05fr) 1.25fr', gap: '20px', alignItems: 'start' }}>
         
         {/* CỘT TRÁI: WIDGET ĐIỂM DANH KHUÔN MẶT & GPS REALTIME */}
         <div>
