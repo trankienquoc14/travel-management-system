@@ -383,42 +383,12 @@ const Dashboard = () => {
               {/* 1. TỔNG QUAN & BÁO CÁO (Nhân viên VP, Quản lý Tour & Admin) */}
               {/* ========================================================= */}
               {(isOfficeStaff || isTourManager || isAdmin) && (
-                <>
-                  <li 
-                    onClick={() => setIsOverviewGroupOpen(!isOverviewGroupOpen)}
-                    style={{ 
-                      cursor: 'pointer', 
-                      background: '#f8fafc', 
-                      padding: '10px 14px', 
-                      fontSize: '12px', 
-                      fontWeight: '800', 
-                      color: '#1e293b', 
-                      textTransform: 'uppercase', 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center',
-                      borderRadius: '8px',
-                      marginTop: '8px',
-                      marginBottom: '4px',
-                      borderLeft: '4px solid #3b82f6'
-                    }}
-                  >
-                    <span>📊 TỔNG QUAN & BÁO CÁO</span>
-                    <span style={{ fontSize: '10px', color: '#64748b' }}>{isOverviewGroupOpen ? '▲' : '▼'}</span>
-                  </li>
-                  {isOverviewGroupOpen && (
-                    <>
-                      <li className={activeTab === 'overview' ? 'active' : ''} onClick={() => setActiveTab('overview')}>
-                        📊 Tổng quan & Báo cáo
-                      </li>
-                      {(isTourManager || isAdmin) && (
-                        <li className={activeTab === 'approve_quotes' ? 'active' : ''} onClick={() => setActiveTab('approve_quotes')}>
-                          📝 Phê duyệt Thiết kế
-                        </li>
-                      )}
-                    </>
-                  )}
-                </>
+                <li
+                  className={`sidebar-standalone-item ${activeTab === 'overview' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('overview')}
+                >
+                  📊 Tổng quan & Báo cáo
+                </li>
               )}
 
               {/* ========================================================= */}
@@ -427,27 +397,11 @@ const Dashboard = () => {
               {(isOfficeStaff || isAdmin) && (
                 <>
                   {/* CHĂM SÓC KHÁCH HÀNG & CHAT TRỰC TUYẾN */}
-                  <li 
-                    className={activeTab === 'staff_live_chat' ? 'active' : ''} 
+                  <li
+                    className={`sidebar-standalone-item ${activeTab === 'staff_live_chat' ? 'active' : ''}`}
                     onClick={() => setActiveTab('staff_live_chat')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontWeight: activeTab === 'staff_live_chat' ? '800' : '600',
-                      cursor: 'pointer',
-                      padding: '10px 14px',
-                      borderRadius: '8px',
-                      marginBottom: '8px',
-                      background: activeTab === 'staff_live_chat' ? '#e0f2fe' : '#ffffff',
-                      color: activeTab === 'staff_live_chat' ? '#0194f3' : '#334155',
-                      border: activeTab === 'staff_live_chat' ? '1px solid #bae6fd' : '1px solid #e2e8f0'
-                    }}
                   >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '16px' }}>💬</span>
-                      <span>Tư vấn khách hàng</span>
-                    </span>
+                    💬 Tư vấn khách hàng
                   </li>
 
                   {/* QUẢN LÝ YÊU CẦU */}
@@ -627,6 +581,9 @@ const Dashboard = () => {
                   </li>
                   {isOperationsGroupOpen && (
                     <>
+                      <li className={activeTab === 'approve_quotes' ? 'active' : ''} onClick={() => setActiveTab('approve_quotes')}>
+                        📝 Phê duyệt Thiết kế
+                      </li>
                       <li className={activeTab === 'tours' || activeTab === 'tour_form' ? 'active' : ''} onClick={() => setActiveTab('tours')}>
                         🗺️ Danh Mục Tour
                       </li>

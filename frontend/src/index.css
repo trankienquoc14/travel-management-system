@@ -326,6 +326,16 @@ body {
   transform: translateX(2px);
 }
 
+.sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item {
+  margin-left: 0 !important;
+  padding: 10px 14px !important;
+  font-weight: 700;
+}
+
+.sidebar.sidebar-modern .sidebar-menu li.sidebar-standalone-item::before {
+  display: none !important;
+}
+
 .sidebar.sidebar-modern .sidebar-menu li:not([style*="border-left"]):hover::before {
   background-color: #60a5fa;
 }
