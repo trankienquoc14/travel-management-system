@@ -385,65 +385,81 @@ const VehicleFleetManagement = () => {
             </select>
           </div>
 
-          {/* Reset button & View Toggle */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '100%' }}>
+          {/* Reset button */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', height: '100%' }}>
             <button 
               onClick={() => { setSelectedCategory('ALL'); setSelectedStatus('ALL'); setSearchTerm(''); }}
-              style={{ ...styles.btnSecondary, flex: 1, padding: '10px', whiteSpace: 'nowrap' }}
+              style={{ ...styles.btnSecondary, width: '100%', padding: '10px', whiteSpace: 'nowrap' }}
             >
               🧹 Xóa bộ lọc
             </button>
-
-            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0' }}>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Hiển thị dạng thẻ"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '7px 10px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  background: viewMode === 'grid' ? '#ffffff' : 'transparent',
-                  color: viewMode === 'grid' ? '#0284c7' : '#64748b',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
-                }}
-              >
-                <LayoutGrid size={15} />
-                Dạng thẻ
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                title="Hiển thị dạng bảng"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '7px 10px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  background: viewMode === 'table' ? '#ffffff' : 'transparent',
-                  color: viewMode === 'table' ? '#0284c7' : '#64748b',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
-                }}
-              >
-                <List size={15} />
-                Dạng bảng
-              </button>
-            </div>
           </div>
 
+        </div>
+
+        {/* Row 2: Result count & View Mode Toggle */}
+        <div style={{
+          marginTop: '14px',
+          paddingTop: '12px',
+          borderTop: '1px solid #f1f5f9',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px'
+        }}>
+          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+            Hiển thị <strong style={{ color: '#0f172a' }}>{filteredVehicles.length}</strong> / {vehicles.length} phương tiện
+          </div>
+
+          <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0' }}>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              title="Hiển thị dạng thẻ"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                border: 'none',
+                background: viewMode === 'grid' ? '#ffffff' : 'transparent',
+                color: viewMode === 'grid' ? '#0284c7' : '#64748b',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+              }}
+            >
+              <LayoutGrid size={15} />
+              Dạng thẻ
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              title="Hiển thị dạng bảng"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                border: 'none',
+                background: viewMode === 'table' ? '#ffffff' : 'transparent',
+                color: viewMode === 'table' ? '#0284c7' : '#64748b',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+              }}
+            >
+              <List size={15} />
+              Dạng bảng
+            </button>
+          </div>
         </div>
       </div>
 
