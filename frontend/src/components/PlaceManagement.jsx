@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Search, MapPin, Building2, Plus, Edit2, Trash2, RefreshCw } from 'lucide-react';
+import { Search, MapPin, Building2, Plus, Edit2, Trash2, RefreshCw, LayoutGrid, List } from 'lucide-react';
 import '../styles/PlaceManagement.css'; // MỚI: Dùng CSS tùy chỉnh thay vì Tailwind
 
 const PlaceManagement = () => {
@@ -13,6 +13,7 @@ const PlaceManagement = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [selectedDestination, setSelectedDestination] = useState('');
+    const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
     
     // Form states
     const [showForm, setShowForm] = useState(false);
@@ -438,35 +439,84 @@ const PlaceManagement = () => {
                             </select>
                         </div>
 
-                        {/* Category Filters */}
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                            {categories.map(cat => {
-                                const isActive = selectedCategory === cat;
-                                const count = cat === 'All' ? places.length : places.filter(p => p.category === cat).length;
-                                return (
-                                    <button
-                                        key={cat}
-                                        onClick={() => setSelectedCategory(cat)}
-                                        style={{
-                                            padding: '7px 14px',
-                                            borderRadius: '999px',
-                                            border: isActive ? '1px solid #0284c7' : '1px solid #e2e8f0',
-                                            background: isActive ? '#0284c7' : '#f8fafc',
-                                            color: isActive ? '#ffffff' : '#475569',
-                                            fontSize: '12px',
-                                            fontWeight: '600',
-                                            cursor: 'pointer',
-                                            whiteSpace: 'nowrap'
-                                        }}
-                                    >
-                                        {cat === 'All' ? `Tất cả (${count})` : `${cat} (${count})`}
-                                    </button>
-                                );
-                            })}
+                        {/* Category Filters & View Mode Toggle */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                {categories.map(cat => {
+                                    const isActive = selectedCategory === cat;
+                                    const count = cat === 'All' ? places.length : places.filter(p => p.category === cat).length;
+                                    return (
+                                        <button
+                                            key={cat}
+                                            onClick={() => setSelectedCategory(cat)}
+                                            style={{
+                                                padding: '7px 14px',
+                                                borderRadius: '999px',
+                                                border: isActive ? '1px solid #0284c7' : '1px solid #e2e8f0',
+                                                background: isActive ? '#0284c7' : '#f8fafc',
+                                                color: isActive ? '#ffffff' : '#475569',
+                                                fontSize: '12px',
+                                                fontWeight: '600',
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap'
+                                            }}
+                                        >
+                                            {cat === 'All' ? `Tất cả (${count})` : `${cat} (${count})`}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode('grid')}
+                                    title="Hiển thị dạng thẻ"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        padding: '6px 10px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: viewMode === 'grid' ? '#ffffff' : 'transparent',
+                                        color: viewMode === 'grid' ? '#0284c7' : '#64748b',
+                                        fontSize: '12px',
+                                        fontWeight: '600',
+                                        cursor: 'pointer',
+                                        boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                                    }}
+                                >
+                                    <LayoutGrid size={15} />
+                                    Dạng thẻ
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode('table')}
+                                    title="Hiển thị dạng bảng"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        padding: '6px 10px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: viewMode === 'table' ? '#ffffff' : 'transparent',
+                                        color: viewMode === 'table' ? '#0284c7' : '#64748b',
+                                        fontSize: '12px',
+                                        fontWeight: '600',
+                                        cursor: 'pointer',
+                                        boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                                    }}
+                                >
+                                    <List size={15} />
+                                    Dạng bảng
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Places Grid */}
+                    {/* Places Grid or Table */}
                     {filteredPlaces.length === 0 ? (
                         <div style={{
                             background: '#ffffff',
@@ -479,6 +529,121 @@ const PlaceManagement = () => {
                             <MapPin size={36} style={{ color: '#94a3b8', marginBottom: '10px' }} />
                             <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#334155' }}>Không tìm thấy địa điểm</h3>
                             <p style={{ margin: 0, fontSize: '13px' }}>Thử thay đổi từ khóa hoặc bộ lọc của bạn.</p>
+                        </div>
+                    ) : viewMode === 'table' ? (
+                        <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                <thead>
+                                    <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Mã</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700' }}>Tên địa điểm</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Điểm đến</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Phân loại</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700' }}>Cung cấp bởi</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Giá tham khảo</th>
+                                        <th style={{ padding: '12px 14px', fontWeight: '700', textAlign: 'center', whiteSpace: 'nowrap' }}>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredPlaces.map(place => {
+                                        const catColor = getCategoryColor(place.category);
+                                        return (
+                                            <tr key={place.place_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                                <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>
+                                                    #{place.place_id}
+                                                </td>
+                                                <td style={{ padding: '12px 14px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                        {place.image_url && (
+                                                            <img
+                                                                src={`http://localhost:5000${place.image_url}`}
+                                                                alt={place.place_name}
+                                                                style={{ width: '40px', height: '32px', objectFit: 'cover', borderRadius: '6px', flexShrink: 0 }}
+                                                            />
+                                                        )}
+                                                        <span style={{ fontWeight: '700', color: '#0f172a' }}>{place.place_name}</span>
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '12px 14px', color: '#475569', whiteSpace: 'nowrap' }}>
+                                                    {place.destination_name}
+                                                </td>
+                                                <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                                                    <span style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px',
+                                                        padding: '4px 10px',
+                                                        borderRadius: '999px',
+                                                        background: `${catColor}18`,
+                                                        color: catColor,
+                                                        fontSize: '12px',
+                                                        fontWeight: '700'
+                                                    }}>
+                                                        <span>{getCategoryIcon(place.category)}</span>
+                                                        {place.category}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '12px 14px', color: '#1e293b' }}>
+                                                    {place.partner_id ? (
+                                                        <span style={{ fontWeight: '600' }}>{place.partner_name}</span>
+                                                    ) : (
+                                                        <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Tự do (Không đối tác)</span>
+                                                    )}
+                                                </td>
+                                                <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>
+                                                    {Number(place.estimated_price) === 0
+                                                        ? 'Miễn phí'
+                                                        : `${Number(place.estimated_price).toLocaleString('vi-VN')} đ`}
+                                                </td>
+                                                <td style={{ padding: '12px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                                    <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                                        <button
+                                                            onClick={() => handleEditClick(place)}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '5px 10px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid #cbd5e1',
+                                                                background: '#ffffff',
+                                                                color: '#334155',
+                                                                fontSize: '12px',
+                                                                fontWeight: '600',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                            title="Chỉnh sửa"
+                                                        >
+                                                            <Edit2 size={13} />
+                                                            Sửa
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleDelete(place.place_id)}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '5px 10px',
+                                                                borderRadius: '6px',
+                                                                border: 'none',
+                                                                background: '#fee2e2',
+                                                                color: '#dc2626',
+                                                                fontSize: '12px',
+                                                                fontWeight: '600',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                            title="Xóa"
+                                                        >
+                                                            <Trash2 size={13} />
+                                                            Xóa
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
                     ) : (
                         <div style={{

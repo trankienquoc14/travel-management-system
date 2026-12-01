@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Search, Plus, Edit2, Trash2, Building2, Phone, MapPin, User, Briefcase, RefreshCw } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Building2, Phone, MapPin, User, Briefcase, RefreshCw, LayoutGrid, List } from 'lucide-react';
 
 const PartnerManagement = ({ onAddNew, onEdit, refreshTrigger = 0 }) => {
     const [partners, setPartners] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedType, setSelectedType] = useState('All');
+    const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
     useEffect(() => {
         fetchPartners();
@@ -236,10 +237,57 @@ const PartnerManagement = ({ onAddNew, onEdit, refreshTrigger = 0 }) => {
                             </button>
                         );
                     })}
+
+                    <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0', marginLeft: '4px' }}>
+                        <button
+                            type="button"
+                            onClick={() => setViewMode('grid')}
+                            title="Hiển thị dạng thẻ"
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '6px 10px',
+                                borderRadius: '7px',
+                                border: 'none',
+                                background: viewMode === 'grid' ? '#ffffff' : 'transparent',
+                                color: viewMode === 'grid' ? '#0284c7' : '#64748b',
+                                fontSize: '12px',
+                                fontWeight: '600',
+                                cursor: 'pointer',
+                                boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                            }}
+                        >
+                            <LayoutGrid size={15} />
+                            Dạng thẻ
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setViewMode('table')}
+                            title="Hiển thị dạng bảng"
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '6px 10px',
+                                borderRadius: '7px',
+                                border: 'none',
+                                background: viewMode === 'table' ? '#ffffff' : 'transparent',
+                                color: viewMode === 'table' ? '#0284c7' : '#64748b',
+                                fontSize: '12px',
+                                fontWeight: '600',
+                                cursor: 'pointer',
+                                boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+                            }}
+                        >
+                            <List size={15} />
+                            Dạng bảng
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* Partners Grid */}
+            {/* Partners Grid or Table */}
             {filteredPartners.length === 0 ? (
                 <div style={{
                     background: '#ffffff',
@@ -252,6 +300,122 @@ const PartnerManagement = ({ onAddNew, onEdit, refreshTrigger = 0 }) => {
                     <Building2 size={36} style={{ color: '#94a3b8', marginBottom: '10px' }} />
                     <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#334155' }}>Không tìm thấy đối tác</h3>
                     <p style={{ margin: 0, fontSize: '13px' }}>Thử thay đổi từ khóa hoặc bộ lọc loại đối tác.</p>
+                </div>
+            ) : viewMode === 'table' ? (
+                <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                        <thead>
+                            <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Mã</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700' }}>Tên đối tác & Địa chỉ</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Phân loại</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700' }}>Người liên hệ</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Số điện thoại</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                                <th style={{ padding: '12px 14px', fontWeight: '700', textAlign: 'center', whiteSpace: 'nowrap' }}>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filteredPartners.map(partner => {
+                                const typeMeta = getTypeMeta(partner.partner_type);
+                                const isActive = partner.status === 'Active';
+                                return (
+                                    <tr
+                                        key={partner.partner_id}
+                                        onClick={() => onEdit(partner)}
+                                        style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
+                                    >
+                                        <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>
+                                            #{partner.partner_id}
+                                        </td>
+                                        <td style={{ padding: '12px 14px' }}>
+                                            <div style={{ fontWeight: '700', color: '#0f172a' }}>{partner.partner_name}</div>
+                                            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                                                {partner.address || 'Chưa cập nhật địa chỉ'}
+                                            </div>
+                                        </td>
+                                        <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                                            <span style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                padding: '4px 10px',
+                                                borderRadius: '999px',
+                                                background: typeMeta.bg,
+                                                color: typeMeta.color,
+                                                fontSize: '12px',
+                                                fontWeight: '700'
+                                            }}>
+                                                {typeMeta.label}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '12px 14px', fontWeight: '600', color: '#1e293b' }}>
+                                            {partner.contact_name || 'Đang cập nhật'}
+                                        </td>
+                                        <td style={{ padding: '12px 14px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                            {partner.phone || 'Đang cập nhật'}
+                                        </td>
+                                        <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                                            <span style={{
+                                                padding: '4px 10px',
+                                                borderRadius: '999px',
+                                                fontSize: '11px',
+                                                fontWeight: '700',
+                                                background: isActive ? '#dcfce7' : '#fee2e2',
+                                                color: isActive ? '#15803d' : '#b91c1c'
+                                            }}>
+                                                {isActive ? '● Hoạt động' : '● Tạm ngưng'}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '12px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                            <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); onEdit(partner); }}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: '1px solid #cbd5e1',
+                                                        background: '#ffffff',
+                                                        color: '#334155',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                    title="Chỉnh sửa"
+                                                >
+                                                    <Edit2 size={13} />
+                                                    Sửa
+                                                </button>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); handleDelete(partner.partner_id); }}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: 'none',
+                                                        background: '#fee2e2',
+                                                        color: '#dc2626',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                    title="Xóa"
+                                                >
+                                                    <Trash2 size={13} />
+                                                    Xóa
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
                 </div>
             ) : (
                 <div style={{
