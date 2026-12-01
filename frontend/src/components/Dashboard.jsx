@@ -898,7 +898,7 @@ const Dashboard = () => {
 
       <main className="main-content">
         <header className="top-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+          <div className="top-header-left" style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
             <button
               type="button"
               className="mobile-sidebar-toggle"
@@ -910,7 +910,7 @@ const Dashboard = () => {
             <div className="header-search"><input type="text" placeholder="Tìm kiếm mã booking, tên khách..." /></div>
           </div>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="top-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             {/* 🚀 CHẤM CÔNG GPS DÀNH CHO TẤT CẢ NHÂN VIÊN (TRỪ CUSTOMER) */}
             {!isCustomer && (
               <GPSCheckInWidget compact={true} />

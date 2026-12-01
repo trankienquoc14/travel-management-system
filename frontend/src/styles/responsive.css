@@ -24,16 +24,20 @@ canvas {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
   color: #0f172a;
   font-size: 20px;
+  font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.2s ease;
 }
 
-.mobile-sidebar-toggle:hover {
+.mobile-sidebar-toggle:hover,
+.mobile-sidebar-toggle:active {
   background: #e2e8f0;
 }
 
@@ -49,20 +53,23 @@ canvas {
   .dashboard-layout {
     position: relative;
     width: 100%;
-    overflow-x: hidden;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
   }
 
   .mobile-sidebar-toggle {
-    display: inline-flex;
+    display: inline-flex !important;
   }
 
   .mobile-sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(15, 23, 42, 0.5);
     backdrop-filter: blur(2px);
-    z-index: 1998;
+    z-index: 9998;
+    touch-action: manipulation;
   }
 
   .sidebar {
@@ -70,36 +77,64 @@ canvas {
     top: 0;
     left: 0;
     bottom: 0;
-    width: 280px !important;
-    min-width: 280px !important;
-    max-width: 82vw;
-    z-index: 1999 !important;
-    transform: translateX(-105%);
+    width: 285px !important;
+    min-width: 285px !important;
+    max-width: 84vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 9999 !important;
+    transform: translateX(-110%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 6px 0 24px rgba(15, 23, 42, 0.16);
+    box-shadow: 8px 0 28px rgba(15, 23, 42, 0.22);
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    pointer-events: auto !important;
   }
 
   .sidebar.mobile-open {
-    transform: translateX(0);
+    transform: translateX(0) !important;
+  }
+
+  .sidebar-menu li {
+    touch-action: manipulation;
+    cursor: pointer;
   }
 
   .main-content {
     width: 100% !important;
     min-width: 0 !important;
+    height: 100%;
     flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
   }
 
+  /* Ghim cố định Top Header trên mobile để luôn bấm được nút Menu ☰ */
   .top-header {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1200 !important;
+    flex-shrink: 0;
     height: auto !important;
-    min-height: 68px;
-    padding: 10px 18px !important;
-    gap: 10px;
+    min-height: 60px;
+    padding: 10px 14px !important;
+    gap: 8px;
+    background-color: #ffffff !important;
+  }
+
+  .content-area {
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px !important;
   }
 
   .header-search {
-    flex: 1 1 180px;
+    flex: 1 1 140px;
     min-width: 0;
-    max-width: 260px;
+    max-width: 240px;
   }
 
   .header-search input {
@@ -111,7 +146,7 @@ canvas {
   .tour-detail-grid,
   .guide-detail-grid {
     grid-template-columns: 1fr !important;
-    gap: 20px !important;
+    gap: 18px !important;
   }
 }
 
@@ -119,10 +154,22 @@ canvas {
    MOBILE & PHABLET (<= 768px)
    ========================================================================== */
 @media (max-width: 768px) {
-  /* Header ERP gọn gàng trên mobile */
+  /* Header ERP gọn trên 1 hàng, không đẩy nút Menu ☰ ra ngoài */
   .top-header {
-    padding: 10px 14px !important;
-    flex-wrap: nowrap;
+    padding: 8px 12px !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+
+  .top-header-left {
+    flex: 0 0 auto !important;
+  }
+
+  .top-header-actions {
+    gap: 8px !important;
+    flex: 1 1 auto !important;
+    justify-content: flex-end !important;
+    min-width: 0 !important;
   }
 
   .header-search {
@@ -133,18 +180,24 @@ canvas {
     display: none !important;
   }
 
+  .user-profile .avatar {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 13px !important;
+  }
+
   .logout-btn {
-    padding: 7px 10px !important;
-    font-size: 12px !important;
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap;
   }
 
   /* Vùng nội dung chính */
+  .content-area,
   .content-body,
   .dashboard-content,
-  .page-content,
-  .main-content > div {
-    padding-left: 12px !important;
-    padding-right: 12px !important;
+  .page-content {
+    padding: 12px !important;
   }
 
   /* Các lưới KPI / thống kê / form nhiều cột */
@@ -154,7 +207,7 @@ canvas {
   .booking-grid-2,
   .my-bookings-stats-grid {
     grid-template-columns: 1fr !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
 
   /* Thẻ đơn hàng trong MyBookings xếp dọc */
@@ -162,20 +215,26 @@ canvas {
     flex-direction: column !important;
   }
 
-  /* Bảng dữ liệu cuộn ngang mượt trên mobile */
+  /* BẢNG DỮ LIỆU: Giữ nguyên display: table để các cột KHÔNG ĐÈ LÊN NHAU, cuộn ngang ở khung bọc */
+  div:has(> table),
   .table-container,
   .table-wrapper,
   .table-responsive {
-    width: 100%;
+    width: 100% !important;
+    max-width: 100% !important;
     overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
+    -webkit-overflow-scrolling: touch !important;
   }
 
   table {
-    display: block;
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    display: table !important;
+    width: 100% !important;
+    min-width: 740px !important;
+    border-collapse: collapse;
+  }
+
+  table th,
+  table td {
     white-space: nowrap;
   }
 
@@ -191,7 +250,7 @@ canvas {
     margin: 12px !important;
   }
 
-  /* Thanh filter & tab cuộn ngang mượt mà không bị rớt chữ xấu */
+  /* Thanh filter & tab cuộn ngang mượt mà */
   .filter-tabs,
   .tab-bar {
     overflow-x: auto;
@@ -225,7 +284,7 @@ canvas {
     gap: 8px !important;
   }
 
-  /* Chuông thông báo dropdown không bị tràn khỏi mép phải/trái */
+  /* Chuông thông báo dropdown không bị tràn khỏi mép màn hình */
   .notification-dropdown,
   .staff-notification-dropdown {
     width: calc(100vw - 24px) !important;
@@ -250,20 +309,14 @@ canvas {
   }
 
   h1 {
-    font-size: 20px !important;
+    font-size: 19px !important;
   }
 
   h2 {
-    font-size: 18px !important;
+    font-size: 17px !important;
   }
 
   h3 {
-    font-size: 16px !important;
-  }
-
-  /* Nút GPS CheckIn thu gọn chữ trên điện thoại nhỏ */
-  .gps-checkin-compact-btn {
-    padding: 6px 10px !important;
-    font-size: 11.5px !important;
+    font-size: 15px !important;
   }
 }
