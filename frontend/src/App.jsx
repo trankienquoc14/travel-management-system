@@ -33,19 +33,53 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
+const parseJwtPayload = (token) => {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    return JSON.parse(atob(padded));
+  } catch (e) {
+    return null;
+  }
+};
+
 // 2. BẢO VỆ NÂNG CAO: Chặn khách hàng vào trang của Nhân viên/Quản lý
 const StaffProtectedRoute = ({ children }) => {
   const userStr = localStorage.getItem('user');
   const token = localStorage.getItem('token');
   
   if (!userStr || !token) return <Navigate to="/login" replace />;
-  
-  const user = JSON.parse(userStr);
-  const userRole = Number(user.role_id || user.role);
 
-  // Nếu là Khách hàng (6), đá về trang chủ
-  if (userRole === 6) {
+  const payload = parseJwtPayload(token);
+  if (!payload || (payload.exp && payload.exp * 1000 < Date.now())) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    return <Navigate to="/login" replace />;
+  }
+
+  let user;
+  try {
+    user = JSON.parse(userStr);
+  } catch (e) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    return <Navigate to="/login" replace />;
+  }
+
+  const tokenRole = Number(payload.role_id || payload.role);
+  const userRole = Number(user?.role_id || user?.role);
+
+  // Nếu là Khách hàng (6) theo token hoặc user, đá về trang chủ
+  if (tokenRole === 6 || userRole === 6) {
     return <Navigate to="/home" replace />;
+  }
+
+  // Nếu localStorage.user bị sửa sai lệch vai trò so với token, đồng bộ lại theo token
+  if (tokenRole && userRole !== tokenRole) {
+    const syncedUser = { ...user, role: tokenRole, role_id: tokenRole };
+    localStorage.setItem('user', JSON.stringify(syncedUser));
   }
   
   // Nếu là Nhân viên/Admin (khác 6) thì cho phép vào

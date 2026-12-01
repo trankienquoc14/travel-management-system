@@ -243,8 +243,26 @@ const Dashboard = () => {
       });
       if (response.data.success && response.data.data) {
         const fresh = response.data.data;
+        if (fresh.status && fresh.status !== 'Active') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          navigate('/login', { replace: true });
+          return;
+        }
+
+        const serverRole = Number(fresh.role_id || parsedUser.role_id || parsedUser.role);
+        if (serverRole === 6) {
+          const customerUser = { ...parsedUser, role: 6, role_id: 6 };
+          localStorage.setItem('user', JSON.stringify(customerUser));
+          navigate('/home', { replace: true });
+          return;
+        }
+
         const updated = {
           ...parsedUser,
+          role: serverRole,
+          role_id: serverRole,
+          role_name: fresh.role_name || parsedUser.role_name,
           fullName: fresh.full_name,
           avatar: fresh.avatar,
           phone: fresh.phone
@@ -253,6 +271,19 @@ const Dashboard = () => {
         localStorage.setItem('user', JSON.stringify(updated));
       }
     } catch (error) {
+      const status = error.response?.status;
+      if (status === 401 || status === 403) {
+        const storageKey = getDashboardTabStorageKey(parsedUser);
+        if (storageKey) {
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch (e) {}
+        }
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        navigate('/login', { replace: true });
+        return;
+      }
       console.error("Lỗi khi đồng bộ thông tin tài khoản:", error);
     }
   };
