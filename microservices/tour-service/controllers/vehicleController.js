@@ -387,6 +387,8 @@ exports.getDriverAssignedTours = async (req, res) => {
         d.return_date,
         d.max_slots,
         d.status AS departure_status,
+        MAX(COALESCE(d.operational_status, 'Pending')) AS operational_status,
+        DATEDIFF(d.departure_date, CURDATE()) AS days_until_departure,
         d.tour_id,
         t.tour_name,
         CONCAT('TOUR-', t.tour_id) AS tour_code,

@@ -28,7 +28,19 @@ const DriverAssignedVehicles = ({ setActiveTab, setSelectedDeparture, selectedDe
         setAssignments(res.data.data || []);
       }
     } catch (err) {
-      console.error("Lỗi khi tải lịch phân công tài xế:", err);
+      console.warn("Lỗi tải từ tour-service, chuyển sang dự phòng hr-service:", err?.message);
+      try {
+        const token = localStorage.getItem('token');
+        const fallbackRes = await axios.get(`${GATEWAY_URL}/api/driver/work`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (fallbackRes.data && fallbackRes.data.success) {
+          setAssignments(fallbackRes.data.data || []);
+          return;
+        }
+      } catch (fallbackErr) {
+        console.error("Lỗi khi tải lịch phân công tài xế (cả 2 nguồn):", fallbackErr);
+      }
       setAlertMsg('Không thể tải thông tin lịch phân công xe. Vui lòng kiểm tra lại kết nối!');
     } finally {
       setLoading(false);
