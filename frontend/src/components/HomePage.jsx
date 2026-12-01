@@ -840,41 +840,45 @@ const HomePage = () => {
                 </div>
 
                 <div style={{ position: 'relative' }}>
-                    <button 
-                        className="slider-nav-arrow slider-arrow-left"
-                        onClick={() => scrollSlider(discountSliderRef, 'left')}
-                        style={{
-                            position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
-                            width: '40px', height: '40px', borderRadius: '50%',
-                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                            color: '#fff', border: 'none', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                        }}
-                    >
-                        <ChevronLeft size={24} />
-                    </button>
+                    {promoTours.length > 4 && (
+                        <>
+                            <button 
+                                className="slider-nav-arrow slider-arrow-left"
+                                onClick={() => scrollSlider(discountSliderRef, 'left')}
+                                style={{
+                                    position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                                }}
+                            >
+                                <ChevronLeft size={24} />
+                            </button>
 
-                    <button 
-                        className="slider-nav-arrow slider-arrow-right"
-                        onClick={() => scrollSlider(discountSliderRef, 'right')}
-                        style={{
-                            position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
-                            width: '40px', height: '40px', borderRadius: '50%',
-                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                            color: '#fff', border: 'none', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                        }}
-                    >
-                        <ChevronRight size={24} />
-                    </button>
+                            <button 
+                                className="slider-nav-arrow slider-arrow-right"
+                                onClick={() => scrollSlider(discountSliderRef, 'right')}
+                                style={{
+                                    position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                                }}
+                            >
+                                <ChevronRight size={24} />
+                            </button>
+                        </>
+                    )}
 
                     <div 
                         ref={discountSliderRef}
                         style={{
-                            display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory',
-                            gap: '20px', paddingBottom: '20px'
+                            display: 'flex', overflowX: promoTours.length > 4 ? 'auto' : 'visible', scrollSnapType: 'x mandatory',
+                            gap: '20px', paddingBottom: '8px', flexWrap: promoTours.length <= 4 ? 'wrap' : 'nowrap'
                         }}
                         className="hide-scrollbar"
                     >
@@ -955,6 +959,73 @@ const HomePage = () => {
                                 </div>
                             );
                         })}
+
+                        {!loadingTours && promoTours.length > 0 && promoTours.length < 4 && (
+                            <div
+                                style={{
+                                    flex: '1 1 280px',
+                                    minHeight: '380px',
+                                    background: 'linear-gradient(135deg, #fff5f5 0%, #ffe4e6 100%)',
+                                    borderRadius: '20px',
+                                    border: '1.5px dashed #fda4af',
+                                    padding: '28px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'center',
+                                    alignItems: 'flex-start',
+                                    gap: '14px',
+                                    boxSizing: 'border-box'
+                                }}
+                            >
+                                <span style={{ background: '#ef4444', color: '#fff', fontSize: '12px', fontWeight: '800', padding: '5px 12px', borderRadius: '999px' }}>
+                                    🔥 ƯU ĐÃI TỰ ĐỘNG -10%
+                                </span>
+                                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '800', color: '#881337', lineHeight: '1.35' }}>
+                                    Săn Tour Cận Ngày Khởi Hành Giá Tốt
+                                </h3>
+                                <p style={{ margin: 0, fontSize: '14px', color: '#9f1239', lineHeight: '1.6', maxWidth: '520px' }}>
+                                    Các đợt khởi hành sắp tới nằm trong khung ưu đãi sẽ tự động được giảm trực tiếp <strong>10%</strong> trên giá bán khi bạn chọn lịch và đặt tour.
+                                </p>
+                                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '6px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setTrendingTab('📅 Sắp khởi hành');
+                                            showcaseRef.current?.scrollIntoView({ behavior: 'smooth' });
+                                        }}
+                                        style={{
+                                            padding: '10px 18px',
+                                            background: '#ef4444',
+                                            color: '#fff',
+                                            border: 'none',
+                                            borderRadius: '12px',
+                                            fontWeight: '800',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            boxShadow: '0 4px 12px rgba(239, 68, 68, 0.25)'
+                                        }}
+                                    >
+                                        📅 Xem tất cả tour sắp khởi hành ➔
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/tours')}
+                                        style={{
+                                            padding: '10px 18px',
+                                            background: '#ffffff',
+                                            color: '#be123c',
+                                            border: '1px solid #fecdd3',
+                                            borderRadius: '12px',
+                                            fontWeight: '700',
+                                            fontSize: '13px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Khám phá toàn bộ tour
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </section>
