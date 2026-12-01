@@ -9,10 +9,10 @@ router.post('/groups', protect, restrictTo(1, 2, 3, 4), serviceRequestController
 router.post('/groups/:id/supplement', protect, restrictTo(1, 2, 3, 4), serviceRequestController.createSupplement);
 
 
-router.get('/partner/my-requests', protect, serviceRequestController.getMyPartnerRequests);
-router.get('/partner/my-summary', protect, serviceRequestController.getPartnerSummary);
-router.post('/partner/:id/accept', protect, serviceRequestController.acceptRequest);
-router.post('/partner/:id/reject', protect, serviceRequestController.rejectRequest);
+router.get('/partner/my-requests', protect, restrictTo(1, 7), serviceRequestController.getMyPartnerRequests);
+router.get('/partner/my-summary', protect, restrictTo(1, 7), serviceRequestController.getPartnerSummary);
+router.post('/partner/:id/accept', protect, restrictTo(1, 7), serviceRequestController.acceptRequest);
+router.post('/partner/:id/reject', protect, restrictTo(1, 7), serviceRequestController.rejectRequest);
 
 module.exports = router;
 

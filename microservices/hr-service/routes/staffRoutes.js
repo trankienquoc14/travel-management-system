@@ -6,7 +6,7 @@ const upload = multer({ dest: 'uploads/' });
 
 const staffController = require('../controllers/staffController');
 const guideController = require('../controllers/guideController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, restrictTo } = require('../middleware/authMiddleware');
 
 // 1. Lấy danh sách tour của nhân viên
 router.get('/tours', staffController.getAllFixedTours);
@@ -19,6 +19,6 @@ router.get('/destination-resources', protect, staffController.getDestinationReso
 router.get('/destinations', staffController.getAllDestinations);
 
 // 5. Giải quyết sự cố từ phía Quản lý / Staff
-router.put('/incidents/:id', protect, guideController.updateIncidentStatus);
+router.put('/incidents/:id', protect, restrictTo(1, 3, 4), guideController.updateIncidentStatus);
 
 module.exports = router;
