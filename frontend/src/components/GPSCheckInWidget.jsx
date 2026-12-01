@@ -974,6 +974,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     return (
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
         <button
+          type="button"
+          className="gps-checkin-compact-btn"
           onClick={() => setShowModal(true)}
           style={{
             display: 'flex',
@@ -981,6 +983,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             gap: '8px',
             padding: '8px 16px',
             borderRadius: '24px',
+            whiteSpace: 'nowrap',
             background: isCheckedOut 
               ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
               : isCheckedIn 

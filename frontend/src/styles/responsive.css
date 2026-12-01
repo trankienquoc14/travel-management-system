@@ -176,7 +176,10 @@ canvas {
     display: none !important;
   }
 
-  .user-profile .user-info {
+  .user-profile .user-info,
+  .user-profile > div:not(.avatar),
+  .user-profile .user-name,
+  .user-profile .user-role {
     display: none !important;
   }
 
@@ -190,6 +193,14 @@ canvas {
     padding: 6px 10px !important;
     font-size: 11.5px !important;
     white-space: nowrap;
+  }
+
+  .gps-checkin-compact-btn {
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    gap: 5px !important;
+    white-space: nowrap !important;
+    border-radius: 18px !important;
   }
 
   /* Vùng nội dung chính */
@@ -229,13 +240,17 @@ canvas {
   table {
     display: table !important;
     width: 100% !important;
-    min-width: 740px !important;
+    min-width: 820px !important;
     border-collapse: collapse;
   }
 
-  table th,
+  table th {
+    white-space: nowrap !important;
+  }
+
   table td {
-    white-space: nowrap;
+    white-space: normal !important;
+    word-break: break-word;
   }
 
   /* Modal & Popup luôn vừa màn hình mobile */
