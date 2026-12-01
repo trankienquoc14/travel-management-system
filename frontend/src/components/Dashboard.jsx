@@ -400,6 +400,7 @@ const Dashboard = () => {
                   <li
                     className={`sidebar-standalone-item ${activeTab === 'staff_live_chat' ? 'active' : ''}`}
                     onClick={() => setActiveTab('staff_live_chat')}
+                    style={{ borderLeftColor: '#84cc16' }}
                   >
                     💬 Tư vấn khách hàng
                   </li>
