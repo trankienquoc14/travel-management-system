@@ -65,6 +65,46 @@ const KeepAliveTab = ({ tabKey, currentTab, visitedTabs, children, style = {} })
   );
 };
 
+const getDefaultDashboardTab = (parsedUser) => {
+  if (!parsedUser) return 'overview';
+  if (parsedUser.role === 7 || parsedUser.role === 'Partner' || parsedUser.role_id === 7) {
+    return 'partner_inventory';
+  }
+  if (parsedUser.role === 6 || parsedUser.role === 'Customer' || parsedUser.role_id === 6) {
+    return 'my_bookings';
+  }
+  if (parsedUser.role === 4 || parsedUser.role === 'Office Staff' || parsedUser.role_id === 4) {
+    return 'tour_requests_pending';
+  }
+  if (parsedUser.role === 2 || parsedUser.role === 'HR Manager' || parsedUser.role_id === 2) {
+    return 'hr_employees';
+  }
+  if (parsedUser.role === 5 || parsedUser.role === 'Tour Guide' || parsedUser.role_id === 5) {
+    return 'guide_assigned';
+  }
+  if (parsedUser.role === 8 || parsedUser.role === 'Driver' || parsedUser.role === 'Tài xế' || parsedUser.role_id === 8) {
+    return 'driver_assigned';
+  }
+  return 'overview';
+};
+
+const getDashboardTabStorageKey = (parsedUser) => {
+  const uid = parsedUser?.id || parsedUser?.user_id || parsedUser?.userId || parsedUser?.email;
+  return uid ? `dashboard_active_tab_${uid}` : null;
+};
+
+const sanitizeRestoredTab = (savedTab) => {
+  if (!savedTab) return null;
+  const ephemeralParentMap = {
+    tour_designer: 'tour_requests',
+    service_form: 'services',
+    partner_form: 'partners',
+    tour_form: 'tours',
+    staff_vehicle_history: 'staff_fleet_vehicles'
+  };
+  return ephemeralParentMap[savedTab] || savedTab;
+};
+
 const Dashboard = () => {
   const [user, setUser] = useState(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -125,26 +165,28 @@ const Dashboard = () => {
       fetchDashboardStats(token);
       fetchUserProfile(token, parsedUser);
 
-      // 🚀 ĐẶT TAB MẶC ĐỊNH THEO TỪNG ROLE (Dựa vào Use Case)
-      if (parsedUser.role === 7 || parsedUser.role === 'Partner' || parsedUser.role_id === 7) {
-        setActiveTab('partner_inventory'); // Đối tác vào thẳng Kho của họ
-      } else if (parsedUser.role === 6 || parsedUser.role === 'Customer' || parsedUser.role_id === 6) {
-        setActiveTab('my_bookings'); // Khách hàng vào thẳng Đơn đặt tour của tôi
-      } else if (parsedUser.role === 4 || parsedUser.role === 'Office Staff' || parsedUser.role_id === 4) {
-        setActiveTab('tour_requests_pending'); // Nhân viên văn phòng vào thẳng Yêu cầu/Tư vấn
-      } else if (parsedUser.role === 2 || parsedUser.role === 'HR Manager' || parsedUser.role_id === 2) {
-        setActiveTab('hr_employees'); // Quản lý nhân sự vào thẳng Quản lý nhân sự
-      } else if (parsedUser.role === 5 || parsedUser.role === 'Tour Guide' || parsedUser.role_id === 5) {
-        setActiveTab('guide_assigned'); // Hướng dẫn viên vào thẳng Danh sách tour được phân công
-      } else if (parsedUser.role === 8 || parsedUser.role === 'Driver' || parsedUser.role === 'Tài xế' || parsedUser.role_id === 8) {
-        setActiveTab('driver_assigned'); // Tài xế vào thẳng Danh sách chuyến xe được phân công
+      const storageKey = getDashboardTabStorageKey(parsedUser);
+      const savedTab = storageKey ? sanitizeRestoredTab(sessionStorage.getItem(storageKey)) : null;
+
+      if (savedTab) {
+        setActiveTab(savedTab);
       } else {
-        setActiveTab('overview'); // Admin và Quản lý Tour vào Tổng quan
+        setActiveTab(getDefaultDashboardTab(parsedUser));
       }
     } else {
       navigate('/login');
     }
   }, [navigate]);
+
+  useEffect(() => {
+    if (!user || !activeTab) return;
+    const storageKey = getDashboardTabStorageKey(user);
+    if (storageKey) {
+      try {
+        sessionStorage.setItem(storageKey, activeTab);
+      } catch (e) {}
+    }
+  }, [user, activeTab]);
 
   const fetchDashboardStats = async (token) => {
     try {
@@ -181,6 +223,12 @@ const Dashboard = () => {
   };
 
   const handleLogout = () => {
+    const storageKey = getDashboardTabStorageKey(user);
+    if (storageKey) {
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch (e) {}
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     navigate('/home');
