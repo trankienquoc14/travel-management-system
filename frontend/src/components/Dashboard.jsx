@@ -300,7 +300,7 @@ const Dashboard = () => {
         />
       )}
       <aside
-        className={`sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}
+        className={`sidebar sidebar-modern ${mobileSidebarOpen ? 'mobile-open' : ''}`}
         onClick={(e) => {
           if (e.target.closest('li') && window.innerWidth <= 1024) {
             setMobileSidebarOpen(false);
