@@ -694,20 +694,6 @@ const Dashboard = () => {
               {(isTourGuide || isAdmin) && (
                 <>
                   <li 
-                    className={activeTab === 'guide_assigned' ? 'active' : ''} 
-                    onClick={() => setActiveTab('guide_assigned')}
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: '700',
-                      borderRadius: '8px',
-                      marginTop: '12px',
-                      marginBottom: '6px'
-                    }}
-                  >
-                    📋 Danh sách tour được phân công
-                  </li>
-
-                  <li 
                     onClick={() => setIsGuideGroupOpen(!isGuideGroupOpen)}
                     style={{ 
                       cursor: 'pointer', 
@@ -721,7 +707,7 @@ const Dashboard = () => {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       borderRadius: '8px',
-                      marginTop: '4px',
+                      marginTop: '12px',
                       marginBottom: '4px',
                       borderLeft: '4px solid #ec4899'
                     }}
@@ -731,6 +717,7 @@ const Dashboard = () => {
                   </li>
                   {isGuideGroupOpen && (
                     <>
+                      <li className={activeTab === 'guide_assigned' ? 'active' : ''} onClick={() => setActiveTab('guide_assigned')}>📋 Các tour được phân công</li>
                       <li className={activeTab === 'guide_passengers' ? 'active' : ''} onClick={() => setActiveTab('guide_passengers')}>📋 Điểm danh khách hàng</li>
                       <li className={activeTab === 'guide_itinerary' ? 'active' : ''} onClick={() => setActiveTab('guide_itinerary')}>🗺️ Lịch trình chi tiết</li>
                       <li className={activeTab === 'guide_map' ? 'active' : ''} onClick={() => setActiveTab('guide_map')}>📍 Bản đồ & Định vị</li>
