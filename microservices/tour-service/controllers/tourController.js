@@ -69,7 +69,23 @@ exports.getAllTours = async (req, res) => {
             AND d.status = 'Open'
             AND d.available_slots > 0
             AND d.departure_date > CURDATE()
-        ) AS total_available_slots
+        ) AS total_available_slots,
+        (
+          SELECT MIN(d.departure_date)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ) AS promo_departure_date,
+        CASE WHEN EXISTS (
+          SELECT 1
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ) THEN 10 ELSE 0 END AS promo_discount_percent
       FROM tours t
       WHERE t.status = 'Active' AND t.is_custom = 0
       ORDER BY

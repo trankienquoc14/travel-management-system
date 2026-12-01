@@ -941,7 +941,11 @@ const TourListPage = () => {
                                                         className="tt-tour-card-img"
                                                         style={{ backgroundImage: `url(${getImageUrl(tour.image_url || tour.images)})` }}
                                                     />
-                                                    {Number(tour.base_price || 0) <= 4000000 && (
+                                                    {Number(tour.promo_discount_percent || 0) > 0 ? (
+                                                        <span style={{ position: 'absolute', top: '12px', left: '12px', background: '#ef4444', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '999px' }}>
+                                                            🔥 Ưu đãi -{tour.promo_discount_percent}%
+                                                        </span>
+                                                    ) : Number(tour.base_price || 0) <= 4000000 && (
                                                         <span style={{ position: 'absolute', top: '12px', left: '12px', background: '#FF9852', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '999px' }}>
                                                             Giá tốt
                                                         </span>
@@ -979,7 +983,18 @@ const TourListPage = () => {
                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #EBF2F7', paddingTop: '12px', marginTop: 'auto', gap: '10px' }}>
                                                         <div>
                                                             <span style={{ fontSize: '11.5px', color: '#829AB1', display: 'block' }}>Giá từ</span>
-                                                            <strong style={{ fontSize: '17px', color: '#168BEB', fontWeight: '800' }}>{formatCurrency(tour.base_price)}</strong>
+                                                            {Number(tour.promo_discount_percent || 0) > 0 ? (
+                                                                <div>
+                                                                    <span style={{ fontSize: '11.5px', color: '#94a3b8', textDecoration: 'line-through', marginRight: '6px' }}>
+                                                                        {formatCurrency(tour.base_price)}
+                                                                    </span>
+                                                                    <strong style={{ fontSize: '17px', color: '#ef4444', fontWeight: '800' }}>
+                                                                        {formatCurrency(Math.round(Number(tour.base_price || 0) * (1 - Number(tour.promo_discount_percent) / 100)))}
+                                                                    </strong>
+                                                                </div>
+                                                            ) : (
+                                                                <strong style={{ fontSize: '17px', color: '#168BEB', fontWeight: '800' }}>{formatCurrency(tour.base_price)}</strong>
+                                                            )}
                                                         </div>
                                                         <button className="tt-btn tt-btn-primary" style={{ padding: '8px 14px', fontSize: '13px', borderRadius: '10px' }}>
                                                             Khám phá <ArrowRight size={14} />

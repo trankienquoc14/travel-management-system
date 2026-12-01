@@ -525,9 +525,21 @@ let requiredRooms = 0; let singleRoomCount = 0;
           });
         }
 
-        // 🔒 Tự tính lại tổng tiền trên Server từ giá gốc tour + cấu hình độ tuổi + phụ thu phòng đơn (Chống sửa giá qua F12 Console)
-        const adultPrice = Number(dep.base_price || 0);
-        if (adultPrice > 0) {
+        // 🔒 Tự tính lại tổng tiền trên Server từ giá gốc tour + ưu đãi 10% (nếu đợt 30-45 ngày) + cấu hình độ tuổi + phụ thu phòng đơn
+        const rawBasePrice = Number(dep.base_price || 0);
+        if (rawBasePrice > 0) {
+          let discountPercent = 0;
+          if (dep.departure_date) {
+            const depDay = new Date(dep.departure_date);
+            const todayDay = new Date();
+            depDay.setHours(0, 0, 0, 0);
+            todayDay.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((depDay.getTime() - todayDay.getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays >= 30 && diffDays <= 45) {
+              discountPercent = 10;
+            }
+          }
+          const adultPrice = discountPercent > 0 ? Math.round(rawBasePrice * (1 - discountPercent / 100)) : rawBasePrice;
           let parsedDesign = null;
           if (dep.design_data) {
             try {

@@ -689,6 +689,8 @@ const TourDetail = () => {
                                             const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
                                             const dateStr = d.toLocaleDateString('vi-VN');
                                             const { isClosed, daysLeft } = checkDepartureCutoff(dep.departure_date, dep.status);
+                                            const isPromoDep = !isClosed && Number(dep.available_slots) > 0 && daysLeft >= 30 && daysLeft <= 45;
+                                            const depAdultPrice = isPromoDep ? Math.round(adultPrice * 0.9) : adultPrice;
                                             
                                             return (
                                                 <div key={dep.departure_id} onClick={() => setSelectedDeparture(dep.departure_id)} className="tt-card" style={{ padding: '20px', borderRadius: '16px', border: isSelected ? (isClosed ? '2px solid #EF4444' : '2px solid #168BEB') : '1px solid #D9E2EC', background: isClosed ? '#FEF2F2' : '#ffffff', cursor: 'pointer', boxShadow: isSelected ? (isClosed ? '0 8px 20px rgba(239, 68, 68, 0.12)' : '0 8px 24px rgba(22, 139, 235, 0.14)') : undefined }}>
@@ -712,9 +714,21 @@ const TourDetail = () => {
                                                                     Còn {dep.available_slots} chỗ • {daysLeft} ngày nữa
                                                                 </span>
                                                             )}
+                                                            {isPromoDep && (
+                                                                <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '999px' }}>
+                                                                    🔥 Ưu đãi -10%
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                                                            <strong style={{ fontSize: '19px', color: '#168BEB', fontWeight: '800' }}>{formatM(adultPrice)}</strong>
+                                                            <div style={{ textAlign: 'right' }}>
+                                                                {isPromoDep && (
+                                                                    <div style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through' }}>
+                                                                        {formatM(adultPrice)}
+                                                                    </div>
+                                                                )}
+                                                                <strong style={{ fontSize: '19px', color: isPromoDep ? '#ef4444' : '#168BEB', fontWeight: '800' }}>{formatM(depAdultPrice)}</strong>
+                                                            </div>
                                                             <button className={`tt-btn ${isSelected ? (isClosed ? 'tt-btn-outline' : 'tt-btn-primary') : 'tt-btn-ghost'}`} style={{ padding: '8px 18px', borderRadius: '999px', fontSize: '13.5px', borderColor: isClosed && isSelected ? '#EF4444' : undefined, color: isClosed && isSelected ? '#EF4444' : undefined }}>
                                                                 {isSelected ? (isClosed ? 'Đang xem' : 'Đang chọn') : (isClosed ? 'Đã khóa' : 'Chọn')}
                                                             </button>
@@ -1285,13 +1299,26 @@ const TourDetail = () => {
                             const d = new Date(selDep.departure_date);
                             const dateStr = d.toLocaleDateString('vi-VN');
                             const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
+                            const { isClosed: selClosed, daysLeft: selDaysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
+                            const isSelPromo = !selClosed && Number(selDep.available_slots) > 0 && selDaysLeft >= 30 && selDaysLeft <= 45;
+                            const selAdultPrice = isSelPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
 
                             return (
                                 <div className="tt-card" style={{ padding: '24px', borderRadius: '16px', background: '#ffffff', position: 'sticky', top: '88px', boxShadow: '0 12px 32px rgba(16, 42, 67, 0.1)' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #EBF2F7', paddingBottom: '16px', marginBottom: '16px', gap: '10px' }}>
                                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                                             <span style={{ fontSize: '13px', color: '#486581', fontWeight: '600' }}>Giá người lớn:</span>
-                                            <strong style={{ color: '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ</strong>
+                                            {isSelPromo && (
+                                                <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through' }}>
+                                                    {new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ
+                                                </span>
+                                            )}
+                                            <strong style={{ color: isSelPromo ? '#ef4444' : '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(selAdultPrice)}đ</strong>
+                                            {isSelPromo && (
+                                                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#dc2626', marginTop: '2px' }}>
+                                                    🔥 Ưu đãi -10% (đợt 30–45 ngày)
+                                                </span>
+                                            )}
                                         </div>
                                         <button
                                             onClick={() => setSelectedDeparture('')}
