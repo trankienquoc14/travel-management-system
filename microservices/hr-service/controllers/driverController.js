@@ -141,7 +141,7 @@ exports.getAssignedTrips = async (req, res) => {
         d.return_date,
         d.max_slots,
         d.status,
-        COALESCE(d.operational_status, 'Pending') AS operational_status,
+        MAX(COALESCE(d.operational_status, 'Pending')) AS operational_status,
         DATEDIFF(d.departure_date, CURDATE()) AS days_until_departure,
         MAX(COALESCE(v.license_plate, d.vehicle_number)) AS vehicle_number,
         MAX(v.vehicle_type) AS vehicle_type,
