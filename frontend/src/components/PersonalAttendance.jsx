@@ -143,12 +143,12 @@ const PersonalAttendance = () => {
         </div>
 
         {/* CỘT PHẢI: BẢNG LỊCH SỬ CHẤM CÔNG VÀ ẢNH KHUÔN MẶT */}
-        <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '24px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '12px', flexWrap: 'wrap', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
               📊 Lịch Sử Chấm Công Tháng {selectedMonth}/{selectedYear}
             </h3>
-            <span style={{ fontSize: '12px', fontWeight: '700', color: '#059669', background: '#ecfdf5', padding: '4px 12px', borderRadius: '12px' }}>
+            <span style={{ fontSize: '12px', fontWeight: '700', color: '#059669', background: '#ecfdf5', padding: '5px 12px', borderRadius: '999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               Tổng ngày công: {myHistory.filter(h => h.status === 'Present' || h.status === 'Late').length} ngày
             </span>
           </div>

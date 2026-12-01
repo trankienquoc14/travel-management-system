@@ -1045,31 +1045,31 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   // ==========================================
   return (
     <div style={{
-      background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
-      borderRadius: '20px',
+      background: '#ffffff',
+      borderRadius: '16px',
       border: '1px solid #e2e8f0',
       padding: '24px',
-      boxShadow: '0 10px 25px rgba(0,0,0,0.05)',
+      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
       fontFamily: "'Inter', sans-serif"
     }}>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
       {/* HEADER CARD */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-            🛡️ SINH TRẮC HỌC FACE ID & ĐỊNH VỊ GPS REALTIME
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.6px', whiteSpace: 'nowrap' }}>
+            🛡️ XÁC THỰC FACE ID & GPS REALTIME
           </div>
-          <h3 style={{ margin: '4px 0 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>👤👁️‍🗨️</span> Chấm Công Quét Mặt FaceID
+          <h3 style={{ margin: '4px 0 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
+            <span>📸</span> Chấm Công Quét Mặt FaceID
           </h3>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', fontFamily: 'monospace' }}>
+        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+          <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {currentTime.toLocaleTimeString('vi-VN')}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
             {currentTime.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}
           </div>
         </div>
