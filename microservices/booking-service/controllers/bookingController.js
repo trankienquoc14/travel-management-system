@@ -1,4 +1,5 @@
 const https = require('https');
+const crypto = require('crypto');
 const { calculateRooms } = require('../utils/roomCalculator');
 const sequelize = require('../config/database');
 const { sendBookingConfirmationEmail, sendPaymentSuccessEmail, sendBookingCancelledUnpaidEmail, sendTestEmailDirect } = require('../utils/emailService');
@@ -2827,6 +2828,27 @@ exports.checkReschedulePaymentStatus = async (req, res) => {
 exports.sepayWebhook = async (req, res) => {
     try {
         const payload = req.body || {};
+        const expectedWebhookKey = String(process.env.SEPAY_WEBHOOK_API_KEY || process.env.SEPAY_API_KEY || '').trim();
+
+        if (expectedWebhookKey) {
+            const authHeader = String(req.headers.authorization || '').trim();
+            const headerKey = String(req.headers['x-api-key'] || '').trim();
+            const providedKey = headerKey || authHeader.replace(/^(?:Apikey|Bearer)\s+/i, '').trim();
+
+            const providedBuf = Buffer.from(providedKey);
+            const expectedBuf = Buffer.from(expectedWebhookKey);
+            const isValidKey = providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf);
+            if (!isValidKey) {
+                return res.status(401).json({ success: false, message: 'Unauthorized SePay webhook' });
+            }
+        } else if (!SEPAY_CONFIG.apiToken) {
+            return res.status(503).json({ success: false, message: 'SePay webhook authentication is not configured' });
+        }
+
+        if (payload.accountNumber && String(payload.accountNumber).trim() !== String(SEPAY_CONFIG.accountNumber).trim()) {
+            return res.status(401).json({ success: false, message: 'Account number mismatch' });
+        }
+
         console.log('🔔 [SePay Webhook Received]:', JSON.stringify(payload));
 
         const transferType = payload.transferType || 'in';
@@ -2837,6 +2859,22 @@ exports.sepayWebhook = async (req, res) => {
 
         if (transferType !== 'in' || transferAmount <= 0) {
             return res.status(200).json({ success: true, message: 'Ignored non-incoming transaction' });
+        }
+
+        // Nếu chưa cấu hình SEPAY_WEBHOOK_API_KEY, đối chiếu trực tiếp với lịch sử giao dịch thật trên SePay API
+        if (!expectedWebhookKey && SEPAY_CONFIG.apiToken) {
+            if (!referenceCode) {
+                return res.status(401).json({ success: false, message: 'Missing transaction reference code' });
+            }
+            const realTxs = await fetchSepayTransactions(25);
+            const verifiedTx = realTxs.find(tx => {
+                const txRef = String(tx.reference_number || tx.id || '').trim();
+                const txAmount = Number(tx.amount_in || 0);
+                return txRef === String(referenceCode).trim() && Math.abs(txAmount - transferAmount) < 1;
+            });
+            if (!verifiedTx) {
+                return res.status(401).json({ success: false, message: 'Unverified SePay transaction' });
+            }
         }
 
         // Kiểm tra xem transaction reference này đã được xử lý chưa

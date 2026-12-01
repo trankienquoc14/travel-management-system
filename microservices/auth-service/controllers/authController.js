@@ -56,7 +56,10 @@ exports.login = async (req, res) => {
       email: user.email
     };
 
-    const token = jwt.sign(payload, process.env.JWT_SECRET || 'travel_management_secret_key_2026', {
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({ success: false, message: 'Lỗi cấu hình bảo mật máy chủ (JWT_SECRET).' });
+    }
+    const token = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRES_IN || '7d'
     });
 
@@ -124,7 +127,10 @@ exports.register = async (req, res) => {
       email: newUser.email
     };
 
-    const token = jwt.sign(payload, process.env.JWT_SECRET || 'travel_management_secret_key_2026', {
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({ success: false, message: 'Lỗi cấu hình bảo mật máy chủ (JWT_SECRET).' });
+    }
+    const token = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRES_IN || '7d'
     });
 
