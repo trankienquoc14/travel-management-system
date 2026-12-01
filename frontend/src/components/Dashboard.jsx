@@ -712,7 +712,7 @@ const Dashboard = () => {
                       borderLeft: '4px solid #ec4899'
                     }}
                   >
-                    <span>🚩 CÁC TOUR ĐANG HƯỚNG DẪN</span>
+                    <span>🚩 CÔNG VIỆC DẪN ĐOÀN</span>
                     <span style={{ fontSize: '10px', color: '#64748b' }}>{isGuideGroupOpen ? '▲' : '▼'}</span>
                   </li>
                   {isGuideGroupOpen && (
@@ -734,13 +734,6 @@ const Dashboard = () => {
               {(isDriver || isAdmin) && (
                 <>
                   <li 
-                    className={`sidebar-standalone-item ${activeTab === 'driver_assigned' ? 'active' : ''}`} 
-                    onClick={() => setActiveTab('driver_assigned')}
-                  >
-                    📋 Các chuyến xe được phân công
-                  </li>
-
-                  <li 
                     onClick={() => setIsDriverGroupOpen(!isDriverGroupOpen)}
                     style={{ 
                       cursor: 'pointer', 
@@ -754,16 +747,17 @@ const Dashboard = () => {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       borderRadius: '8px',
-                      marginTop: '4px',
+                      marginTop: '12px',
                       marginBottom: '4px',
                       borderLeft: '4px solid #0284c7'
                     }}
                   >
-                    <span>🚌 VẬN HÀNH & QUẢN LÝ XE</span>
+                    <span>🚌 CÔNG VIỆC CHUYẾN ĐI</span>
                     <span style={{ fontSize: '10px', color: '#64748b' }}>{isDriverGroupOpen ? '▲' : '▼'}</span>
                   </li>
                   {isDriverGroupOpen && (
                     <>
+                      <li className={activeTab === 'driver_assigned' ? 'active' : ''} onClick={() => setActiveTab('driver_assigned')}>📋 Các chuyến xe được phân công</li>
                       <li className={activeTab === 'driver_schedule' ? 'active' : ''} onClick={() => setActiveTab('driver_schedule')}>🚌 Lịch trình & Điểm đón</li>
                       <li className={activeTab === 'driver_contacts' ? 'active' : ''} onClick={() => setActiveTab('driver_contacts')}>📞 Phối hợp Hướng dẫn viên</li>
                       <li className={activeTab === 'driver_expenses' ? 'active' : ''} onClick={() => setActiveTab('driver_expenses')}>⛽ Kê khai chi phí chuyến đi</li>
