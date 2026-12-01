@@ -52,7 +52,7 @@ exports.getAllTours = async (req, res) => {
           WHERE d.tour_id = t.tour_id
             AND d.status = 'Open'
             AND d.available_slots > 0
-            AND d.departure_date > CURDATE()
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
         ) AS next_departure_date,
         (
           SELECT COUNT(*)
@@ -60,7 +60,7 @@ exports.getAllTours = async (req, res) => {
           WHERE d.tour_id = t.tour_id
             AND d.status = 'Open'
             AND d.available_slots > 0
-            AND d.departure_date > CURDATE()
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
         ) AS upcoming_departures_count,
         (
           SELECT COALESCE(SUM(d.available_slots), 0)
@@ -68,7 +68,7 @@ exports.getAllTours = async (req, res) => {
           WHERE d.tour_id = t.tour_id
             AND d.status = 'Open'
             AND d.available_slots > 0
-            AND d.departure_date > CURDATE()
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
         ) AS total_available_slots,
         (
           SELECT MIN(d.departure_date)
@@ -171,7 +171,7 @@ exports.getTourById = async (req, res) => {
       { replacements: [numericTourId] }
     );
     const [departures] = await sequelize.query(
-      `SELECT * FROM departures WHERE tour_id = ? AND status = 'Open' AND available_slots > 0 AND departure_date > CURDATE() ORDER BY departure_date ASC`,
+      `SELECT * FROM departures WHERE tour_id = ? AND status = 'Open' AND available_slots > 0 AND DATEDIFF(departure_date, CURDATE()) >= 30 ORDER BY departure_date ASC`,
       { replacements: [numericTourId] }
     );
 

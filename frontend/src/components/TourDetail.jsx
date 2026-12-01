@@ -536,8 +536,8 @@ const TourDetail = () => {
                             
                             const grouped = {};
                             const deps = (tour.departures || []).filter(dep => {
-                                const isFuture = new Date(dep.departure_date) > new Date();
-                                return isFuture && dep.status !== 'Cancelled';
+                                const { isClosed } = checkDepartureCutoff(dep.departure_date, dep.status);
+                                return !isClosed && dep.status !== 'Cancelled' && Number(dep.available_slots) > 0;
                             });
                             deps.forEach(dep => {
                                 const d = new Date(dep.departure_date);
