@@ -359,12 +359,15 @@ exports.getDriverAssignedTours = async (req, res) => {
     const isAdminOrManager = [1, 2, 3, 4, '1', '2', '3', '4'].includes(userRole);
     let whereClause = 'WHERE (tva.driver_id = :driverId OR (tva.driver_id IS NULL AND d.driver_id = :driverId))';
     let targetDriverId = userId;
+    let replacements = { driverId: targetDriverId };
 
     if (isAdminOrManager) {
       if (requestedDriverId && requestedDriverId !== 'all') {
         targetDriverId = requestedDriverId;
+        replacements = { driverId: targetDriverId };
       } else {
         whereClause = 'WHERE (tva.driver_id IS NOT NULL OR d.driver_id IS NOT NULL)';
+        replacements = {};
       }
     }
 
@@ -421,9 +424,9 @@ exports.getDriverAssignedTours = async (req, res) => {
       LEFT JOIN users g_alt ON g.user_id = g_alt.user_id
       ${whereClause}
       GROUP BY d.departure_id, d.departure_date, d.return_date, d.max_slots, d.status, d.vehicle_number,
-               d.tour_id, t.tour_name, t.destination, t.duration_days, t.design_data
+               d.tour_id, t.tour_id, t.tour_name, t.destination, t.duration_days, t.design_data
       ORDER BY d.departure_date DESC
-    `, { replacements: { driverId: targetDriverId } });
+    `, { replacements });
 
     const enriched = assignments.map(a => {
       const actualBooked = Number(a.actual_booked || 0);
