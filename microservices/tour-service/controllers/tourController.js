@@ -693,7 +693,11 @@ exports.saveFixedTourDesign = async (req, res) => {
             targetTourId = insertResult;
         }
 
-        // XÄ‚Â³a lĂ¡Â»â€¹ch trÄ‚Â¬nh cĂ…Â© (sĂ¡ÂºÂ½ cascade xÄ‚Â³a itinerary_activities)
+        // Xóa các hoạt động thuộc lịch trình cũ trước để tránh lỗi khóa ngoại (FK constraint) trên TiDB/MySQL
+        const [oldItins] = await sequelize.query(`SELECT itinerary_id FROM itineraries WHERE tour_id=?`, { replacements: [targetTourId], transaction });
+        for (const old of oldItins) {
+            await sequelize.query(`DELETE FROM itinerary_activities WHERE itinerary_id=?`, { replacements: [old.itinerary_id], transaction });
+        }
         await sequelize.query(`DELETE FROM itineraries WHERE tour_id=?`, { replacements: [targetTourId], transaction });
 
         for (let day of itineraryDays) {

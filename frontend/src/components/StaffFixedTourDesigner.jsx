@@ -369,7 +369,7 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
 
             const existingDayImages = {};
             Object.keys(dayImagePreviews || {}).forEach(k => {
-                if (dayImagePreviews[k] && dayImagePreviews[k].startsWith('/')) {
+                if (dayImagePreviews[k] && (dayImagePreviews[k].startsWith('/') || dayImagePreviews[k].startsWith('http'))) {
                     existingDayImages[k] = dayImagePreviews[k];
                 }
             });
@@ -390,7 +390,7 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
             }
         } catch (error) {
             console.error(error);
-            alert("Lỗi khi lưu!");
+            alert(error.response?.data?.message || "Lỗi khi lưu!");
         } finally {
             setLoading(false);
         }
