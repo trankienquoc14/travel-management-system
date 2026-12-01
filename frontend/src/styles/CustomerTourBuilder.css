@@ -43,9 +43,11 @@
 
 /* Page Wrapper */
 .wizard-page-wrapper {
+    position: relative;
+    overflow: hidden;
     background-color: #f1f5f9;
     min-height: calc(100vh - 120px);
-    padding: 30px 16px 80px 16px;
+    padding: 36px 16px 80px 16px;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     color: var(--tv-body);
     display: flex;
@@ -53,17 +55,45 @@
     box-sizing: border-box;
 }
 
+.wizard-page-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    background-image: url('/banners/banner-phuquoc.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    filter: blur(5px) saturate(1.15) brightness(1.05);
+    z-index: 0;
+    pointer-events: none;
+}
+
+.wizard-page-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(241, 245, 249, 0.52) 0%,
+        rgba(240, 249, 255, 0.66) 45%,
+        rgba(241, 245, 249, 0.88) 100%
+    );
+    z-index: 1;
+    pointer-events: none;
+}
+
 .wizard-container {
     max-width: 1040px;
     width: 100%;
     background: var(--tv-card-bg);
     border-radius: var(--tv-radius-xl);
-    box-shadow: var(--tv-shadow-lg);
-    border: 1px solid var(--tv-border);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14), 0 4px 14px rgba(1, 148, 243, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.85);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    z-index: 2;
 }
 
 /* Header Area */
