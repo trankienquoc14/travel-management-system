@@ -999,13 +999,20 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
           }}
           title="Chấm công FaceID & GPS"
         >
-          <span>👁️‍🗨️</span>
-          <span>
+          <span className="gps-btn-eye-icon">👁️‍🗨️</span>
+          <span className="gps-btn-label-desktop">
             {isCheckedOut 
               ? '✅ Đã Check-out' 
               : isCheckedIn 
                 ? '🏁 Check-out FaceID' 
                 : '🚀 Chấm Công FaceID'}
+          </span>
+          <span className="gps-btn-label-mobile">
+            {isCheckedOut 
+              ? '✅ Xong' 
+              : isCheckedIn 
+                ? '🏁 Ra ca' 
+                : '📷 FaceID'}
           </span>
         </button>
 
