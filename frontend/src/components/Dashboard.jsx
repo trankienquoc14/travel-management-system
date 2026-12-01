@@ -343,25 +343,32 @@ const Dashboard = () => {
               {isInternalStaff && (
                 <>
                   <li
-                    className={activeTab === 'personal_attendance' ? 'active' : ''}
+                    className={`sidebar-standalone-item ${activeTab === 'personal_attendance' ? 'active' : ''}`}
                     onClick={() => setActiveTab('personal_attendance')}
+                    style={{ borderLeftColor: '#e11d48' }}
                   >
                     📍 Điểm Danh Cá Nhân (GPS)
                   </li>
-                  <li className={activeTab === 'personal_schedule' ? 'active' : ''} onClick={() => setActiveTab('personal_schedule')}>
+                  <li
+                    className={`sidebar-standalone-item ${activeTab === 'personal_schedule' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('personal_schedule')}
+                    style={{ borderLeftColor: '#f97316' }}
+                  >
                     📋 Công việc cá nhân
                   </li>
                   <li
-                    className={activeTab === 'leave_requests' ? 'active' : ''}
+                    className={`sidebar-standalone-item ${activeTab === 'leave_requests' ? 'active' : ''}`}
                     onClick={() => setActiveTab('leave_requests')}
+                    style={{ borderLeftColor: '#14b8a6' }}
                   >
                     📝 Đơn xin nghỉ phép
                   </li>
                 </>
               )}
               <li
-                className={activeTab === 'profile' ? 'active' : ''}
+                className={`sidebar-standalone-item ${activeTab === 'profile' ? 'active' : ''}`}
                 onClick={() => setActiveTab('profile')}
+                style={{ borderLeftColor: '#a855f7' }}
               >
                 👤 Hồ sơ cá nhân
               </li>
