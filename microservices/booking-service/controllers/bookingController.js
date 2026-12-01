@@ -357,12 +357,12 @@ exports.createBooking = async (req, res) => {
     
 let requiredRooms = 0; let singleRoomCount = 0;
 
-    const amount = total_amount || req.body.total_price || 0;
+    let amount = Number(total_amount || req.body.total_price || 0);
 
     if (departure_id) {
       // Khóa bản ghi đợt khởi hành (FOR UPDATE) để kiểm soát đồng thời, tránh nhiều khách cùng đặt chỗ cuối cùng
       const [depRows] = await sequelize.query(`
-        SELECT d.departure_id, d.departure_date, d.return_date, d.available_slots, d.status, t.design_data
+        SELECT d.departure_id, d.departure_date, d.return_date, d.available_slots, d.status, t.design_data, t.base_price
         FROM departures d
         JOIN tours t ON d.tour_id = t.tour_id
         WHERE d.departure_id = ?
@@ -524,7 +524,74 @@ let requiredRooms = 0; let singleRoomCount = 0;
             message: `Số lượng hành khách vượt quá số chỗ còn lại (còn ${dep.available_slots} chỗ), vui lòng điều chỉnh số lượng khách`
           });
         }
+
+        // 🔒 Tự tính lại tổng tiền trên Server từ giá gốc tour + cấu hình độ tuổi + phụ thu phòng đơn (Chống sửa giá qua F12 Console)
+        const adultPrice = Number(dep.base_price || 0);
+        if (adultPrice > 0) {
+          let parsedDesign = null;
+          if (dep.design_data) {
+            try {
+              parsedDesign = typeof dep.design_data === 'string' ? JSON.parse(dep.design_data) : dep.design_data;
+            } catch (e) {}
+          }
+          const ageMult = parsedDesign?.costConfig?.ageMultiplier || {};
+          const getTierPrice = (type) => {
+            const s = ageMult[type];
+            if (!s) return adultPrice * (type === 'child' ? 0.75 : type === 'toddler' ? 0.5 : 0);
+            const pct = s.percent !== undefined ? Number(s.percent) : (type === 'child' ? 75 : type === 'toddler' ? 50 : 0);
+            return (adultPrice * (pct / 100)) + Number(s.fixed_surcharge || 0);
+          };
+          const childPrice = getTierPrice('child');
+          const toddlerPrice = getTierPrice('toddler');
+          const infantPrice = getTierPrice('infant');
+          const singleSupp = Number(parsedDesign?.costConfig?.variable?.singleSupplement || 0);
+
+          let adultsCount = 0;
+          let childrenCount = 0;
+          let toddlersCount = 0;
+          let infantsCount = 0;
+          let requestedSingleRooms = 0;
+
+          if (Array.isArray(req.body.passengers) && req.body.passengers.length > 0) {
+            for (const p of req.body.passengers) {
+              const pType = String(p.passenger_type || 'ADULT').toUpperCase();
+              if (pType === 'CHILD') childrenCount++;
+              else if (pType === 'TODDLER') toddlersCount++;
+              else if (pType === 'INFANT') infantsCount++;
+              else {
+                adultsCount++;
+                if (p.single_room) requestedSingleRooms++;
+              }
+            }
+          } else if (breakdownObj && typeof breakdownObj === 'object') {
+            adultsCount = Math.max(0, Number(breakdownObj.adults || 0));
+            childrenCount = Math.max(0, Number(breakdownObj.children || 0));
+            toddlersCount = Math.max(0, Number(breakdownObj.toddlers || 0));
+            infantsCount = Math.max(0, Number(breakdownObj.infants || 0));
+            requestedSingleRooms = Math.max(0, Number(breakdownObj.singleRoomsCount || 0));
+          }
+
+          if (adultsCount + childrenCount + toddlersCount + infantsCount === 0) {
+            adultsCount = Math.max(1, Number(count || 1));
+          }
+
+          amount = Math.round(
+            (adultsCount * adultPrice) +
+            (childrenCount * childPrice) +
+            (toddlersCount * toddlerPrice) +
+            (infantsCount * infantPrice) +
+            (requestedSingleRooms * singleSupp)
+          );
+        }
       }
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Tổng tiền đặt tour không hợp lệ!'
+      });
     }
 
     const contact_name = req.body.contact_name || req.body.contact_info?.fullName || null;
