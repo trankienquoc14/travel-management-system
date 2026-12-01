@@ -374,69 +374,69 @@ const HRLeaveRequest = ({ mode = 'my_requests' }) => {
           <p style={{ fontSize: '15px', color: '#64748b', margin: 0 }}>Hiện tại chưa có đơn nào cần giải quyết.</p>
         </div>
       ) : (
-        <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+        <div style={{ borderRadius: '10px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Mã Đơn</th>
-                {activeSubTab === 'approval' && <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Nhân Viên</th>}
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Loại Đơn</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Chi Tiết Thời Gian</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Lý Do</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Trạng Thái</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontWeight: '700' }}>Ngày Gửi</th>
-                <th style={{ padding: '12px 14px', textAlign: 'center', whiteSpace: 'nowrap', fontWeight: '700' }}>Thao Tác</th>
+                <th style={{ padding: '11px 10px', whiteSpace: 'nowrap', fontWeight: '700' }}>Mã Đơn</th>
+                {activeSubTab === 'approval' && <th style={{ padding: '11px 10px', whiteSpace: 'nowrap', fontWeight: '700' }}>Nhân Viên</th>}
+                <th style={{ padding: '11px 10px', fontWeight: '700' }}>Loại Đơn</th>
+                <th style={{ padding: '11px 10px', fontWeight: '700' }}>Chi Tiết Thời Gian</th>
+                <th style={{ padding: '11px 10px', fontWeight: '700' }}>Lý Do</th>
+                <th style={{ padding: '11px 10px', whiteSpace: 'nowrap', fontWeight: '700' }}>Trạng Thái</th>
+                <th style={{ padding: '11px 10px', whiteSpace: 'nowrap', fontWeight: '700' }}>Ngày Gửi</th>
+                <th style={{ padding: '11px 10px', textAlign: 'center', whiteSpace: 'nowrap', fontWeight: '700' }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody>
               {requests.map((item) => (
                 <tr key={item.request_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '14px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>#{item.request_id}</td>
+                  <td style={{ padding: '12px 10px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>#{item.request_id}</td>
                   {activeSubTab === 'approval' && (
-                    <td style={{ padding: '14px', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '12px 10px' }}>
                       <div style={{ fontWeight: '600', color: '#1e293b' }}>{item.employee_name}</div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>{item.employee_role}</div>
                     </td>
                   )}
-                  <td style={{ padding: '14px' }}>
+                  <td style={{ padding: '12px 10px', maxWidth: '185px' }}>
                     {item.request_type === 'Future_Leave' ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', background: '#e0f2fe', color: '#0369a1', padding: '5px 10px', borderRadius: '6px', fontWeight: '600', fontSize: '12px' }}>
+                      <span style={{ display: 'inline-block', lineHeight: '1.4', background: '#e0f2fe', color: '#0369a1', padding: '5px 9px', borderRadius: '6px', fontWeight: '600', fontSize: '12px' }}>
                         🌴 Nghỉ phép tương lai ({item.leave_type || 'Nghỉ phép năm'})
                       </span>
                     ) : (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', background: '#fef3c7', color: '#b45309', padding: '5px 10px', borderRadius: '6px', fontWeight: '600', fontSize: '12px' }}>
+                      <span style={{ display: 'inline-block', lineHeight: '1.4', background: '#fef3c7', color: '#b45309', padding: '5px 9px', borderRadius: '6px', fontWeight: '600', fontSize: '12px' }}>
                         🕒 Giải trình quá khứ ({item.explanation_type || 'Quên chấm công'})
                       </span>
                     )}
                   </td>
-                  <td style={{ padding: '14px', whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '12px 10px', lineHeight: '1.45' }}>
                     {item.request_type === 'Future_Leave' ? (
                       <div>📅 <b>{formatDate(item.start_date)}</b> → <b>{formatDate(item.end_date)}</b></div>
                     ) : (
                       <div>
                         <div>📅 Ngày: <b>{formatDate(item.target_date)}</b></div>
-                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
+                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
                           ⏰ Check-in: <b>{formatTimeDisplay(item.proposed_check_in)}</b> | Check-out: <b>{formatTimeDisplay(item.proposed_check_out)}</b>
                         </div>
                       </div>
                     )}
                   </td>
-                  <td style={{ padding: '14px', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#334155' }} title={item.reason}>
+                  <td style={{ padding: '12px 10px', maxWidth: '170px', wordBreak: 'break-word', lineHeight: '1.45', color: '#334155' }} title={item.reason}>
                     {item.reason}
                   </td>
-                  <td style={{ padding: '14px', whiteSpace: 'nowrap' }}>
-                    {item.status === 'Pending' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', background: '#ffedd5', color: '#c2410c', padding: '5px 12px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>⏳ Chờ duyệt</span>}
-                    {item.status === 'Approved' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', background: '#dcfce7', color: '#15803d', padding: '5px 12px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>✅ Đã duyệt</span>}
-                    {item.status === 'Rejected' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', background: '#fee2e2', color: '#b91c1c', padding: '5px 12px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>❌ Từ chối</span>}
+                  <td style={{ padding: '12px 10px', whiteSpace: 'nowrap' }}>
+                    {item.status === 'Pending' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#ffedd5', color: '#c2410c', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>⏳ Chờ duyệt</span>}
+                    {item.status === 'Approved' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>✅ Đã duyệt</span>}
+                    {item.status === 'Rejected' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#fee2e2', color: '#b91c1c', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '12px' }}>❌ Từ chối</span>}
                   </td>
-                  <td style={{ padding: '14px', color: '#64748b', fontSize: '12px', whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '12px 10px', color: '#64748b', fontSize: '12px', whiteSpace: 'nowrap' }}>
                     {new Date(item.created_at).toLocaleDateString('vi-VN')}
                   </td>
-                  <td style={{ padding: '14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'inline-flex', gap: '8px', justifyContent: 'center', alignItems: 'center', flexWrap: 'nowrap' }}>
+                  <td style={{ padding: '12px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'center', alignItems: 'center', flexWrap: 'nowrap' }}>
                       <button
                         onClick={() => setShowDetailModal(item)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                         title="Xem chi tiết"
                       >
                         👁️ Xem
@@ -445,7 +445,7 @@ const HRLeaveRequest = ({ mode = 'my_requests' }) => {
                       {activeSubTab === 'approval' && item.status === 'Pending' && (
                         <button
                           onClick={() => { setShowReviewModal(item); setManagerNote(''); }}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                         >
                           ⚡ Duyệt đơn
                         </button>
@@ -454,7 +454,7 @@ const HRLeaveRequest = ({ mode = 'my_requests' }) => {
                       {activeSubTab === 'my_requests' && item.status === 'Pending' && (
                         <button
                           onClick={() => handleDeleteRequest(item.request_id)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '6px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '6px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                           title="Rút đơn"
                         >
                           🗑️ Rút đơn
