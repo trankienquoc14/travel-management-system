@@ -1222,23 +1222,25 @@ const HomePage = () => {
                                                 )}
                                             </div>
 
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto' }}>
-                                                <div>
-                                                    <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Giá từ</span>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto', gap: '8px' }}>
+                                                <div style={{ minWidth: 0 }}>
                                                     {Number(tour.promo_discount_percent || 0) > 0 ? (
                                                         <div>
-                                                            <span style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through', marginRight: '6px' }}>
+                                                            <span style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through', display: 'block', lineHeight: '1.2' }}>
                                                                 {formatCurrency(tour.base_price)}
                                                             </span>
-                                                            <strong style={{ fontSize: '16px', color: '#ef4444' }}>
+                                                            <strong style={{ fontSize: '15.5px', color: '#ef4444', whiteSpace: 'nowrap' }}>
                                                                 {formatCurrency(Math.round(Number(tour.base_price || 0) * (1 - Number(tour.promo_discount_percent) / 100)))}
                                                             </strong>
                                                         </div>
                                                     ) : (
-                                                        <strong style={{ fontSize: '16px', color: '#ef4444' }}>{formatCurrency(tour.base_price)}</strong>
+                                                        <>
+                                                            <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Giá từ</span>
+                                                            <strong style={{ fontSize: '15.5px', color: '#ef4444', whiteSpace: 'nowrap' }}>{formatCurrency(tour.base_price)}</strong>
+                                                        </>
                                                     )}
                                                 </div>
-                                                <button style={{ padding: '8px 16px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer' }}>
+                                                <button style={{ padding: '8px 13px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                     Khám phá ➔
                                                 </button>
                                             </div>

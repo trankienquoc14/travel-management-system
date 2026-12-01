@@ -980,23 +980,25 @@ const TourListPage = () => {
                                                         </div>
                                                     )}
 
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #EBF2F7', paddingTop: '12px', marginTop: 'auto', gap: '10px' }}>
-                                                        <div>
-                                                            <span style={{ fontSize: '11.5px', color: '#829AB1', display: 'block' }}>Giá từ</span>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #EBF2F7', paddingTop: '12px', marginTop: 'auto', gap: '8px' }}>
+                                                        <div style={{ minWidth: 0 }}>
                                                             {Number(tour.promo_discount_percent || 0) > 0 ? (
                                                                 <div>
-                                                                    <span style={{ fontSize: '11.5px', color: '#94a3b8', textDecoration: 'line-through', marginRight: '6px' }}>
+                                                                    <span style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through', display: 'block', lineHeight: '1.2' }}>
                                                                         {formatCurrency(tour.base_price)}
                                                                     </span>
-                                                                    <strong style={{ fontSize: '17px', color: '#ef4444', fontWeight: '800' }}>
+                                                                    <strong style={{ fontSize: '16px', color: '#ef4444', fontWeight: '800', whiteSpace: 'nowrap' }}>
                                                                         {formatCurrency(Math.round(Number(tour.base_price || 0) * (1 - Number(tour.promo_discount_percent) / 100)))}
                                                                     </strong>
                                                                 </div>
                                                             ) : (
-                                                                <strong style={{ fontSize: '17px', color: '#168BEB', fontWeight: '800' }}>{formatCurrency(tour.base_price)}</strong>
+                                                                <>
+                                                                    <span style={{ fontSize: '11.5px', color: '#829AB1', display: 'block' }}>Giá từ</span>
+                                                                    <strong style={{ fontSize: '17px', color: '#168BEB', fontWeight: '800', whiteSpace: 'nowrap' }}>{formatCurrency(tour.base_price)}</strong>
+                                                                </>
                                                             )}
                                                         </div>
-                                                        <button className="tt-btn tt-btn-primary" style={{ padding: '8px 14px', fontSize: '13px', borderRadius: '10px' }}>
+                                                        <button className="tt-btn tt-btn-primary" style={{ padding: '8px 12px', fontSize: '12.5px', borderRadius: '10px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                             Khám phá <ArrowRight size={14} />
                                                         </button>
                                                     </div>
