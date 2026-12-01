@@ -1316,7 +1316,7 @@ const TourDetail = () => {
                                             <strong style={{ color: isSelPromo ? '#ef4444' : '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(selAdultPrice)}đ</strong>
                                             {isSelPromo && (
                                                 <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#dc2626', marginTop: '2px' }}>
-                                                    🔥 Ưu đãi -10% (đợt 30–45 ngày)
+                                                    🔥 Ưu đãi -10%
                                                 </span>
                                             )}
                                         </div>

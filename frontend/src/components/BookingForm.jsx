@@ -1294,7 +1294,7 @@ const BookingFormInner = () => {
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px', color: '#475569' }}>
                                     {autoDiscountPercent > 0 && (
                                         <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '8px 12px', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700' }}>
-                                            🔥 Đã áp dụng ưu đãi -{autoDiscountPercent}% cho đợt khởi hành cận ngày (30–45 ngày)
+                                            🔥 Đã áp dụng ưu đãi -{autoDiscountPercent}% cho đợt khởi hành cận ngày
                                         </div>
                                     )}
                                     {pax.adults > 0 && (
