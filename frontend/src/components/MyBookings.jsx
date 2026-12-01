@@ -377,10 +377,45 @@ const calculatePolicyDetails = (booking, reqType) => {
     }
 };
 
+const getMyBookingsCacheKey = () => {
+    try {
+        const token = localStorage.getItem('token');
+        const rawUser = localStorage.getItem('user');
+        if (!token || !rawUser) return null;
+        const u = JSON.parse(rawUser);
+        const uid = u?.id || u?.user_id || u?.userId;
+        return uid ? `cached_my_bookings_${uid}` : null;
+    } catch (e) {
+        return null;
+    }
+};
+
+const readMyBookingsCache = () => {
+    try {
+        const key = getMyBookingsCacheKey();
+        if (!key) return null;
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.data)) {
+            return {
+                data: parsed.data,
+                fetchedAt: Number(parsed.fetchedAt) || Date.now()
+            };
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+};
+
 const MyBookings = () => {
-    const [bookings, setBookings] = useState([]);
+    const initialCacheRef = useRef(readMyBookingsCache());
+    const [bookings, setBookings] = useState(() => initialCacheRef.current?.data || []);
     const [serviceBookings, setServiceBookings] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => !initialCacheRef.current);
+    const hasLoadedOnceRef = useRef(Boolean(initialCacheRef.current));
+    const isFetchingRef = useRef(false);
     const [filterStatus, setFilterStatus] = useState('All');
     const [viewMode, setViewMode] = useState('Tour'); // 'Tour' hoặc 'Service'
     
@@ -517,7 +552,7 @@ const MyBookings = () => {
     const [submitting, setSubmitting] = useState(false);
     const [alertMsg, setAlertMsg] = useState({ type: '', text: '' });
     const [sepayModalData, setSepayModalData] = useState(null);
-    const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now());
+    const [fetchedAtMs, setFetchedAtMs] = useState(() => initialCacheRef.current?.fetchedAt || Date.now());
     const [nowMs, setNowMs] = useState(() => Date.now());
     const autoCancelledIdsRef = useRef(new Set());
 
@@ -580,7 +615,7 @@ const MyBookings = () => {
     }, [nowMs, bookings, fetchedAtMs]);
 
     useEffect(() => {
-        fetchMyBookings();
+        fetchMyBookings(hasLoadedOnceRef.current);
         // fetchMyServices(); // Đã ẩn phần Dịch vụ riêng theo yêu cầu
 
         const params = new URLSearchParams(location.search);
@@ -595,12 +630,17 @@ const MyBookings = () => {
     }, []);
 
     useRealtime(['realtime:booking', 'realtime:payment'], () => {
-        fetchMyBookings();
+        fetchMyBookings(true);
     });
 
-    const fetchMyBookings = async () => {
+    const fetchMyBookings = async (silent = false) => {
+        if (isFetchingRef.current) return;
+        isFetchingRef.current = true;
+        const shouldShowLoading = !silent && !hasLoadedOnceRef.current;
         try {
-            setLoading(true);
+            if (shouldShowLoading) {
+                setLoading(true);
+            }
             const token = localStorage.getItem('token');
             const response = await axios.get(`${GATEWAY_URL}/api/bookings/my-bookings`, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -611,6 +651,14 @@ const MyBookings = () => {
                 setNowMs(nowTime);
                 const list = response.data.data || [];
                 setBookings(list);
+                hasLoadedOnceRef.current = true;
+
+                try {
+                    const cacheKey = getMyBookingsCacheKey();
+                    if (cacheKey) {
+                        localStorage.setItem(cacheKey, JSON.stringify({ data: list, fetchedAt: nowTime }));
+                    }
+                } catch (e) {}
 
                 // Tự động mở modal xem chi tiết đơn hàng nếu truy cập từ link email (?booking_id=... hoặc ?id=...)
                 const searchParams = new URLSearchParams(window.location.search);
@@ -625,6 +673,7 @@ const MyBookings = () => {
         } catch (error) {
             console.error("Lỗi khi tải danh sách đơn hàng:", error);
         } finally {
+            isFetchingRef.current = false;
             setLoading(false);
         }
     };
