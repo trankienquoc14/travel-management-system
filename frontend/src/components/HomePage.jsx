@@ -250,9 +250,15 @@ const HomePage = () => {
         return Math.min(score, 99);
     };
 
+    // Promos: chỉ hiển thị các tour có đợt khởi hành trong khung ưu đãi 30-45 ngày (giảm 10% thật)
+    const promoTours = tours.filter(t => Number(t.promo_discount_percent || 0) > 0).slice(0, 4);
+    const promoTourIds = new Set(promoTours.map(t => t.tour_id));
+
     // Filter Tours
     const filteredTours = tours.filter(tour => {
         const currentSearch = preferences.searchTerm || searchLocation || '';
+        const isDefaultShowcase = trendingTab === 'Tất cả' && selectedRegion === 'Tất cả' && selectedCategory === 'Tất cả' && currentSearch === '';
+        const matchNotDuplicatePromo = !isDefaultShowcase || !promoTourIds.has(tour.tour_id);
 
         const matchSearch = currentSearch === '' || 
             tour.destination?.toLowerCase().includes(currentSearch.toLowerCase()) ||
@@ -313,7 +319,7 @@ const HomePage = () => {
             }
         }
 
-        return matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
+        return matchNotDuplicatePromo && matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
                matchPurposes && matchInterests && matchCompanions && 
                matchTransports && matchPriorities && matchPace && matchAccommodation && matchPromoTab && matchUpcomingTab && matchRegion;
     }).map(tour => ({
@@ -364,10 +370,6 @@ const HomePage = () => {
         });
         return Object.values(destMap).sort((a, b) => b.count - a.count).slice(0, 8);
     }, [tours]);
-
-    // Promos: chỉ hiển thị các tour có đợt khởi hành trong khung ưu đãi 30-45 ngày (giảm 10% thật)
-    const promoTours = tours.filter(t => Number(t.promo_discount_percent || 0) > 0).slice(0, 4);
-
 
     const scrollSlider = (ref, direction) => {
         if (ref.current) {
