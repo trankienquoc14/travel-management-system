@@ -957,7 +957,7 @@ const GeneralOverview = ({ onNavigateToOrders, onNavigateToChangeRequests }) => 
     try {
       const token = localStorage.getItem('token');
       const res = await axios.put(
-        `http://localhost:5000/api/hr/leave-requests/${requestId}/status`,
+        `http://localhost:5000/api/hr/leave-requests/${requestId}/review`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );

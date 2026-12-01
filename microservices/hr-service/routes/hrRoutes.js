@@ -48,6 +48,13 @@ router.put('/users/:id/role', protect, restrictTo(1), hrController.updateUserRol
 // Các tuyến đường Đơn xin nghỉ phép & Giải trình quên chấm công
 const upload = require('../middleware/upload');
 router.post('/leave-requests', protect, upload.single('attachment'), hrController.createLeaveRequest);
+router.get('/leave-requests', protect, (req, res) => {
+  const roleId = Number(req.user?.role_id || req.user?.role);
+  if ([1, 2, 3].includes(roleId)) {
+    return hrController.getAllLeaveRequests(req, res);
+  }
+  return hrController.getMyLeaveRequests(req, res);
+});
 router.get('/leave-requests/my-requests', protect, hrController.getMyLeaveRequests);
 router.get('/leave-requests/all', protect, restrictTo(1, 2, 3), hrController.getAllLeaveRequests);
 router.put('/leave-requests/:id/review', protect, restrictTo(1, 2), hrController.reviewLeaveRequest);

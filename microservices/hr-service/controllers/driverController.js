@@ -124,12 +124,15 @@ exports.getAssignedTrips = async (req, res) => {
 
     let whereClause = `WHERE (tva.driver_id = :driverId OR (tva.driver_id IS NULL AND d.driver_id = :driverId))`;
     let targetDriverId = userId;
+    let replacements = { driverId: targetDriverId };
 
     if (isAdminOrManager) {
       if (requestedDriverId === 'all' || !requestedDriverId) {
         whereClause = `WHERE (tva.driver_id IS NOT NULL OR d.driver_id IS NOT NULL)`;
+        replacements = {};
       } else {
         targetDriverId = requestedDriverId;
+        replacements = { driverId: targetDriverId };
       }
     }
 
@@ -179,10 +182,10 @@ exports.getAssignedTrips = async (req, res) => {
       LEFT JOIN users g_alt ON g.user_id = g_alt.user_id
       ${whereClause}
       GROUP BY d.departure_id, d.tour_id, d.departure_date, d.return_date, d.max_slots, d.status,
-               t.tour_name, t.destination, t.duration_days, t.design_data
-      ORDER BY d.departure_date DESC;
+               t.tour_id, t.tour_name, t.destination, t.duration_days, t.design_data
+      ORDER BY d.departure_date DESC
     `, {
-      replacements: { driverId: targetDriverId }
+      replacements
     });
 
     const enrichedTrips = trips.map(t => {
