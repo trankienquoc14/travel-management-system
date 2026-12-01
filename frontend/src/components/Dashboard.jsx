@@ -747,17 +747,10 @@ const Dashboard = () => {
               {(isDriver || isAdmin) && (
                 <>
                   <li 
-                    className={activeTab === 'driver_assigned' ? 'active' : ''} 
+                    className={`sidebar-standalone-item ${activeTab === 'driver_assigned' ? 'active' : ''}`} 
                     onClick={() => setActiveTab('driver_assigned')}
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: '700',
-                      borderRadius: '8px',
-                      marginTop: '12px',
-                      marginBottom: '6px'
-                    }}
                   >
-                    📋 Danh sách chuyến xe được phân công
+                    📋 Các chuyến xe được phân công
                   </li>
 
                   <li 
