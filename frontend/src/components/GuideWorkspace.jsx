@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
-import { getOperationStatusInfo } from '../utils/operationGuard';
+import { getOperationStatusInfo, getDepartureDisplayStatus } from '../utils/operationGuard';
 import '../styles/partner.css';
 
 const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -139,12 +139,10 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
-        setWorks(res.data.data);
-        if (res.data.data.length > 0) {
-          setSelectedDeparture(res.data.data[0]);
-        } else {
-          setSelectedDeparture(null);
-        }
+        const list = res.data.data || [];
+        setWorks(list);
+        const firstConfirmed = list.find(w => w.operational_status === 'Confirmed');
+        setSelectedDeparture(firstConfirmed || null);
       }
     } catch (error) {
       console.error('Lỗi tải danh sách chuyến đi:', error);
@@ -1149,7 +1147,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                 </thead>
                 <tbody>
                   {filteredAssignedWorks.map((w) => {
-                    const colors = getStatusColor(w.status, w.departure_date);
+                    const colors = getDepartureDisplayStatus(w);
                     const bookedCount = w.max_slots - w.available_slots;
                     const fillPercent = Math.min(100, Math.round((bookedCount / w.max_slots) * 100));
                     const isCurrentActive = selectedDeparture?.departure_id === w.departure_id;
@@ -1197,7 +1195,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
                             <span style={{
                               background: colors.bg,
-                              color: colors.text,
+                              color: colors.color,
                               fontSize: '11px',
                               fontWeight: '800',
                               padding: '4px 10px',
@@ -1207,7 +1205,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                               gap: '6px'
                             }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.dot }} />
-                              {getStatusText(w.status, w.departure_date)}
+                              {colors.text}
                             </span>
                             {(() => {
                               const wOp = getOperationStatusInfo(w);
@@ -1220,26 +1218,39 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                           </div>
                         </td>
                         <td style={{ padding: '14px', textAlign: 'center' }}>
-                          <button
-                            onClick={() => handleSelectDeparture(w)}
-                            style={{
-                              padding: '8px 16px',
-                              background: isCurrentActive ? '#059669' : '#0284c7',
-                              color: '#ffffff',
-                              border: 'none',
-                              borderRadius: '8px',
-                              fontWeight: '700',
-                              fontSize: '12px',
-                              cursor: 'pointer',
-                              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                              transition: 'all 0.2s',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px'
-                            }}
-                          >
-                            {isCurrentActive ? '✅ Đang dẫn đoàn' : '🚀 Hướng dẫn đoàn này'}
-                          </button>
+                          {(() => {
+                            const wOp = getOperationStatusInfo(w);
+                            const canSelect = wOp.isConfirmed;
+                            const btnText = !canSelect
+                              ? (wOp.isCancelled ? '❌ Đã hủy tour' : '🔒 Chờ duyệt vận hành')
+                              : !wOp.canOperate
+                                ? (isCurrentActive ? '📋 Đang xem chuẩn bị' : '📋 Xem chuẩn bị')
+                                : (isCurrentActive ? '✅ Đang dẫn đoàn' : '🚀 Hướng dẫn đoàn này');
+                            return (
+                              <button
+                                disabled={!canSelect}
+                                title={canSelect ? 'Mở thông tin đoàn tour' : wOp.reason}
+                                onClick={() => canSelect && handleSelectDeparture(w)}
+                                style={{
+                                  padding: '8px 16px',
+                                  background: !canSelect ? '#e2e8f0' : (isCurrentActive ? '#059669' : '#0284c7'),
+                                  color: !canSelect ? '#64748b' : '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  fontWeight: '700',
+                                  fontSize: '12px',
+                                  cursor: !canSelect ? 'not-allowed' : 'pointer',
+                                  boxShadow: !canSelect ? 'none' : '0 2px 4px rgba(0,0,0,0.1)',
+                                  transition: 'all 0.2s',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px'
+                                }}
+                              >
+                                {btnText}
+                              </button>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );
@@ -1295,7 +1306,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
             {works.map(w => {
-              const colors = getStatusColor(w.status, w.departure_date);
+              const colors = getDepartureDisplayStatus(w);
               const bookedCount = w.max_slots - w.available_slots;
               const fillPercent = Math.min(100, Math.round((bookedCount / w.max_slots) * 100));
               const isCurrentActive = selectedDeparture?.departure_id === w.departure_id;
@@ -1324,7 +1335,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                       <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', background: '#f1f5f9', padding: '3px 8px', borderRadius: '4px' }}>Mã đoàn: #{w.departure_id}</span>
                       <span style={{
                         background: colors.bg,
-                        color: colors.text,
+                        color: colors.color,
                         fontSize: '11px',
                         fontWeight: '700',
                         padding: '3px 10px',
@@ -1334,7 +1345,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                         gap: '6px'
                       }}>
                         <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: colors.dot }}></span>
-                        {getStatusText(w.status, w.departure_date)}
+                        {colors.text}
                       </span>
                     </div>
 
@@ -1369,24 +1380,32 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
 
                   {/* Footer Actions */}
                   <div style={{ padding: '16px 20px', borderTop: '1px solid #f1f5f9', background: '#f8fafc', display: 'flex', gap: '8px' }}>
-                    <button
-                      onClick={() => handleSelectDeparture(w)}
-                      style={{
-                        flex: 1,
-                        padding: '10px 16px',
-                        background: isCurrentActive ? '#059669' : '#1e3a8a',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontWeight: '600',
-                        fontSize: '13px',
-                        cursor: 'pointer',
-                        boxShadow: '0 4px 6px -1px rgba(30,58,138,0.15)',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      {isCurrentActive ? '✅ Đang quản lý đoàn' : '💼 Quản lý đoàn này'}
-                    </button>
+                    {(() => {
+                      const wOp = getOperationStatusInfo(w);
+                      const canSelect = wOp.isConfirmed;
+                      return (
+                        <button
+                          disabled={!canSelect}
+                          title={canSelect ? 'Mở quản lý đoàn' : wOp.reason}
+                          onClick={() => canSelect && handleSelectDeparture(w)}
+                          style={{
+                            flex: 1,
+                            padding: '10px 16px',
+                            background: !canSelect ? '#e2e8f0' : (isCurrentActive ? '#059669' : '#1e3a8a'),
+                            color: !canSelect ? '#64748b' : '#fff',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontWeight: '600',
+                            fontSize: '13px',
+                            cursor: !canSelect ? 'not-allowed' : 'pointer',
+                            boxShadow: !canSelect ? 'none' : '0 4px 6px -1px rgba(30,58,138,0.15)',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          {!canSelect ? (wOp.isCancelled ? '❌ Đã hủy tour' : '🔒 Chờ duyệt vận hành') : (isCurrentActive ? '✅ Đang quản lý đoàn' : '💼 Quản lý đoàn này')}
+                        </button>
+                      );
+                    })()}
 
                     {(() => {
                       const wOp = getOperationStatusInfo(w);

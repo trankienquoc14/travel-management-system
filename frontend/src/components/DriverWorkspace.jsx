@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { getOperationStatusInfo } from '../utils/operationGuard';
+import { getOperationStatusInfo, getDepartureDisplayStatus } from '../utils/operationGuard';
 import '../styles/partner.css';
 
 const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -105,9 +105,11 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
-        setTrips(res.data.data || []);
-        if (res.data.data.length > 0 && !selectedDeparture) {
-          setSelectedDeparture(res.data.data[0]);
+        const list = res.data.data || [];
+        setTrips(list);
+        if (!selectedDeparture) {
+          const firstConfirmed = list.find(t => t.operational_status === 'Confirmed');
+          setSelectedDeparture(firstConfirmed || null);
         }
       }
     } catch (err) {
@@ -731,7 +733,7 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                 </thead>
                 <tbody>
                   {sortedTrips.map(t => {
-                    const badge = getStatusBadge(t.status, t.return_date);
+                    const badge = getDepartureDisplayStatus(t);
                     const isCurrent = selectedDeparture?.departure_id === t.departure_id;
 
                     return (
@@ -776,15 +778,34 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                           </div>
                         </td>
                         <td style={{ padding: '14px', textAlign: 'center' }}>
-                          <button
-                            onClick={() => handleSelectTrip(t)}
-                            style={{
-                              padding: '8px 14px', background: isCurrent ? '#059669' : '#0284c7', color: '#fff',
-                              border: 'none', borderRadius: '8px', fontWeight: '700', fontSize: '12px', cursor: 'pointer'
-                            }}
-                          >
-                            {isCurrent ? '✅ Đang quản lý' : '🚀 Nhận chuyến & Quản lý'}
-                          </button>
+                          {(() => {
+                            const tOp = getOperationStatusInfo(t);
+                            const canSelect = tOp.isConfirmed;
+                            const btnText = !canSelect
+                              ? (tOp.isCancelled ? '❌ Đã hủy chuyến' : '🔒 Chờ duyệt vận hành')
+                              : !tOp.canOperate
+                                ? (isCurrent ? '📋 Đang xem chuẩn bị' : '📋 Xem chuẩn bị')
+                                : (isCurrent ? '✅ Đang quản lý' : '🚀 Nhận chuyến & Quản lý');
+                            return (
+                              <button
+                                disabled={!canSelect}
+                                title={canSelect ? 'Mở chi tiết chuyến xe' : tOp.reason}
+                                onClick={() => canSelect && handleSelectTrip(t)}
+                                style={{
+                                  padding: '8px 14px',
+                                  background: !canSelect ? '#e2e8f0' : (isCurrent ? '#059669' : '#0284c7'),
+                                  color: !canSelect ? '#64748b' : '#fff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  fontWeight: '700',
+                                  fontSize: '12px',
+                                  cursor: !canSelect ? 'not-allowed' : 'pointer'
+                                }}
+                              >
+                                {btnText}
+                              </button>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );
