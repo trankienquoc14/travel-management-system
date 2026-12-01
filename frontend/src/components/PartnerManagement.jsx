@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Search, Plus, Edit2, Trash2, Building2, Phone, MapPin, User, Briefcase, RefreshCw } from 'lucide-react';
 
-const PartnerManagement = ({ onAddNew, onEdit }) => {
+const PartnerManagement = ({ onAddNew, onEdit, refreshTrigger = 0 }) => {
     const [partners, setPartners] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -10,7 +10,7 @@ const PartnerManagement = ({ onAddNew, onEdit }) => {
 
     useEffect(() => {
         fetchPartners();
-    }, []);
+    }, [refreshTrigger]);
 
     const fetchPartners = async () => {
         setLoading(true);

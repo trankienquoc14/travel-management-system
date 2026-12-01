@@ -133,6 +133,40 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (activeTab) {
+      if (['personal_attendance', 'personal_schedule', 'leave_requests', 'profile'].includes(activeTab)) {
+        setIsPersonalOpen(true);
+      } else if (['tour_requests_pending', 'tour_requests_revision', 'tour_requests', 'tour_designer'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsRequestGroupOpen(true);
+      } else if (['fixed_tours', 'approved_tours'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsTourGroupOpen(true);
+      } else if (['staff_fleet_vehicles', 'staff_vehicle_history', 'staff_vehicle_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsOfficeStaffVehicleGroupOpen(true);
+      } else if (['orders', 'payments', 'change_request', 'hr_customers'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsBookingGroupOpen(true);
+      } else if (['approve_quotes', 'tours', 'tour_form', 'operational_manager', 'tour_operations', 'fleet_vehicles', 'places', 'partners', 'partner_form', 'incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsOperationsGroupOpen(true);
+      } else if (['service_requests', 'create_request', 'create_supplement_request'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsServiceRequestGroupOpen(true);
+      } else if (['hr_employees', 'hr_attendance', 'hr_payroll', 'hr_performance'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsHRGroupOpen(true);
+      } else if (['guide_assigned', 'guide_work', 'guide_passengers', 'guide_itinerary', 'guide_map', 'guide_updates', 'guide_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsGuideGroupOpen(true);
+      } else if (['driver_assigned', 'driver_schedule', 'driver_contacts', 'driver_expenses', 'driver_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsDriverGroupOpen(true);
+      } else if (activeTab === 'users') {
+        setIsWorkOpen(true);
+        setIsSystemGroupOpen(true);
+      }
+
       setVisitedTabs(prev => {
         let tabToAdd = activeTab;
         if (['guide_assigned', 'guide_work', 'guide_passengers', 'guide_itinerary', 'guide_map', 'guide_incidents', 'guide_updates'].includes(activeTab)) {
@@ -150,6 +184,7 @@ const Dashboard = () => {
   const [editTourId, setEditTourId] = useState(null);
   const [editServiceData, setEditServiceData] = useState(null);
   const [editPartnerData, setEditPartnerData] = useState(null);
+  const [partnerRefreshKey, setPartnerRefreshKey] = useState(0);
   const [designingRequest, setDesigningRequest] = useState(null);
   const [fixedTourToEdit, setFixedTourToEdit] = useState(null);
   const [selectedDeparture, setSelectedDeparture] = useState(null);
@@ -1000,13 +1035,14 @@ const Dashboard = () => {
           <KeepAliveTab tabKey="partners" currentTab={activeTab} visitedTabs={visitedTabs}>
             {(isTourManager || isAdmin) && (
               <PartnerManagement 
+                refreshTrigger={partnerRefreshKey}
                 onAddNew={() => { setEditPartnerData(null); setActiveTab("partner_form"); }} 
                 onEdit={(data) => { setEditPartnerData(data); setActiveTab("partner_form"); }} 
               />
             )}
           </KeepAliveTab>
           {activeTab === "partner_form" && (isTourManager || isAdmin) && (
-            <PartnerForm editData={editPartnerData} onBack={() => { setEditPartnerData(null); setActiveTab("partners"); }} />
+            <PartnerForm editData={editPartnerData} onBack={() => { setEditPartnerData(null); setPartnerRefreshKey(prev => prev + 1); setActiveTab("partners"); }} />
           )}
 
           <KeepAliveTab tabKey="tours" currentTab={activeTab} visitedTabs={visitedTabs}>
