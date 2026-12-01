@@ -222,26 +222,40 @@ body {
 }
 
 .sidebar.sidebar-modern .sidebar-logo {
-  background: linear-gradient(135deg, #0b1f3a 0%, #0369a1 58%, #0194f3 100%);
-  border-radius: 14px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
-  border-bottom: none;
-  box-shadow: 0 8px 20px rgba(3, 105, 161, 0.22);
+  background: transparent;
+  border-radius: 0;
+  padding: 4px 6px 18px 6px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  box-shadow: none;
+}
+
+.sidebar.sidebar-modern .sidebar-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0b1f3a 0%, #0284c7 55%, #0194f3 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(1, 148, 243, 0.28);
 }
 
 .sidebar.sidebar-modern .sidebar-logo h2 {
-  color: #ffffff !important;
-  font-size: 22px;
-  letter-spacing: -0.4px;
+  color: #0f172a !important;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
 
 .sidebar.sidebar-modern .sidebar-logo h2 span {
-  color: #7dd3fc !important;
+  color: #0194f3 !important;
 }
 
 .sidebar.sidebar-modern .mobile-sidebar-toggle {
-  color: #ffffff;
+  color: #475569;
 }
 
 .sidebar.sidebar-modern .sidebar-scrollable {
