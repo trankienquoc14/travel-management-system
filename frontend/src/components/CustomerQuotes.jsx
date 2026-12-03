@@ -413,10 +413,10 @@ const CustomerQuotes = () => {
             <CustomerNavbar activeTab="my-quotes" />
 
             {/* MAIN CONTENT */}
-            <div style={{ flex: 1, padding: '40px 20px', backgroundColor: '#f4f7f6' }}>
-                <div style={{ maxWidth: '1440px', width: '98%', margin: '0 auto', display: 'flex', gap: '40px', alignItems: 'flex-start' }}>
+            <div className="customer-quotes-wrapper" style={{ flex: 1, padding: '40px 20px', backgroundColor: '#f4f7f6', boxSizing: 'border-box' }}>
+                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '98%', margin: '0 auto', display: 'flex', gap: '40px', alignItems: 'flex-start' }}>
                     {/* CỘT TRÁI: DANH SÁCH YÊU CẦU */}
-                    <div style={{ flex: '0 0 420px', backgroundColor: '#ffffff', padding: '30px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 80px)', position: 'sticky', top: '40px' }}>
+                    <div className="customer-quotes-sidebar" style={{ flex: '0 0 420px', backgroundColor: '#ffffff', padding: '30px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 80px)', position: 'sticky', top: '40px' }}>
                         <style>
                             {`
                                 @keyframes slideRight {

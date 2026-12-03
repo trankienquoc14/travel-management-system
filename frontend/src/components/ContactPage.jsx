@@ -47,11 +47,11 @@ const ContactPage = () => {
             </div>
 
             {/* MAIN CONTENT */}
-            <div style={{ maxWidth: '1200px', margin: '-40px auto 60px auto', padding: '0 20px', width: '100%', flex: 1 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '30px' }}>
+            <div className="contact-main-wrapper" style={{ maxWidth: '1200px', margin: '-40px auto 60px auto', padding: '0 20px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '30px' }}>
                     
                     {/* LEFT: INFO CARD */}
-                    <div style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 10px 40px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="contact-card" style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 10px 40px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '30px', boxSizing: 'border-box' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
                             Thông tin liên hệ
                         </h2>
@@ -101,7 +101,7 @@ const ContactPage = () => {
                     </div>
 
                     {/* RIGHT: CONTACT FORM */}
-                    <div style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 10px 40px rgba(0,0,0,0.05)' }}>
+                    <div className="contact-card" style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 10px 40px rgba(0,0,0,0.05)', boxSizing: 'border-box' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: '0 0 24px 0' }}>
                             Gửi tin nhắn cho chúng tôi
                         </h2>
@@ -114,25 +114,25 @@ const ContactPage = () => {
                             </div>
                         ) : (
                             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                                <div className="contact-form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                     <div>
                                         <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Họ và tên *</label>
-                                        <input required name="name" value={formData.name} onChange={handleChange} type="text" placeholder="Nhập họ tên của bạn" style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
+                                        <input required name="name" value={formData.name} onChange={handleChange} type="text" placeholder="Nhập họ tên của bạn" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
                                     </div>
                                     <div>
                                         <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Số điện thoại *</label>
-                                        <input required name="phone" value={formData.phone} onChange={handleChange} type="text" placeholder="Nhập số điện thoại" style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
+                                        <input required name="phone" value={formData.phone} onChange={handleChange} type="text" placeholder="Nhập số điện thoại" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
                                     </div>
                                 </div>
 
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Email</label>
-                                    <input name="email" value={formData.email} onChange={handleChange} type="email" placeholder="Nhập địa chỉ email" style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
+                                    <input name="email" value={formData.email} onChange={handleChange} type="email" placeholder="Nhập địa chỉ email" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
                                 </div>
 
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Chủ đề *</label>
-                                    <input required name="subject" value={formData.subject} onChange={handleChange} type="text" placeholder="Bạn cần hỗ trợ về vấn đề gì?" style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
+                                    <input required name="subject" value={formData.subject} onChange={handleChange} type="text" placeholder="Bạn cần hỗ trợ về vấn đề gì?" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', outline: 'none', background: '#f8fafc', fontSize: '14px' }} />
                                 </div>
 
                                 <div>
