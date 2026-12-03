@@ -1356,38 +1356,25 @@ exports.updateMyFaceProfile = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Thiếu dữ liệu ảnh khuôn mặt FaceID hợp lệ!' });
     }
 
-    // Mặc định lưu trực tiếp Base64 vào database để Render restart KHÔNG BAO GIỜ BỊ MẤT
-    let avatarUrl = face_image;
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const sharedUploadsDir = path.join(__dirname, '../../shared-uploads');
-      if (!fs.existsSync(sharedUploadsDir)) fs.mkdirSync(sharedUploadsDir, { recursive: true });
-      const base64Data = face_image.replace(/^data:image\/\w+;base64,/, "");
-      const filename = `avatar_${userId}_${Date.now()}.jpg`;
-      fs.writeFileSync(path.join(sharedUploadsDir, filename), base64Data, 'base64');
-      if (face_image.length >= 600000) {
-        avatarUrl = `/uploads/${filename}`;
-      }
-    } catch (e) {
-      avatarUrl = face_image;
-    }
-
     const descriptorStr = face_descriptor 
       ? (typeof face_descriptor === 'string' ? face_descriptor : JSON.stringify(face_descriptor))
       : null;
 
+    if (!descriptorStr) {
+      return res.status(400).json({ success: false, message: 'Thiếu dữ liệu vector sinh trắc học khuôn mặt!' });
+    }
+
+    // Chỉ cập nhật face_descriptor, giữ nguyên hoàn toàn ảnh đại diện cá nhân (avatar)
     await sequelize.query(`
       UPDATE users 
-      SET avatar = ?, 
-          face_descriptor = COALESCE(?, face_descriptor) 
+      SET face_descriptor = ? 
       WHERE user_id = ?
-    `, { replacements: [avatarUrl, descriptorStr, userId] });
+    `, { replacements: [descriptorStr, userId] });
 
     res.status(200).json({
       success: true,
       message: 'Đăng ký khuôn mặt mẫu FaceID vào hồ sơ thành công (Lưu vĩnh viễn trên CSDL)!',
-      data: { avatar: avatarUrl, face_descriptor: descriptorStr, has_face_profile: true }
+      data: { face_descriptor: descriptorStr, has_face_profile: true }
     });
   } catch (error) {
     console.error("Lỗi updateMyFaceProfile:", error);

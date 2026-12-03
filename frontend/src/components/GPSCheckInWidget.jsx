@@ -244,14 +244,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             console.warn("Lỗi parse face_descriptor từ DB:", dErr);
           }
         }
-        // 2. Nếu chưa có vector trong CSDL thì nạp từ ảnh avatar
-        if (!loadedDescriptor && userData.avatar) {
-          const avatarFullUrl = getImageUrl(userData.avatar);
-          const descriptor = await loadFaceDescriptorFromImage(avatarFullUrl);
-          if (descriptor) {
-            setProfileDescriptor(descriptor);
-          }
-        }
+        // Chỉ nạp từ vector sinh trắc học face_descriptor đã đăng ký (tách biệt hoàn toàn với ảnh đại diện cá nhân)
       }
     } catch (err) {
       console.warn('Lỗi tải hồ sơ FaceID:', err);
@@ -841,22 +834,26 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     try {
       const token = localStorage.getItem('token');
-      let avatarUrl = '';
       let saveSuccess = false;
 
-      // Chuẩn bị vector 128 số float để lưu vĩnh viễn trên CSDL
-      const descJson = frontDescriptorRef.current ? JSON.stringify(Array.from(frontDescriptorRef.current)) : null;
+      // Chuẩn bị vector 128 số float để lưu vĩnh viễn trên CSDL (KHÔNG ghi đè ảnh đại diện cá nhân)
+      let descriptorToSave = frontDescriptorRef.current;
+      if (!descriptorToSave) {
+        descriptorToSave = await loadFaceDescriptorFromImage(photoData);
+      }
+      const descJson = descriptorToSave ? JSON.stringify(Array.from(descriptorToSave)) : null;
+      if (!descJson) {
+        throw new Error('Không thể trích xuất dữ liệu sinh trắc học khuôn mặt. Vui lòng thử lại nơi đủ ánh sáng!');
+      }
 
-      // 1. Thử gọi PUT /api/auth/profile trước (luôn tồn tại trên auth-service)
+      // 1. Thử gọi PUT /api/auth/profile để chỉ lưu face_descriptor (không gửi avatar)
       try {
         const authRes = await axios.put(`${API_BASE}/api/auth/profile`, {
-          avatar: photoData,
           face_descriptor: descJson
         }, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (authRes.data && (authRes.data.success || authRes.status === 200)) {
-          avatarUrl = authRes.data.data?.avatar || photoData;
           saveSuccess = true;
         }
       } catch (authErr) {
@@ -873,38 +870,31 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             headers: { Authorization: `Bearer ${token}` }
           });
           if (hrRes.data && hrRes.data.success) {
-            avatarUrl = hrRes.data.data?.avatar || photoData;
             saveSuccess = true;
           }
         } catch (hrErr) {
           console.error("Lưu qua hr-service thất bại:", hrErr);
-          const msg = hrErr.response?.data?.message || hrErr.message || 'Lỗi kết nối máy chủ khi lưu ảnh khuôn mặt!';
+          const msg = hrErr.response?.data?.message || hrErr.message || 'Lỗi kết nối máy chủ khi lưu dữ liệu FaceID!';
           throw new Error(msg);
         }
       }
 
       if (saveSuccess) {
-        // Cập nhật ngay đặc trưng sinh trắc học và avatar vào state
+        // Cập nhật ngay đặc trưng sinh trắc học vào state (giữ nguyên avatar cá nhân)
         setFaceProfile(prev => ({
           ...(prev || {}),
-          avatar: avatarUrl,
           face_descriptor: descJson,
           has_face_profile: true
         }));
 
-        if (frontDescriptorRef.current) {
-          setProfileDescriptor(frontDescriptorRef.current);
-        } else {
-          const descriptor = await loadFaceDescriptorFromImage(photoData);
-          if (descriptor) {
-            setProfileDescriptor(descriptor);
-          }
+        if (descriptorToSave) {
+          setProfileDescriptor(descriptorToSave);
         }
 
-        // Cập nhật localStorage để đồng bộ toàn bộ app
+        // Chỉ cập nhật face_descriptor trong localStorage, KHÔNG ghi đè avatar cá nhân
         try {
           const stored = JSON.parse(localStorage.getItem('user') || '{}');
-          localStorage.setItem('user', JSON.stringify({ ...stored, avatar: avatarUrl, face_descriptor: descJson }));
+          localStorage.setItem('user', JSON.stringify({ ...stored, face_descriptor: descJson }));
         } catch (e) {}
 
         setRegSuccess('🎉 Đăng ký khuôn mặt mẫu FaceID (Lưu CSDL vĩnh viễn) thành công!');
