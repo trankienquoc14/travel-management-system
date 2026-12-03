@@ -691,6 +691,13 @@ exports.reportIncident = async (req, res) => {
     const { departure_id, title, description, location } = req.body;
     const userId = req.user.user_id;
 
+    if (departure_id) {
+      const guard = await validateOperationalPermission(sequelize, departure_id, 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+      }
+    }
+
     // Lấy guide_id của tài khoản đăng nhập
     const [guide] = await sequelize.query(
       'SELECT guide_id FROM guides WHERE user_id = ?',
@@ -1017,6 +1024,11 @@ exports.updateIncidentStatus = async (req, res) => {
 exports.submitTripReport = async (req, res) => {
   try {
     const { departureId } = req.params;
+
+    const guard = await validateOperationalPermission(sequelize, departureId, 'operate');
+    if (!guard.ok) {
+      return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+    }
     const {
       total_passengers,
       checked_in_passengers,

@@ -878,14 +878,19 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
             </>
           );
         })()}
-        {selectedDeparture && (
-          <button
-            onClick={() => setShowReportModal(true)}
-            style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-          >
-            📋 Nộp Báo Cáo Tour {tripReportData && '✅'}
-          </button>
-        )}
+        {selectedDeparture && (() => {
+          const opInfo = getOperationStatusInfo(selectedDeparture);
+          return (
+            <button
+              disabled={!opInfo.canOperate}
+              title={opInfo.canOperate ? 'Nộp Báo Cáo Tour' : opInfo.reason}
+              onClick={() => opInfo.canOperate && setShowReportModal(true)}
+              style={{ padding: '8px 14px', background: opInfo.canOperate ? '#0284c7' : '#cbd5e1', color: opInfo.canOperate ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '700', cursor: opInfo.canOperate ? 'pointer' : 'not-allowed', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              {opInfo.canOperate ? '📋' : '🔒'} Nộp Báo Cáo Tour {tripReportData && '✅'}
+            </button>
+          );
+        })()}
       </div>
     </div>
   );
@@ -2153,12 +2158,19 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                 <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                     <h4 style={{ margin: 0, fontSize: '16px', color: '#991b1b', fontWeight: '700' }}>🚨 Danh sách sự cố báo cáo</h4>
-                    <button 
-                      onClick={() => setShowIncidentModal(true)}
-                      style={{ padding: '6px 12px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: '600', fontSize: '12px', cursor: 'pointer' }}
-                    >
-                      ⚠️ Báo cáo sự cố khẩn cấp
-                    </button>
+                    {(() => {
+                      const opInfo = getOperationStatusInfo(selectedDeparture);
+                      return (
+                        <button 
+                          disabled={!opInfo.canOperate}
+                          title={opInfo.canOperate ? 'Báo cáo sự cố khẩn cấp' : opInfo.reason}
+                          onClick={() => opInfo.canOperate && setShowIncidentModal(true)}
+                          style={{ padding: '6px 12px', background: opInfo.canOperate ? '#dc2626' : '#cbd5e1', color: opInfo.canOperate ? '#fff' : '#64748b', border: 'none', borderRadius: '6px', fontWeight: '600', fontSize: '12px', cursor: opInfo.canOperate ? 'pointer' : 'not-allowed' }}
+                        >
+                          {opInfo.canOperate ? '⚠️ Báo cáo sự cố khẩn cấp' : '🔒 Báo cáo sự cố khẩn cấp'}
+                        </button>
+                      );
+                    })()}
                   </div>
 
                   <div style={{ display: 'grid', gap: '12px' }}>

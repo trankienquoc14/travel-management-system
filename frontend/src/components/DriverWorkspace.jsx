@@ -990,26 +990,36 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                       Ghi nhận các khoản chi thực tế (xăng dầu, BOT, đỗ xe, rửa xe, sửa chữa nhỏ...) kèm hóa đơn để quyết toán.
                     </p>
                   </div>
-                  <button
-                    onClick={handleOpenExpenseModal}
-                    style={{
-                      padding: '11px 20px',
-                      background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '10px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      boxShadow: '0 4px 12px rgba(2, 132, 199, 0.28)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    <span>➕</span>
-                    <span>Kê khai chi phí chuyến đi (Thêm chi phí)</span>
-                  </button>
+                  {(() => {
+                    const opInfo = getOperationStatusInfo(selectedDeparture);
+                    return (
+                      <button
+                        disabled={!opInfo.canOperate}
+                        title={opInfo.canOperate ? 'Thêm chi phí chuyến đi' : opInfo.reason}
+                        onClick={() => {
+                          if (!opInfo.canOperate) return;
+                          handleOpenExpenseModal();
+                        }}
+                        style={{
+                          padding: '11px 20px',
+                          background: opInfo.canOperate ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' : '#cbd5e1',
+                          color: opInfo.canOperate ? '#fff' : '#64748b',
+                          border: 'none',
+                          borderRadius: '10px',
+                          fontWeight: '700',
+                          cursor: opInfo.canOperate ? 'pointer' : 'not-allowed',
+                          fontSize: '13px',
+                          boxShadow: opInfo.canOperate ? '0 4px 12px rgba(2, 132, 199, 0.28)' : 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px'
+                        }}
+                      >
+                        <span>{opInfo.canOperate ? '➕' : '🔒'}</span>
+                        <span>Kê khai chi phí chuyến đi (Thêm chi phí)</span>
+                      </button>
+                    );
+                  })()}
                 </div>
 
                 {/* THÔNG BÁO THÀNH CÔNG ĐẸP MẮT (LUỒNG CHÍNH BƯỚC 7) */}
@@ -1174,15 +1184,23 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                       Báo cáo hỏng hóc, va chạm hoặc đề xuất bảo dưỡng xe cho Ban quản lý.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setIncidentForm({ title: '', vehicle_number: selectedDeparture?.vehicle_number || '', description: '', location: '' });
-                      setShowIncidentModal(true);
-                    }}
-                    style={{ padding: '10px 18px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '13px' }}
-                  >
-                    🚨 Báo Cáo Sự Cố Khẩn Cấp
-                  </button>
+                  {(() => {
+                    const opInfo = getOperationStatusInfo(selectedDeparture);
+                    return (
+                      <button
+                        disabled={!opInfo.canOperate}
+                        title={opInfo.canOperate ? 'Báo cáo sự cố xe khẩn cấp' : opInfo.reason}
+                        onClick={() => {
+                          if (!opInfo.canOperate) return;
+                          setIncidentForm({ title: '', vehicle_number: selectedDeparture?.vehicle_number || '', description: '', location: '' });
+                          setShowIncidentModal(true);
+                        }}
+                        style={{ padding: '10px 18px', background: opInfo.canOperate ? '#dc2626' : '#cbd5e1', color: opInfo.canOperate ? '#fff' : '#64748b', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: opInfo.canOperate ? 'pointer' : 'not-allowed', fontSize: '13px' }}
+                      >
+                        {opInfo.canOperate ? '🚨 Báo Cáo Sự Cố Khẩn Cấp' : '🔒 Báo Cáo Sự Cố Khẩn Cấp'}
+                      </button>
+                    );
+                  })()}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

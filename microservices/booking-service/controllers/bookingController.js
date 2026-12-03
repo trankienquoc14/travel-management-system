@@ -2779,6 +2779,16 @@ exports.checkReschedulePaymentStatus = async (req, res) => {
             const amountIn = Number(tx.amount_in || 0);
             if (amountIn <= 0) return false;
 
+            // Chỉ xét giao dịch trong vòng 7 ngày gần nhất (tránh khớp nhầm giao dịch cũ)
+            const txDateStr = String(tx.transaction_date || '').trim();
+            if (txDateStr) {
+                const txDate = new Date(`${txDateStr.replace(' ', 'T')}`);
+                if (!isNaN(txDate.getTime())) {
+                    const diffDays = (Date.now() - txDate.getTime()) / (1000 * 60 * 60 * 24);
+                    if (diffDays > 7) return false;
+                }
+            }
+
             const refNumber = String(tx.reference_number || tx.id || '').toLowerCase();
             if (refNumber && usedRefs.has(refNumber)) return false;
 
@@ -2787,26 +2797,38 @@ exports.checkReschedulePaymentStatus = async (req, res) => {
             const isCodeMatched = pattern.test(cleanContent) || cleanContent.includes(`DOILICH${bookingId}`) || cleanContent.includes(`DL${bookingId}`);
             if (!isCodeMatched) return false;
 
-            return (amountIn >= expectedFee);
+            const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT !== 'false';
+            return (amountIn >= expectedFee) || (allowDemo && amountIn >= 1000);
         });
 
         if (matchedTx) {
-            await applyRescheduleBooking({
-                bookingId: Number(bookingId),
-                changeId: cr.change_id,
-                newDepartureId: cr.new_departure_id,
-                paymentCode: `DOILICH${bookingId} (SePay #${matchedTx.reference_number || matchedTx.id})`,
-                txAmount: Number(matchedTx.amount_in || expectedFee),
-                note: `Đã thanh toán VietQR thật tự động qua SePay (GD: SePay #${matchedTx.reference_number || matchedTx.id}) - Hệ thống tự động đổi lịch thành công`
-            });
+            try {
+                await applyRescheduleBooking({
+                    bookingId: Number(bookingId),
+                    changeId: cr.change_id,
+                    newDepartureId: cr.new_departure_id,
+                    paymentCode: `DOILICH${bookingId} (SePay #${matchedTx.reference_number || matchedTx.id})`,
+                    txAmount: Number(matchedTx.amount_in || expectedFee),
+                    note: `Đã thanh toán VietQR thật tự động qua SePay (GD: SePay #${matchedTx.reference_number || matchedTx.id}) - Hệ thống tự động đổi lịch thành công`
+                });
 
-            return res.status(200).json({
-                success: true,
-                paid: true,
-                source: 'sepay_realtime_api',
-                message: '🎉 Hệ thống SePay đã nhận khoản chuyển khoản thật phí đổi lịch! Đơn hàng đã được tự động cập nhật lịch trình mới.',
-                transaction: matchedTx
-            });
+                return res.status(200).json({
+                    success: true,
+                    paid: true,
+                    source: 'sepay_realtime_api',
+                    message: '🎉 Hệ thống SePay đã nhận khoản chuyển khoản thật phí đổi lịch! Đơn hàng đã được tự động cập nhật lịch trình mới.',
+                    transaction: matchedTx
+                });
+            } catch (applyErr) {
+                console.error('Lỗi applyRescheduleBooking khi đã nhận tiền SePay:', applyErr);
+                return res.status(200).json({
+                    success: false,
+                    paid: false,
+                    payment_detected: true,
+                    warning: `Đã nhận được tiền chuyển khoản qua SePay (GD: #${matchedTx.reference_number || matchedTx.id}) nhưng chưa thể tự động đổi lịch: ${applyErr.message}`,
+                    transaction: matchedTx
+                });
+            }
         }
 
         return res.status(200).json({

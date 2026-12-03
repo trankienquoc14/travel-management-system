@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { getOperationStatusInfo, getDepartureDisplayStatus } from '../utils/operationGuard';
 
 const GATEWAY_URL = 'http://localhost:5000';
 
@@ -349,37 +350,79 @@ const DriverAssignedVehicles = ({ setActiveTab, setSelectedDeparture, selectedDe
 
                       {/* COL 5: STATUS */}
                       <td style={{ padding: '16px 18px', verticalAlign: 'top' }}>
-                        <span style={{ 
-                          backgroundColor: badge.bg, 
-                          color: badge.color, 
-                          border: `1px solid ${badge.border}`, 
-                          padding: '4px 10px', 
-                          borderRadius: '12px', 
-                          fontSize: '12px', 
-                          fontWeight: '800',
-                          display: 'inline-block'
-                        }}>
-                          {badge.text}
-                        </span>
+                        {(() => {
+                          const depDisplay = getDepartureDisplayStatus({ ...item, status: item.departure_status || item.status });
+                          const opInfo = getOperationStatusInfo({ ...item, status: item.departure_status || item.status });
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                              <span style={{ 
+                                backgroundColor: depDisplay.bg, 
+                                color: depDisplay.color, 
+                                padding: '4px 10px', 
+                                borderRadius: '12px', 
+                                fontSize: '12px', 
+                                fontWeight: '800',
+                                display: 'inline-block'
+                              }}>
+                                {depDisplay.text}
+                              </span>
+                              {opInfo.badge && (
+                                <span style={{
+                                  backgroundColor: opInfo.badge.bg,
+                                  color: opInfo.badge.color,
+                                  padding: '3px 8px',
+                                  borderRadius: '10px',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  display: 'inline-block'
+                                }}>
+                                  {opInfo.badge.text}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* COL 6: ACTIONS */}
                       <td style={{ padding: '16px 18px', verticalAlign: 'top', textAlign: 'center' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center' }}>
-                          <button
-                            onClick={() => handleSelectTrip(item, 'driver_schedule')}
-                            style={styles.btnPrimaryAction}
-                          >
-                            🚀 Nhận chuyến & Xem lịch
-                          </button>
+                        {(() => {
+                          const opInfo = getOperationStatusInfo({ ...item, status: item.departure_status || item.status });
+                          const canSelect = opInfo.isConfirmed;
+                          const canExpense = opInfo.canOperate;
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center' }}>
+                              <button
+                                disabled={!canSelect}
+                                title={canSelect ? 'Nhận chuyến & Xem lịch' : opInfo.reason}
+                                onClick={() => canSelect && handleSelectTrip(item, 'driver_schedule')}
+                                style={{
+                                  ...styles.btnPrimaryAction,
+                                  background: canSelect ? styles.btnPrimaryAction.background : '#e2e8f0',
+                                  color: canSelect ? '#ffffff' : '#64748b',
+                                  cursor: canSelect ? 'pointer' : 'not-allowed',
+                                  boxShadow: canSelect ? styles.btnPrimaryAction.boxShadow : 'none'
+                                }}
+                              >
+                                {!canSelect ? (opInfo.isCancelled ? '❌ Đã hủy chuyến' : '🔒 Chờ duyệt vận hành') : '🚀 Nhận chuyến & Xem lịch'}
+                              </button>
 
-                          <button
-                            onClick={() => handleSelectTrip(item, 'driver_expenses')}
-                            style={styles.btnSecondaryAction}
-                          >
-                            💵 Kê khai chi phí
-                          </button>
-                        </div>
+                              <button
+                                disabled={!canExpense}
+                                title={canExpense ? 'Kê khai chi phí chuyến đi' : opInfo.reason}
+                                onClick={() => canExpense && handleSelectTrip(item, 'driver_expenses')}
+                                style={{
+                                  ...styles.btnSecondaryAction,
+                                  background: canExpense ? styles.btnSecondaryAction.background : '#f1f5f9',
+                                  color: canExpense ? styles.btnSecondaryAction.color : '#94a3b8',
+                                  cursor: canExpense ? 'pointer' : 'not-allowed'
+                                }}
+                              >
+                                {canExpense ? '💵 Kê khai chi phí' : '🔒 Kê khai chi phí'}
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                     </tr>

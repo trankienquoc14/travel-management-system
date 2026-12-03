@@ -491,6 +491,11 @@ exports.createTripExpense = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Vui lòng chọn chuyến xe cần kê khai chi phí!' });
     }
 
+    const guard = await validateOperationalPermission(sequelize, departure_id, 'operate');
+    if (!guard.ok) {
+      return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+    }
+
     if (!category || !String(category).trim()) {
       return res.status(400).json({ success: false, field: 'category', message: 'Vui lòng chọn loại chi phí' });
     }
@@ -590,6 +595,13 @@ exports.reportVehicleIncident = async (req, res) => {
   try {
     const driverId = req.user.id || req.user.user_id;
     const { departure_id, vehicle_number, title, description, location } = req.body;
+
+    if (departure_id) {
+      const guard = await validateOperationalPermission(sequelize, departure_id, 'operate');
+      if (!guard.ok) {
+        return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
+      }
+    }
 
     if (!title || !description || !vehicle_number) {
       return res.status(400).json({ success: false, message: 'Vui lòng điền tiêu đề, biển số xe và mô tả chi tiết sự cố!' });
