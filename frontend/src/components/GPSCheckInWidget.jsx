@@ -132,7 +132,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     storedRole = Number(u.role_id || u.role);
   } catch (e) {}
 
-  const isOfficeStaffRole = (storedRole === 4 || storedRole === 2 || storedRole === 1);
+  const isOfficeStaffRole = (storedRole === 4 || storedRole === 3 || storedRole === 2 || storedRole === 1);
   const officeRadius = officeConfig?.radius || 500;
   let currentDist = null;
   let isOutOfRadius = false;
@@ -1492,7 +1492,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
                 storedRole = Number(u.role_id || u.role);
               } catch (e) {}
 
-              const isOffice = (storedRole === 4 || storedRole === 2);
+              const isOffice = (storedRole === 4 || storedRole === 3 || storedRole === 2 || storedRole === 1);
               const isField = (storedRole === 5 || storedRole === 8);
 
               return (
