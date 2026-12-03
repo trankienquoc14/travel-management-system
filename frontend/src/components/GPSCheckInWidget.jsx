@@ -59,6 +59,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const regScanIntervalRef = useRef(null);
   const frontSnapshotRef = useRef(null);
   const frontDescriptorRef = useRef(null);
+  const frontPitchRef = useRef(null);
+  const frontNosePosRef = useRef(null);
   const consecutiveFrontCountRef = useRef(0);
   const consecutiveLeftCountRef = useRef(0);
   const consecutiveRightCountRef = useRef(0);
@@ -660,6 +662,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     consecutiveDownCountRef.current = 0;
     frontSnapshotRef.current = null;
     frontDescriptorRef.current = null;
+    frontPitchRef.current = null;
+    frontNosePosRef.current = null;
 
     regScanIntervalRef.current = setInterval(async () => {
       if (isRegScanningRef.current || !regVideoRef.current) return;
@@ -715,6 +719,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         if (consecutiveFrontCountRef.current >= 3) {
           frontSnapshotRef.current = canvas.toDataURL('image/jpeg', 0.92);
           frontDescriptorRef.current = detection.descriptor;
+          frontPitchRef.current = pose.pitchRatio;
+          frontNosePosRef.current = pose.noseVerticalPos;
           try { soundService.playSuccess(); } catch (s) {}
           ekycPassedStepsRef.current.front = true;
           setEkycPassedSteps(prev => ({ ...prev, front: true }));
@@ -731,6 +737,13 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     // BƯỚC 2 -> 5: QUÉT 4 GÓC XOAY ĐẦU (TRÁI, PHẢI, NGƯỚC LÊN, CÚI XUỐNG)
     if (ekycStepRef.current >= 2 && ekycStepRef.current < 6) {
+      const isUpNow = pose.isTiltedUp ||
+        (frontNosePosRef.current != null && pose.noseVerticalPos <= frontNosePosRef.current - 0.055) ||
+        (frontPitchRef.current != null && pose.pitchRatio >= frontPitchRef.current + 0.25);
+      const isDownNow = pose.isTiltedDown ||
+        (frontNosePosRef.current != null && pose.noseVerticalPos >= frontNosePosRef.current + 0.055) ||
+        (frontPitchRef.current != null && pose.pitchRatio <= frontPitchRef.current - 0.22);
+
       if (!ekycPassedStepsRef.current.turnLeft && pose.isTurnLeft) {
         consecutiveLeftCountRef.current += 1;
         setEkycMsg('Rất tốt! Đang ghi nhận góc mặt bên trái...');
@@ -749,7 +762,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
           setEkycPassedSteps(prev => ({ ...prev, turnRight: true }));
           consecutiveRightCountRef.current = 0;
         }
-      } else if (!ekycPassedStepsRef.current.tiltUp && pose.isTiltedUp) {
+      } else if (!ekycPassedStepsRef.current.tiltUp && isUpNow) {
         consecutiveUpCountRef.current += 1;
         setEkycMsg('Rất tốt! Đang ghi nhận góc ngước lên...');
         if (consecutiveUpCountRef.current >= 2) {
@@ -758,7 +771,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
           setEkycPassedSteps(prev => ({ ...prev, tiltUp: true }));
           consecutiveUpCountRef.current = 0;
         }
-      } else if (!ekycPassedStepsRef.current.tiltDown && pose.isTiltedDown) {
+      } else if (!ekycPassedStepsRef.current.tiltDown && isDownNow) {
         consecutiveDownCountRef.current += 1;
         setEkycMsg('Rất tốt! Đang ghi nhận góc cúi xuống...');
         if (consecutiveDownCountRef.current >= 2) {
@@ -939,6 +952,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       }
 
       stopRegScanLoop();
+      frontDescriptorRef.current = detection.descriptor;
       const photoData = canvas.toDataURL('image/jpeg', 0.92);
       await handleSaveFaceData(photoData, detection.box);
     } catch (err) {
@@ -1907,7 +1921,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
                 lineHeight: '1.4',
                 padding: '2px 8px'
               }}>
-                🔒 <strong>AI Tự Động:</strong> Hệ thống sẽ tự động lưu khi bạn hoàn tất xoay nhẹ mặt sang trái và phải (như Apple Face ID).
+                🔒 <strong>AI Tự Động:</strong> Hệ thống sẽ tự động lưu khi bạn hoàn tất xoay đủ 5 góc (thẳng, trái, phải, lên, xuống).
               </div>
 
               <button

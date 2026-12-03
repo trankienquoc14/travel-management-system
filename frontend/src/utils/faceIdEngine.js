@@ -165,6 +165,10 @@ export function analyzeFacePoseAndLiveness(positions, box) {
   const dBottom = Math.abs(chin.y - noseTip.y);
   const pitchRatio = dBottom / Math.max(1, dTop);
 
+  const eyeMidY = (leftEyeOuter.y + rightEyeOuter.y) / 2;
+  const faceSpan = Math.max(1, chin.y - eyeMidY);
+  const noseVerticalPos = parseFloat(((noseTip.y - eyeMidY) / faceSpan).toFixed(3));
+
   const leftEyePts = positions.slice(36, 42);
   const rightEyePts = positions.slice(42, 48);
   const earLeft = calculateEyeAspectRatio(leftEyePts);
@@ -176,11 +180,12 @@ export function analyzeFacePoseAndLiveness(positions, box) {
     ear,
     yawRatio: parseFloat(yawRatio.toFixed(2)),
     pitchRatio: parseFloat(pitchRatio.toFixed(2)),
-    isFront: yawRatio >= 0.72 && yawRatio <= 1.38 && pitchRatio >= 1.05 && pitchRatio <= 2.25,
+    noseVerticalPos,
+    isFront: yawRatio >= 0.72 && yawRatio <= 1.38 && pitchRatio >= 1.35 && pitchRatio <= 2.15,
     isTurnLeft: yawRatio < 0.72,
     isTurnRight: yawRatio > 1.38,
-    isTiltedUp: pitchRatio < 1.05,
-    isTiltedDown: pitchRatio > 2.25,
+    isTiltedUp: pitchRatio > 2.15,
+    isTiltedDown: pitchRatio < 1.35,
     isBlinking: ear < 0.20,
     isEyesOpen: ear >= 0.23
   };
