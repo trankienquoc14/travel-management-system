@@ -19,6 +19,7 @@ import ServicesPage from './components/ServicesPage'; // Trang Dịch vụ Độ
 import ContactPage from './components/ContactPage';
 import ArticlePage from './components/ArticlePage'; // Trang Bài viết Footer
 import ArticlesPage from './components/ArticlesPage';
+import MobileCustomerNav from './components/MobileCustomerNav';
 
 // 1. Bảo vệ cơ bản: Chỉ cần có đăng nhập
 const ProtectedRoute = ({ children }) => {
@@ -183,6 +184,7 @@ function App() {
         } />
         
       </Routes>
+      <MobileCustomerNav />
     </BrowserRouter>
   </NotificationProvider>
   );
