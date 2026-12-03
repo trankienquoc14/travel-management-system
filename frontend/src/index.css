@@ -3269,9 +3269,15 @@ body {
   }
 
   /* 5. Khối Section Containers */
-  html, body {
+  html, body, #root {
     overflow-x: hidden;
+    width: 100%;
     max-width: 100%;
+  }
+  .mobile-horizontal-slider {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
   .home-section-container {
     margin: 0 10px 22px 10px !important;

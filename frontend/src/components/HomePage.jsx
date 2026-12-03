@@ -888,7 +888,7 @@ const HomePage = () => {
                             display: 'flex', overflowX: promoTours.length > 4 ? 'auto' : 'visible', scrollSnapType: 'x mandatory',
                             gap: '20px', paddingBottom: '8px', flexWrap: promoTours.length <= 4 ? 'wrap' : 'nowrap'
                         }}
-                        className="hide-scrollbar"
+                        className="hide-scrollbar mobile-horizontal-slider"
                     >
                         {loadingTours ? (
                             Array(4).fill(0).map((_, i) => (
