@@ -11,7 +11,6 @@ const ReschedulePaymentModal = ({ bookingId, onClose, onSuccess }) => {
     const [countdown, setCountdown] = useState(600); // 10 phút
     const [errorMsg, setErrorMsg] = useState('');
     const [warningMsg, setWarningMsg] = useState('');
-    const [checkingManual, setCheckingManual] = useState(false);
 
     const pollIntervalRef = useRef(null);
     const timerIntervalRef = useRef(null);
@@ -70,9 +69,8 @@ const ReschedulePaymentModal = ({ bookingId, onClose, onSuccess }) => {
     }, [isPaid, loading]);
 
     // 3. Polling kiểm tra trạng thái thanh toán từ SePay mỗi 2 giây
-    const checkPaymentStatus = async (isManual = false) => {
+    const checkPaymentStatus = async () => {
         if (!bookingId || isPaid) return;
-        if (isManual) setCheckingManual(true);
         try {
             const token = localStorage.getItem('token');
             const res = await axios.get(`${GATEWAY_URL}/api/bookings/${bookingId}/check-reschedule-sepay`, {
@@ -92,8 +90,6 @@ const ReschedulePaymentModal = ({ bookingId, onClose, onSuccess }) => {
             }
         } catch (err) {
             console.error('Lỗi check SePay reschedule:', err);
-        } finally {
-            if (isManual) setCheckingManual(false);
         }
     };
 
@@ -397,31 +393,17 @@ const ReschedulePaymentModal = ({ bookingId, onClose, onSuccess }) => {
                                 <span>Cổng SePay đang lắng nghe giao dịch chuyển khoản thật 24/7...</span>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <button
-                                    type="button"
-                                    disabled={checkingManual}
-                                    onClick={() => checkPaymentStatus(true)}
-                                    style={{
-                                        padding: '10px 18px', borderRadius: '12px', border: 'none',
-                                        background: '#2563eb', color: '#ffffff', fontSize: '13.5px', fontWeight: '700',
-                                        cursor: checkingManual ? 'wait' : 'pointer', opacity: checkingManual ? 0.7 : 1
-                                    }}
-                                >
-                                    {checkingManual ? 'Đang kiểm tra...' : 'Tôi đã chuyển khoản'}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    style={{
-                                        padding: '10px 24px', borderRadius: '12px', border: '1px solid #cbd5e1',
-                                        background: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer',
-                                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                                    }}
-                                >
-                                    Đóng lại
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                style={{
+                                    padding: '10px 24px', borderRadius: '12px', border: '1px solid #cbd5e1',
+                                    background: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer',
+                                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                                }}
+                            >
+                                Đóng lại
+                            </button>
                         </div>
                     </div>
                 )}

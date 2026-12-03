@@ -2,7 +2,14 @@ const https = require('https');
 const crypto = require('crypto');
 const { calculateRooms } = require('../utils/roomCalculator');
 const sequelize = require('../config/database');
-const { sendBookingConfirmationEmail, sendPaymentSuccessEmail, sendBookingCancelledUnpaidEmail, sendTestEmailDirect } = require('../utils/emailService');
+const {
+  sendBookingConfirmationEmail,
+  sendPaymentSuccessEmail,
+  sendBookingCancelledUnpaidEmail,
+  sendRescheduleStatusEmail,
+  sendBookingCancelStatusEmail,
+  sendTestEmailDirect
+} = require('../utils/emailService');
 const { broadcastRealtime } = require('../../shared/realtimeNotifier');
 
 const notifyBookingEvent = (type, data = {}) => {
@@ -1124,6 +1131,17 @@ const applyRescheduleBooking = async ({ bookingId, changeId, newDepartureId, pay
     }
 
     notifyBookingEvent('create_change_request', { bookingId });
+
+    // Gửi email thông báo đổi lịch thành công cho khách hàng
+    sendRescheduleStatusEmail(bookingId, {
+      status: 'Approved',
+      newDepartureDate: targetDep[0].departure_date,
+      feeAmount: txAmount || 0,
+      note: finalNote
+    }).catch(mailErr => {
+      console.error(`❌ [EmailService] Lỗi gửi email đổi lịch #${bookingId}:`, mailErr);
+    });
+
     return { success: true, bookingId, newDepartureId, departureDate: targetDep[0].departure_date };
   } catch (err) {
     if (transaction && !transaction.finished) {
@@ -1491,6 +1509,27 @@ exports.createChangeRequest = async (req, res) => {
         console.error('Lỗi gửi thông báo counter change request:', e);
       }
 
+      // Gửi email thông báo kết quả xử lý tại quầy cho khách hàng
+      if (request_type === 'Cancel') {
+        sendBookingCancelStatusEmail(booking_id, {
+          status: 'Approved',
+          feePercentage,
+          feeAmount,
+          refundAmount,
+          note: finalStaffNote
+        }).catch(mailErr => {
+          console.error(`❌ [EmailService] Lỗi gửi email hủy tour tại quầy #${booking_id}:`, mailErr);
+        });
+      } else {
+        sendRescheduleStatusEmail(booking_id, {
+          status: 'Approved',
+          feeAmount,
+          note: finalStaffNote
+        }).catch(mailErr => {
+          console.error(`❌ [EmailService] Lỗi gửi email đổi lịch tại quầy #${booking_id}:`, mailErr);
+        });
+      }
+
       return res.status(200).json({
         success: true,
         data: {
@@ -1633,7 +1672,7 @@ exports.processChangeRequest = async (req, res) => {
     }
 
     const [reqRow] = await sequelize.query(`
-      SELECT change_id, booking_id, request_type, new_departure_id, status FROM booking_change_requests WHERE change_id = ?
+      SELECT change_id, booking_id, request_type, new_departure_id, status, fee_percentage, fee_amount, refund_amount FROM booking_change_requests WHERE change_id = ?
     `, { replacements: [id], transaction });
 
     if (reqRow.length === 0) {
@@ -1800,6 +1839,28 @@ exports.processChangeRequest = async (req, res) => {
 
     await transaction.commit();
     notifyBookingEvent('process_change_request', { requestId: id, status });
+
+    // Gửi email thông báo kết quả duyệt/từ chối hủy hoặc đổi lịch cho khách hàng
+    if (request.request_type === 'Cancel') {
+      sendBookingCancelStatusEmail(request.booking_id, {
+        status,
+        feePercentage: request.fee_percentage || 0,
+        feeAmount: request.fee_amount || 0,
+        refundAmount: request.refund_amount || 0,
+        note: staff_note || ''
+      }).catch(mailErr => {
+        console.error(`❌ [EmailService] Lỗi gửi email kết quả hủy tour #${request.booking_id}:`, mailErr);
+      });
+    } else {
+      sendRescheduleStatusEmail(request.booking_id, {
+        status,
+        feeAmount: request.fee_amount || 0,
+        note: staff_note || ''
+      }).catch(mailErr => {
+        console.error(`❌ [EmailService] Lỗi gửi email kết quả đổi lịch #${request.booking_id}:`, mailErr);
+      });
+    }
+
     res.status(200).json({
       success: true,
       message: status === 'Approved' 
@@ -4436,6 +4497,16 @@ exports.confirmRefundByStaff = async (req, res) => {
     await transaction.commit();
 
     notifyBookingEvent('confirm_refund', { bookingId });
+
+    // Gửi email xác nhận đã hoàn tiền cho khách hàng
+    sendBookingCancelStatusEmail(bookingId, {
+      status: 'Refunded',
+      refundAmount: finalRefundAmount,
+      transactionCode: refCode,
+      note: note || 'Kế toán đã hoàn tất chuyển khoản 100% cho khách hàng'
+    }).catch(mailErr => {
+      console.error(`❌ [EmailService] Lỗi gửi email hoàn tiền #${bookingId}:`, mailErr);
+    });
 
     res.status(200).json({
       success: true,

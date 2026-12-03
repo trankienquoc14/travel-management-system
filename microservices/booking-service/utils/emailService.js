@@ -957,10 +957,315 @@ async function sendBookingCancelledUnpaidEmail(bookingId, cancelReason = 'Đơn 
   }
 }
 
+/**
+ * Gửi email thông báo KẾT QUẢ ĐỔI LỊCH TOUR (Thành công / Từ chối)
+ * @param {number|string} bookingId
+ * @param {object} options
+ */
+async function sendRescheduleStatusEmail(bookingId, options = {}) {
+  try {
+    const {
+      status = 'Approved',
+      newDepartureDate = null,
+      feeAmount = 0,
+      note = ''
+    } = options;
+
+    const booking = await getBookingFullDetails(bookingId);
+    if (!booking) {
+      console.warn(`[EmailService] Không tìm thấy booking #${bookingId} để gửi email đổi lịch.`);
+      return { success: false, message: 'Booking not found' };
+    }
+
+    const recipientEmail = (booking.contact_email || booking.user_email || '').trim();
+    if (!recipientEmail || !recipientEmail.includes('@')) {
+      console.warn(`[EmailService] Booking #${bookingId} không có địa chỉ email hợp lệ: "${recipientEmail}"`);
+      return { success: false, message: 'No valid recipient email' };
+    }
+
+    const recipientName = booking.contact_name || booking.user_full_name || 'Quý khách';
+    const orderCode = `#BKG-${String(booking.booking_id).padStart(4, '0')}`;
+    const isApproved = status === 'Approved';
+    const finalDepDate = newDepartureDate || booking.departure_date;
+
+    const headerBg = isApproved
+      ? 'linear-gradient(135deg, #0369a1 0%, #2563eb 55%, #1d4ed8 100%)'
+      : 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)';
+    const badgeBg = isApproved ? '#dbeafe' : '#fee2e2';
+    const badgeColor = isApproved ? '#1e40af' : '#991b1b';
+    const badgeBorder = isApproved ? '#93c5fd' : '#fca5a5';
+    const badgeText = isApproved ? '✅ ĐÃ ĐỔI LỊCH THÀNH CÔNG' : '❌ YÊU CẦU ĐỔI LỊCH BỊ TỪ CHỐI';
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="vi">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Thông báo đổi lịch tour ${orderCode}</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+        <div style="max-width: 680px; margin: 24px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0;">
+          <div style="background: ${headerBg}; padding: 32px 28px; text-align: center; color: #ffffff;">
+            <div style="display: inline-block; background: rgba(255, 255, 255, 0.2); padding: 6px 16px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px;">
+              TRAVEL ERP • THÔNG BÁO ĐỔI LỊCH TRÌNH
+            </div>
+            <h1 style="margin: 0; font-size: 24px; font-weight: 800;">
+              ${isApproved ? '🗓️ ĐỔI NGÀY KHỞI HÀNH THÀNH CÔNG' : '⚠️ YÊU CẦU ĐỔI LỊCH KHÔNG ĐƯỢC CHẤP THUẬN'}
+            </h1>
+            <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.95;">
+              Kính gửi <strong>${recipientName}</strong>, đơn đặt tour <strong>${orderCode}</strong> của quý khách vừa có cập nhật về lịch khởi hành.
+            </p>
+          </div>
+
+          <div style="padding: 28px;">
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <span style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; display: block;">MÃ ĐƠN ĐẶT TOUR</span>
+                <strong style="font-size: 22px; color: #0f172a;">${orderCode}</strong>
+              </div>
+              <div>
+                <span style="display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder};">
+                  ${badgeText}
+                </span>
+              </div>
+            </div>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+              <h2 style="font-size: 18px; color: #1e3a8a; margin: 0 0 12px 0; font-weight: 700;">${booking.tour_name}</h2>
+              <table style="width: 100%; font-size: 14px; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b; width: 170px;">👤 Khách hàng:</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${recipientName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">🗓️ ${isApproved ? 'Ngày khởi hành mới:' : 'Ngày khởi hành hiện tại:'}</td>
+                  <td style="padding: 6px 0; font-weight: 800; color: ${isApproved ? '#2563eb' : '#0f172a'};">${formatDateVN(finalDepDate)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">👥 Số lượng hành khách:</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${booking.num_people || 1} Hành khách</td>
+                </tr>
+                ${Number(feeAmount) > 0 ? `
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">💳 Phí phụ thu đổi lịch:</td>
+                  <td style="padding: 6px 0; font-weight: 800; color: #059669;">${formatVND(feeAmount)}</td>
+                </tr>` : ''}
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">🕒 Thời gian cập nhật:</td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #475569;">${formatDateTimeVN(new Date())}</td>
+                </tr>
+              </table>
+            </div>
+
+            ${note ? `
+            <div style="background: ${isApproved ? '#eff6ff' : '#fef2f2'}; border-left: 4px solid ${isApproved ? '#2563eb' : '#dc2626'}; padding: 14px 16px; border-radius: 8px; margin-bottom: 22px; font-size: 13.5px; color: ${isApproved ? '#1e3a8a' : '#991b1b'}; line-height: 1.6;">
+              <strong>📌 Ghi chú xử lý:</strong> ${note}
+            </div>` : ''}
+
+            <div style="text-align: center; margin-top: 24px;">
+              <a href="${FRONTEND_URL}/my-bookings?booking_id=${booking.booking_id}"
+                 style="display: inline-block; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 32px; border-radius: 8px;">
+                Xem Chi Tiết & Vé Điện Tử
+              </a>
+            </div>
+          </div>
+
+          <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 28px; text-align: center; font-size: 12px; color: #64748b;">
+            <p style="margin: 0 0 4px 0; font-weight: 700; color: #334155;">CÔNG TY DU LỊCH & LỮ HÀNH TRAVEL ERP VIỆT NAM</p>
+            <p style="margin: 0;">Hotline hỗ trợ 24/7: <strong>1900 1800</strong></p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const subject = isApproved
+      ? `[TravelERP] ✅ Đổi lịch khởi hành thành công cho đơn ${orderCode} - ${booking.tour_name}`
+      : `[TravelERP] ❌ Yêu cầu đổi lịch đơn ${orderCode} không được chấp thuận`;
+
+    const sendRes = await dispatchEmail({
+      to: recipientEmail,
+      subject,
+      text: `Kính chào ${recipientName},\n\nĐơn đặt tour ${orderCode} (${booking.tour_name}) vừa cập nhật trạng thái đổi lịch: ${badgeText}.\nNgày khởi hành: ${formatDateVN(finalDepDate)}.\n${note ? `Ghi chú: ${note}\n` : ''}Xem chi tiết tại: ${FRONTEND_URL}/my-bookings`,
+      html: htmlContent
+    });
+
+    console.log(`✅ [EmailService] Đã gửi email đổi lịch (${status}) ${orderCode} tới <${recipientEmail}> (${sendRes.method})`);
+    return { success: true, messageId: sendRes.messageId, method: sendRes.method, recipient: recipientEmail };
+  } catch (error) {
+    console.error(`❌ [EmailService] Lỗi gửi email đổi lịch #${bookingId}:`, error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Gửi email thông báo HỦY TOUR / HOÀN TIỀN (Duyệt hủy, Từ chối hủy, Hoàn tiền)
+ * @param {number|string} bookingId
+ * @param {object} options
+ */
+async function sendBookingCancelStatusEmail(bookingId, options = {}) {
+  try {
+    const {
+      status = 'Approved', // 'Approved' | 'Rejected' | 'Refunded'
+      feePercentage = 0,
+      feeAmount = 0,
+      refundAmount = 0,
+      transactionCode = '',
+      note = ''
+    } = options;
+
+    const booking = await getBookingFullDetails(bookingId);
+    if (!booking) {
+      console.warn(`[EmailService] Không tìm thấy booking #${bookingId} để gửi email hủy/hoàn tiền.`);
+      return { success: false, message: 'Booking not found' };
+    }
+
+    const recipientEmail = (booking.contact_email || booking.user_email || '').trim();
+    if (!recipientEmail || !recipientEmail.includes('@')) {
+      console.warn(`[EmailService] Booking #${bookingId} không có địa chỉ email hợp lệ: "${recipientEmail}"`);
+      return { success: false, message: 'No valid recipient email' };
+    }
+
+    const recipientName = booking.contact_name || booking.user_full_name || 'Quý khách';
+    const orderCode = `#BKG-${String(booking.booking_id).padStart(4, '0')}`;
+
+    const isRefunded = status === 'Refunded';
+    const isRejected = status === 'Rejected';
+
+    const titleText = isRefunded
+      ? '💰 ĐÃ HOÀN TIỀN THÀNH CÔNG'
+      : isRejected
+        ? '⚠️ YÊU CẦU HỦY TOUR KHÔNG ĐƯỢC CHẤP THUẬN'
+        : '✅ ĐÃ DUYỆT HỦY TOUR THÀNH CÔNG';
+
+    const headerBg = isRefunded
+      ? 'linear-gradient(135deg, #065f46 0%, #059669 100%)'
+      : isRejected
+        ? 'linear-gradient(135deg, #b45309 0%, #d97706 100%)'
+        : 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)';
+
+    const badgeText = isRefunded
+      ? '💰 Đã hoàn tiền'
+      : isRejected
+        ? '❌ Từ chối hủy tour'
+        : '✅ Đã hủy tour';
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="vi">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Thông báo hủy tour / hoàn tiền ${orderCode}</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+        <div style="max-width: 680px; margin: 24px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0;">
+          <div style="background: ${headerBg}; padding: 32px 28px; text-align: center; color: #ffffff;">
+            <div style="display: inline-block; background: rgba(255, 255, 255, 0.2); padding: 6px 16px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px;">
+              TRAVEL ERP • THÔNG BÁO HỦY TOUR & HOÀN TIỀN
+            </div>
+            <h1 style="margin: 0; font-size: 24px; font-weight: 800;">${titleText}</h1>
+            <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.95;">
+              Kính gửi <strong>${recipientName}</strong>, đơn đặt tour <strong>${orderCode}</strong> của quý khách vừa được cập nhật trạng thái xử lý.
+            </p>
+          </div>
+
+          <div style="padding: 28px;">
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <span style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; display: block;">MÃ ĐƠN ĐẶT TOUR</span>
+                <strong style="font-size: 22px; color: #0f172a;">${orderCode}</strong>
+              </div>
+              <div>
+                <span style="display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">
+                  ${badgeText}
+                </span>
+              </div>
+            </div>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+              <h2 style="font-size: 18px; color: #1e3a8a; margin: 0 0 12px 0; font-weight: 700;">${booking.tour_name}</h2>
+              <table style="width: 100%; font-size: 14px; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b; width: 180px;">👤 Khách hàng:</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${recipientName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">🗓️ Ngày khởi hành:</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${formatDateVN(booking.departure_date)}</td>
+                </tr>
+                ${!isRejected && Number(feePercentage) > 0 ? `
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">📉 Phí khấu trừ (${feePercentage}%):</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #dc2626;">${formatVND(feeAmount)}</td>
+                </tr>` : ''}
+                ${!isRejected ? `
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">💵 Số tiền hoàn lại:</td>
+                  <td style="padding: 6px 0; font-weight: 800; color: #059669;">${formatVND(refundAmount)}</td>
+                </tr>` : ''}
+                ${transactionCode ? `
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">🧾 Mã GD hoàn tiền:</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${transactionCode}</td>
+                </tr>` : ''}
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">🕒 Thời gian cập nhật:</td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #475569;">${formatDateTimeVN(new Date())}</td>
+                </tr>
+              </table>
+            </div>
+
+            ${note ? `
+            <div style="background: #fff7ed; border-left: 4px solid #f97316; padding: 14px 16px; border-radius: 8px; margin-bottom: 22px; font-size: 13.5px; color: #9a3412; line-height: 1.6;">
+              <strong>📌 Chi tiết xử lý:</strong> ${note}
+            </div>` : ''}
+
+            <div style="text-align: center; margin-top: 24px;">
+              <a href="${FRONTEND_URL}/my-bookings?booking_id=${booking.booking_id}"
+                 style="display: inline-block; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 32px; border-radius: 8px;">
+                Xem Chi Tiết Đơn Hàng
+              </a>
+            </div>
+          </div>
+
+          <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 28px; text-align: center; font-size: 12px; color: #64748b;">
+            <p style="margin: 0 0 4px 0; font-weight: 700; color: #334155;">CÔNG TY DU LỊCH & LỮ HÀNH TRAVEL ERP VIỆT NAM</p>
+            <p style="margin: 0;">Hotline hỗ trợ 24/7: <strong>1900 1800</strong></p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const subject = isRefunded
+      ? `[TravelERP] 💰 Hoàn tiền thành công cho đơn ${orderCode} - ${booking.tour_name}`
+      : isRejected
+        ? `[TravelERP] ❌ Yêu cầu hủy đơn ${orderCode} không được chấp thuận`
+        : `[TravelERP] ✅ Đã duyệt hủy đơn đặt tour ${orderCode} - ${booking.tour_name}`;
+
+    const sendRes = await dispatchEmail({
+      to: recipientEmail,
+      subject,
+      text: `Kính chào ${recipientName},\n\nĐơn đặt tour ${orderCode} (${booking.tour_name}) vừa cập nhật trạng thái: ${badgeText}.\n${!isRejected ? `Số tiền hoàn lại: ${formatVND(refundAmount)}.\n` : ''}${note ? `Ghi chú: ${note}\n` : ''}Xem chi tiết tại: ${FRONTEND_URL}/my-bookings`,
+      html: htmlContent
+    });
+
+    console.log(`✅ [EmailService] Đã gửi email hủy/hoàn tiền (${status}) ${orderCode} tới <${recipientEmail}> (${sendRes.method})`);
+    return { success: true, messageId: sendRes.messageId, method: sendRes.method, recipient: recipientEmail };
+  } catch (error) {
+    console.error(`❌ [EmailService] Lỗi gửi email hủy/hoàn tiền #${bookingId}:`, error);
+    return { success: false, error: error.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendPaymentSuccessEmail,
   sendBookingCancelledUnpaidEmail,
+  sendRescheduleStatusEmail,
+  sendBookingCancelStatusEmail,
   sendTestEmailDirect,
   dispatchEmail,
   getBookingFullDetails
