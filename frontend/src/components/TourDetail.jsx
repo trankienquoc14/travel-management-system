@@ -426,6 +426,135 @@ const TourDetail = () => {
     const durationCount = parsedDesign?.days?.length || parsedDesign?.itineraryDays?.length || tour.itineraries?.length || 0;
     const totalAmount = tour.base_price * numPeople;
 
+    const renderBookingSummaryCard = (isSticky = true) => {
+        if (!selectedDeparture) {
+            return (
+                <div className="tt-card" style={{ padding: '24px', borderRadius: '16px', background: '#ffffff', ...(isSticky ? { position: 'sticky', top: '88px' } : {}), boxShadow: '0 12px 32px rgba(16, 42, 67, 0.1)' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
+                            <Tag size={16} color="#168BEB" />
+                            <span>Mã chương trình:</span>
+                            <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
+                            <Clock size={16} color="#168BEB" />
+                            <span>Thời gian:</span>
+                            <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.duration_days} ngày {Math.max(0, tour.duration_days - 1)} đêm</strong>
+                        </div>
+                        <div style={{ borderTop: '1px solid #EBF2F7', paddingTop: '14px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                            <span style={{ fontSize: '14px', color: '#486581', fontWeight: '600' }}>Giá từ:</span>
+                            <strong style={{ color: '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ</strong>
+                        </div>
+                        <button
+                            onClick={() => {
+                                const el = document.getElementById('lich-trinh-khoi-hanh');
+                                if (el) {
+                                    window.scrollTo({ top: el.offsetTop - 88, behavior: 'smooth' });
+                                } else {
+                                    alert('Vui lòng chọn lịch trình khởi hành ở phần bên trái!');
+                                }
+                            }}
+                            className="tt-btn tt-btn-accent"
+                            style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15.5px', marginTop: '4px' }}
+                        >
+                            <Calendar size={17} /> Chọn ngày khởi hành
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        const selDep = tour.departures?.find(d => String(d.departure_id) === String(selectedDeparture));
+        if (!selDep) return null;
+        const d = new Date(selDep.departure_date);
+        const dateStr = d.toLocaleDateString('vi-VN');
+        const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
+        const { isClosed: selIsClosed, daysLeft: selDaysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
+        const isSelPromo = !selIsClosed && Number(selDep.available_slots) > 0 && selDaysLeft >= 30 && selDaysLeft <= 45;
+        const selAdultPrice = isSelPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
+        const isSoldOut = Number(selDep.available_slots) <= 0;
+
+        return (
+            <div className="tt-card" style={{ padding: '24px', borderRadius: '16px', background: '#ffffff', ...(isSticky ? { position: 'sticky', top: '88px' } : {}), boxShadow: '0 12px 32px rgba(16, 42, 67, 0.1)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #EBF2F7', paddingBottom: '16px', marginBottom: '16px', gap: '10px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ fontSize: '13px', color: '#486581', fontWeight: '600' }}>Giá người lớn:</span>
+                        {isSelPromo && (
+                            <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through' }}>
+                                {new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ
+                            </span>
+                        )}
+                        <strong style={{ color: isSelPromo ? '#ef4444' : '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(selAdultPrice)}đ</strong>
+                        {isSelPromo && (
+                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#dc2626', marginTop: '2px' }}>
+                                🔥 Ưu đãi -10%
+                            </span>
+                        )}
+                    </div>
+                    <button
+                        onClick={() => setSelectedDeparture('')}
+                        className="tt-btn tt-btn-outline"
+                        style={{ padding: '7px 12px', borderRadius: '999px', fontSize: '12.5px' }}
+                    >
+                        {dayOfWeek}, {dateStr} <Edit3 size={13} />
+                    </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                        <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Tag size={15} color="#168BEB" /> Mã tour:</span>
+                        <strong style={{ color: '#102A43' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                        <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><MapPin size={15} color="#168BEB" /> Khởi hành:</span>
+                        <strong style={{ color: '#102A43', textAlign: 'right' }}>
+                            {(() => {
+                                const dName = destinations.find(x => String(x.destination_id) === String(parsedDesign?.days?.[0]?.start_destination_id))?.destination_name;
+                                if (dName === 'Hồ Chí Minh') return 'TP.HCM';
+                                return dName || 'Đang cập nhật';
+                            })()}
+                        </strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                        <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Clock size={15} color="#168BEB" /> Thời gian:</span>
+                        <strong style={{ color: '#102A43' }}>{tour.duration_days} ngày {Math.max(0, tour.duration_days - 1)} đêm</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                        <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Users size={15} color="#168BEB" /> Số chỗ còn:</span>
+                        <strong style={{ color: Number(selDep.available_slots) > 0 ? '#059669' : '#DC2626' }}>Còn {selDep.available_slots} chỗ</strong>
+                    </div>
+
+                    {selIsClosed && (
+                        <div className="tt-alert tt-alert-error" style={{ marginTop: '6px', flexDirection: 'column', gap: '4px' }}>
+                            <div style={{ fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <Lock size={14} /> ĐÃ ĐÓNG ĐẶT CHỖ
+                            </div>
+                            <span style={{ fontWeight: '500', fontSize: '12.5px' }}>
+                                Đợt khởi hành này chỉ nhận đặt trước tối thiểu 30 ngày để chốt dịch vụ khách sạn & nhà hàng (hiện chỉ còn {selDaysLeft > 0 ? selDaysLeft : 0} ngày). Vui lòng chọn đợt khác!
+                            </span>
+                        </div>
+                    )}
+
+                    <button
+                        onClick={handleGoToBooking}
+                        className="tt-btn tt-btn-accent"
+                        style={{
+                            width: '100%',
+                            background: (selIsClosed || isSoldOut) ? '#9FB3C8' : '#FF9852',
+                            padding: '14px',
+                            borderRadius: '12px',
+                            fontSize: '15.5px',
+                            marginTop: '10px',
+                            boxShadow: (selIsClosed || isSoldOut) ? 'none' : undefined
+                        }}
+                        title={isSoldOut ? 'Đợt khởi hành này đã hết chỗ' : selIsClosed ? 'Đợt khởi hành này đã đóng nhận khách (trước 30 ngày)' : 'Đặt tour ngay'}
+                    >
+                        Đặt tour ngay
+                    </button>
+                </div>
+            </div>
+        );
+    };
+
     return (
         <div className="tt-page">
             <CustomerNavbar activeTab="explore" />
@@ -849,6 +978,11 @@ const TourDetail = () => {
                         })()}
                     </div>
 
+                    {/* HỘP ĐẶT TOUR NGAY DƯỚI LỊCH KHỞI HÀNH TRÊN MOBILE (ẨN TRÊN DESKTOP) */}
+                    <div className="mobile-booking-summary-slot" style={{ marginTop: '20px', marginBottom: '28px' }}>
+                        {renderBookingSummaryCard(false)}
+                    </div>
+
                     <h2>Tổng quan chuyến đi</h2>
                     <p className="tour-desc" style={{ whiteSpace: 'pre-line', lineHeight: '1.8', color: '#475569' }}>
                         {tour.description || "Hãy cùng chúng tôi khám phá những trải nghiệm tuyệt vời nhất trong chuyến đi này!"}
@@ -1259,214 +1393,9 @@ const TourDetail = () => {
                 </div>
 
                 <div className="detail-sidebar">
-                    {!selectedDeparture ? (
-                        <div className="tt-card" style={{ padding: '24px', borderRadius: '16px', background: '#ffffff', position: 'sticky', top: '88px', boxShadow: '0 12px 32px rgba(16, 42, 67, 0.1)' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
-                                    <Tag size={16} color="#168BEB" />
-                                    <span>Mã chương trình:</span>
-                                    <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#486581' }}>
-                                    <Clock size={16} color="#168BEB" />
-                                    <span>Thời gian:</span>
-                                    <strong style={{ color: '#102A43', marginLeft: 'auto' }}>{tour.duration_days} ngày {Math.max(0, tour.duration_days - 1)} đêm</strong>
-                                </div>
-                                <div style={{ borderTop: '1px solid #EBF2F7', paddingTop: '14px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                                    <span style={{ fontSize: '14px', color: '#486581', fontWeight: '600' }}>Giá từ:</span>
-                                    <strong style={{ color: '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ</strong>
-                                </div>
-                                <button
-                                    onClick={() => {
-                                        const el = document.getElementById('lich-trinh-khoi-hanh');
-                                        if (el) {
-                                            window.scrollTo({ top: el.offsetTop - 88, behavior: 'smooth' });
-                                        } else {
-                                            alert('Vui lòng chọn lịch trình khởi hành ở phần bên trái!');
-                                        }
-                                    }}
-                                    className="tt-btn tt-btn-accent"
-                                    style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15.5px', marginTop: '4px' }}
-                                >
-                                    <Calendar size={17} /> Chọn ngày khởi hành
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        (() => {
-                            const selDep = tour.departures?.find(d => String(d.departure_id) === String(selectedDeparture));
-                            if (!selDep) return null;
-                            const d = new Date(selDep.departure_date);
-                            const dateStr = d.toLocaleDateString('vi-VN');
-                            const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
-                            const { isClosed: selClosed, daysLeft: selDaysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
-                            const isSelPromo = !selClosed && Number(selDep.available_slots) > 0 && selDaysLeft >= 30 && selDaysLeft <= 45;
-                            const selAdultPrice = isSelPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
-
-                            return (
-                                <div className="tt-card" style={{ padding: '24px', borderRadius: '16px', background: '#ffffff', position: 'sticky', top: '88px', boxShadow: '0 12px 32px rgba(16, 42, 67, 0.1)' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #EBF2F7', paddingBottom: '16px', marginBottom: '16px', gap: '10px' }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                            <span style={{ fontSize: '13px', color: '#486581', fontWeight: '600' }}>Giá người lớn:</span>
-                                            {isSelPromo && (
-                                                <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through' }}>
-                                                    {new Intl.NumberFormat('vi-VN').format(tour.base_price)}đ
-                                                </span>
-                                            )}
-                                            <strong style={{ color: isSelPromo ? '#ef4444' : '#168BEB', fontSize: '24px', fontWeight: '900' }}>{new Intl.NumberFormat('vi-VN').format(selAdultPrice)}đ</strong>
-                                            {isSelPromo && (
-                                                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#dc2626', marginTop: '2px' }}>
-                                                    🔥 Ưu đãi -10%
-                                                </span>
-                                            )}
-                                        </div>
-                                        <button
-                                            onClick={() => setSelectedDeparture('')}
-                                            className="tt-btn tt-btn-outline"
-                                            style={{ padding: '7px 12px', borderRadius: '999px', fontSize: '12.5px' }}
-                                        >
-                                            {dayOfWeek}, {dateStr} <Edit3 size={13} />
-                                        </button>
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                                            <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Tag size={15} color="#168BEB" /> Mã tour:</span>
-                                            <strong style={{ color: '#102A43' }}>{tour.tour_code || (tour.tour_id ? `TOUR-${String(tour.tour_id).padStart(3, '0')}` : '')}</strong>
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                                            <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><MapPin size={15} color="#168BEB" /> Khởi hành:</span>
-                                            <strong style={{ color: '#102A43', textAlign: 'right' }}>
-                                                {(() => {
-                                                    const dName = destinations.find(x => String(x.destination_id) === String(parsedDesign?.days?.[0]?.start_destination_id))?.destination_name;
-                                                    if (dName === 'Hồ Chí Minh') return 'TP.HCM';
-                                                    return dName || 'Đang cập nhật';
-                                                })()}
-                                            </strong>
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                                            <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Clock size={15} color="#168BEB" /> Thời gian:</span>
-                                            <strong style={{ color: '#102A43' }}>{tour.duration_days} ngày {Math.max(0, tour.duration_days - 1)} đêm</strong>
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                                            <span style={{ color: '#486581', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Users size={15} color="#168BEB" /> Số chỗ còn:</span>
-                                            <strong style={{ color: Number(selDep.available_slots) > 0 ? '#059669' : '#DC2626' }}>Còn {selDep.available_slots} chỗ</strong>
-                                        </div>
-
-                                        {(() => {
-                                            const { isClosed: selIsClosed, daysLeft: selDaysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
-                                            if (selIsClosed) {
-                                                return (
-                                                    <div className="tt-alert tt-alert-error" style={{ marginTop: '6px', flexDirection: 'column', gap: '4px' }}>
-                                                        <div style={{ fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                            <Lock size={14} /> ĐÃ ĐÓNG ĐẶT CHỖ
-                                                        </div>
-                                                        <span style={{ fontWeight: '500', fontSize: '12.5px' }}>
-                                                            Đợt khởi hành này chỉ nhận đặt trước tối thiểu 30 ngày để chốt dịch vụ khách sạn & nhà hàng (hiện chỉ còn {selDaysLeft > 0 ? selDaysLeft : 0} ngày). Vui lòng chọn đợt khác!
-                                                        </span>
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        })()}
-
-                                        {(() => {
-                                            const { isClosed: selIsClosed } = checkDepartureCutoff(selDep.departure_date, selDep.status);
-                                            const isSoldOut = Number(selDep.available_slots) <= 0;
-                                            return (
-                                                <button
-                                                    onClick={handleGoToBooking}
-                                                    className="tt-btn tt-btn-accent"
-                                                    style={{
-                                                        width: '100%',
-                                                        background: (selIsClosed || isSoldOut) ? '#9FB3C8' : '#FF9852',
-                                                        padding: '14px',
-                                                        borderRadius: '12px',
-                                                        fontSize: '15.5px',
-                                                        marginTop: '10px',
-                                                        boxShadow: (selIsClosed || isSoldOut) ? 'none' : undefined
-                                                    }}
-                                                    title={isSoldOut ? 'Đợt khởi hành này đã hết chỗ' : selIsClosed ? 'Đợt khởi hành này đã đóng nhận khách (trước 30 ngày)' : 'Đặt tour ngay'}
-                                                >
-                                                    Đặt tour ngay
-                                                </button>
-                                            );
-                                        })()}
-                                    </div>
-                                </div>
-                            );
-                        })()
-                    )}
+                    {renderBookingSummaryCard(true)}
                 </div>
             </div>
-
-            {/* THANH ĐẶT TOUR CỐ ĐỊNH TRÊN MOBILE (ẨN HOÀN TOÀN TRÊN DESKTOP) */}
-            {(() => {
-                const selDep = selectedDeparture ? tour.departures?.find(d => String(d.departure_id) === String(selectedDeparture)) : null;
-                let priceVal = Number(tour.base_price || 0);
-                let subInfo = `${tour.duration_days} ngày ${Math.max(0, tour.duration_days - 1)} đêm`;
-                let isClosedOrFull = false;
-                let isPromo = false;
-
-                if (selDep) {
-                    const d = new Date(selDep.departure_date);
-                    const dateStr = d.toLocaleDateString('vi-VN');
-                    const { isClosed, daysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
-                    isPromo = !isClosed && Number(selDep.available_slots) > 0 && daysLeft >= 30 && daysLeft <= 45;
-                    priceVal = isPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
-                    const isSoldOut = Number(selDep.available_slots) <= 0;
-                    isClosedOrFull = isClosed || isSoldOut;
-                    subInfo = isSoldOut ? `${dateStr} • Hết chỗ` : isClosed ? `${dateStr} • Đã đóng` : `${dateStr} • Còn ${selDep.available_slots} chỗ`;
-                }
-
-                return (
-                    <div className="mobile-tour-sticky-bar">
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {selDep ? subInfo : `Giá từ • ${subInfo}`}
-                            </div>
-                            <div style={{ fontSize: '17px', fontWeight: '900', color: isPromo ? '#ef4444' : '#168BEB', lineHeight: 1.2 }}>
-                                {new Intl.NumberFormat('vi-VN').format(priceVal)}đ
-                            </div>
-                        </div>
-                        {selDep ? (
-                            <button
-                                onClick={handleGoToBooking}
-                                className="tt-btn tt-btn-accent"
-                                style={{
-                                    padding: '11px 18px',
-                                    borderRadius: '10px',
-                                    fontSize: '14px',
-                                    fontWeight: '700',
-                                    whiteSpace: 'nowrap',
-                                    flexShrink: 0,
-                                    background: isClosedOrFull ? '#9FB3C8' : '#FF9852',
-                                    boxShadow: isClosedOrFull ? 'none' : undefined
-                                }}
-                            >
-                                Đặt tour ngay
-                            </button>
-                        ) : (
-                            <button
-                                onClick={() => {
-                                    const el = document.getElementById('lich-trinh-khoi-hanh');
-                                    if (el) window.scrollTo({ top: el.offsetTop - 76, behavior: 'smooth' });
-                                }}
-                                className="tt-btn tt-btn-accent"
-                                style={{
-                                    padding: '11px 16px',
-                                    borderRadius: '10px',
-                                    fontSize: '13.5px',
-                                    fontWeight: '700',
-                                    whiteSpace: 'nowrap',
-                                    flexShrink: 0
-                                }}
-                            >
-                                <Calendar size={15} /> Chọn ngày đi
-                            </button>
-                        )}
-                    </div>
-                );
-            })()}
             
             {/* MODAL ĐÁNH GIÁ CHUYẾN ĐI (TOUR REVIEW MODAL) */}
             <TourReviewModal
