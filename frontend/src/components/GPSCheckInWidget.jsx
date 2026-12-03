@@ -1052,11 +1052,12 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         </button>
 
         {showModal && (
-          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999 }}>
-            <div style={{ backgroundColor: '#ffffff', borderRadius: '20px', padding: '24px', width: '540px', maxWidth: '94%', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px' }}>
+            <div style={{ backgroundColor: '#ffffff', borderRadius: '22px', padding: '24px', width: '500px', maxWidth: '100%', boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.22)', border: '1px solid #e2e8f0', position: 'relative', maxHeight: '92vh', overflowY: 'auto' }}>
               <button 
                 onClick={() => { stopCamera(); setShowModal(false); }}
-                style={{ position: 'absolute', top: '16px', right: '16px', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 'bold', color: '#64748b' }}
+                aria-label="Đóng"
+                style={{ position: 'absolute', top: '18px', right: '18px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', width: '34px', height: '34px', cursor: 'pointer', fontWeight: '600', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}
               >
                 ✕
               </button>
@@ -1081,30 +1082,30 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   return (
     <div style={{
       background: '#ffffff',
-      borderRadius: '16px',
+      borderRadius: '18px',
       border: '1px solid #e2e8f0',
-      padding: '24px',
-      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-      fontFamily: "'Inter', sans-serif"
+      padding: '22px',
+      boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+      fontFamily: "'Inter', system-ui, sans-serif"
     }}>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
       {/* HEADER CARD */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', gap: '12px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid #f1f5f9', gap: '12px', flexWrap: 'wrap', paddingRight: '34px' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.6px', whiteSpace: 'nowrap' }}>
-            🛡️ XÁC THỰC FACE ID & GPS REALTIME
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.7px' }}>
+            Sinh trắc học & GPS Realtime
           </div>
-          <h3 style={{ margin: '4px 0 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
-            <span>📸</span> Chấm Công Quét Mặt FaceID
+          <h3 style={{ margin: '4px 0 0 0', fontSize: '19px', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.2px' }}>
+            Chấm Công FaceID
           </h3>
         </div>
 
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
             {currentTime.toLocaleTimeString('vi-VN')}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '500', marginTop: '2px' }}>
             {currentTime.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}
           </div>
         </div>
@@ -1113,70 +1114,57 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       {/* THÔNG BÁO ALERT */}
       {alertMsg.text && (
         <div style={{
-          padding: '12px 16px',
+          padding: '11px 14px',
           borderRadius: '12px',
-          marginBottom: '16px',
-          fontSize: '13px',
-          fontWeight: '700',
-          backgroundColor: alertMsg.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          color: alertMsg.type === 'success' ? '#15803d' : '#b91c1c',
-          border: `1px solid ${alertMsg.type === 'success' ? '#bbf7d0' : '#fecaca'}`,
+          marginBottom: '14px',
+          fontSize: '12.5px',
+          fontWeight: '600',
+          backgroundColor: alertMsg.type === 'success' ? '#f0fdf4' : alertMsg.type === 'info' ? '#eff6ff' : '#fef2f2',
+          color: alertMsg.type === 'success' ? '#15803d' : alertMsg.type === 'info' ? '#1d4ed8' : '#b91c1c',
+          border: `1px solid ${alertMsg.type === 'success' ? '#bbf7d0' : alertMsg.type === 'info' ? '#bfdbfe' : '#fecaca'}`,
           display: 'flex',
           alignItems: 'center',
-          gap: '8px'
+          gap: '8px',
+          lineHeight: 1.4
         }}>
-          <span>{alertMsg.type === 'success' ? '✅' : '⚠️'}</span>
           <span>{alertMsg.text}</span>
         </div>
       )}
 
-      {/* BANNER TRẠNG THÁI HỒ SƠ FACE ID MẪU CỦA NHÂN VIÊN */}
+      {/* BANNER TRẠNG THÁI HỒ SƠ FACE ID MẪU */}
       <div style={{
         background: profileDescriptor ? '#f0fdf4' : '#fffbeb',
-        border: `1px solid ${profileDescriptor ? '#bbf7d0' : '#fef3c7'}`,
-        borderRadius: '12px',
-        padding: '10px 14px',
+        border: `1px solid ${profileDescriptor ? '#bbf7d0' : '#fde68a'}`,
+        borderRadius: '14px',
+        padding: '11px 14px',
         marginBottom: '16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '10px',
-        fontSize: '12px'
+        gap: '12px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          {faceProfile?.avatar ? (
-            <img 
-              src={getImageUrl(faceProfile.avatar)} 
-              alt=""
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                if (e.currentTarget.nextSibling) {
-                  e.currentTarget.nextSibling.style.display = 'flex';
-                }
-              }}
-              style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981', flexShrink: 0 }} 
-            />
-          ) : null}
           <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '50%',
+            width: '34px',
+            height: '34px',
+            borderRadius: '10px',
             background: profileDescriptor ? '#10b981' : '#f59e0b',
-            color: '#fff',
-            display: faceProfile?.avatar ? 'none' : 'flex',
+            color: '#ffffff',
+            display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontWeight: 'bold',
+            fontWeight: '800',
+            fontSize: '14px',
             flexShrink: 0
           }}>
             {profileDescriptor ? '✓' : '!'}
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: '700', color: profileDescriptor ? '#166534' : '#92400e' }}>
-              {profileDescriptor ? '✅ Đã kích hoạt hồ sơ FaceID' : '⚠️ Chưa đăng ký khuôn mặt mẫu'}
+            <div style={{ fontWeight: '700', fontSize: '13px', color: profileDescriptor ? '#166534' : '#92400e' }}>
+              {profileDescriptor ? 'Đã kích hoạt hồ sơ FaceID' : 'Chưa đăng ký khuôn mặt mẫu'}
             </div>
-            <div style={{ color: '#64748b', fontSize: '11px', lineHeight: '1.35' }}>
-              {profileDescriptor ? 'Hệ thống sẽ đối soát khuôn mặt camera trực tiếp với ảnh gốc' : 'Cần chụp khuôn mặt chính chủ để hệ thống đối soát'}
+            <div style={{ color: '#64748b', fontSize: '11.5px', lineHeight: 1.35, marginTop: '1px' }}>
+              {profileDescriptor ? 'Đối soát sinh trắc học 128 chiều trực tiếp qua camera' : 'Đăng ký khuôn mặt 5 góc để bắt đầu chấm công'}
             </div>
           </div>
         </div>
@@ -1187,188 +1175,225 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             setTimeout(() => startRegCamera(), 200);
           }}
           style={{
-            background: profileDescriptor ? '#ffffff' : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-            color: profileDescriptor ? '#0f766e' : '#ffffff',
+            background: profileDescriptor ? '#ffffff' : '#2563eb',
+            color: profileDescriptor ? '#0f172a' : '#ffffff',
             border: profileDescriptor ? '1px solid #cbd5e1' : 'none',
-            borderRadius: '8px',
+            borderRadius: '10px',
             padding: '7px 12px',
-            fontWeight: '700',
-            fontSize: '11.5px',
+            fontWeight: '600',
+            fontSize: '12px',
             cursor: 'pointer',
             whiteSpace: 'nowrap',
-            flexShrink: 0
+            flexShrink: 0,
+            boxShadow: profileDescriptor ? '0 1px 2px rgba(15,23,42,0.04)' : '0 2px 6px rgba(37,99,235,0.25)'
           }}
         >
-          {profileDescriptor ? '🔄 Đổi ảnh mẫu' : '📸 Đăng ký FaceID'}
+          {profileDescriptor ? 'Cập nhật mẫu' : 'Đăng ký FaceID'}
         </button>
       </div>
 
-      {/* KHUNG CAMERA QUÉT FACEID REALTIME (LIVE FACE SCANNER BOX) */}
+      {/* KHUNG CAMERA QUÉT FACEID REALTIME (LIGHT ERP) */}
       <div style={{
-        background: '#090d16',
-        borderRadius: '18px',
-        padding: '16px',
-        marginBottom: '18px',
+        background: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        padding: '18px 16px',
+        marginBottom: '14px',
         textAlign: 'center',
-        position: 'relative',
-        boxShadow: '0 10px 25px rgba(0,0,0,0.35)',
-        overflow: 'hidden'
+        position: 'relative'
       }}>
-        <div style={{ color: '#38bdf8', fontSize: '12px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '12px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
-          <span>👁️‍🗨️</span> MÁY QUÉT SINH TRẮC HỌC KHUÔN MẶT
+        <div style={{
+          fontSize: '11px',
+          fontWeight: '700',
+          color: '#64748b',
+          textTransform: 'uppercase',
+          letterSpacing: '0.6px',
+          marginBottom: '14px'
+        }}>
+          Máy quét sinh trắc học khuôn mặt
         </div>
 
         {cameraActive ? (
-          <div style={{
-            position: 'relative',
-            width: '240px',
-            height: '240px',
-            margin: '0 auto',
-            borderRadius: '50%',
-            overflow: 'hidden',
-            border: faceVerified 
-              ? '4px solid #10b981' 
-              : scanStatus.status === 'OCCLUDED'
-                ? '4px solid #f59e0b'
-                : scanStatus.status === 'MISMATCHED' 
-                  ? '4px solid #ef4444' 
-                  : '4px solid #38bdf8',
-            boxShadow: faceVerified 
-              ? '0 0 30px rgba(16, 185, 129, 0.6)' 
-              : scanStatus.status === 'OCCLUDED'
-                ? '0 0 30px rgba(245, 158, 11, 0.6)'
-                : scanStatus.status === 'MISMATCHED' 
-                  ? '0 0 30px rgba(239, 68, 68, 0.6)' 
-                  : '0 0 25px rgba(56, 189, 248, 0.4)',
-            transition: 'border 0.3s ease, box-shadow 0.3s ease'
-          }}>
-            <video 
-              ref={videoRef} 
-              autoPlay 
-              playsInline 
-              muted 
-              style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} 
-            />
-
-            {/* VÙNG KHUNG ELIP VÀ TIA LASER QUÉT SINH TRẮC HỌC */}
+          <div>
             <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: '160px',
-              height: '180px',
-              border: faceVerified 
-                ? '2px solid #10b981' 
-                : scanStatus.status === 'OCCLUDED'
-                  ? '2px dashed #f59e0b'
-                  : scanStatus.status === 'MISMATCHED' 
-                    ? '2px dashed #ef4444' 
-                    : '2px dashed #38bdf8',
+              position: 'relative',
+              width: '214px',
+              height: '214px',
+              margin: '0 auto',
               borderRadius: '50%',
-              pointerEvents: 'none'
-            }} />
-
-            {/* TIA LASER QUÉT */}
-            <div style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              height: '3px',
-              background: faceVerified 
-                ? 'linear-gradient(90deg, transparent, #10b981, transparent)' 
+              overflow: 'hidden',
+              background: '#0f172a',
+              border: faceVerified
+                ? '4px solid #10b981'
                 : scanStatus.status === 'OCCLUDED'
-                  ? 'linear-gradient(90deg, transparent, #f59e0b, transparent)'
-                  : 'linear-gradient(90deg, transparent, #38bdf8, transparent)',
-              boxShadow: scanStatus.status === 'OCCLUDED' ? '0 0 10px #f59e0b' : '0 0 10px #38bdf8',
-              animation: 'scanLine 2s linear infinite'
-            }} />
-
-            {/* BADGE TRẠNG THÁI TRÊN VIDEO */}
-            <div style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              background: faceVerified 
-                ? 'rgba(16, 185, 129, 0.95)' 
+                  ? '4px solid #f59e0b'
+                  : scanStatus.status === 'MISMATCHED'
+                    ? '4px solid #ef4444'
+                    : '4px solid #2563eb',
+              boxShadow: faceVerified
+                ? '0 0 0 5px rgba(16, 185, 129, 0.14)'
                 : scanStatus.status === 'OCCLUDED'
-                  ? 'rgba(245, 158, 11, 0.95)'
-                  : scanStatus.status === 'MISMATCHED' 
-                    ? 'rgba(239, 68, 68, 0.95)' 
-                    : 'rgba(15, 23, 42, 0.85)',
-              color: '#ffffff',
-              fontSize: '11px',
-              fontWeight: '800',
-              padding: '6px 4px',
-              letterSpacing: '0.3px'
+                  ? '0 0 0 5px rgba(245, 158, 11, 0.14)'
+                  : scanStatus.status === 'MISMATCHED'
+                    ? '0 0 0 5px rgba(239, 68, 68, 0.14)'
+                    : '0 0 0 5px rgba(37, 99, 235, 0.12)',
+              transition: 'border-color 0.25s ease, box-shadow 0.25s ease'
             }}>
-              {faceVerified 
-                ? `🎯 ĐÃ KHỚP: ${confidenceScore.toFixed(1)}%` 
-                : scanStatus.status === 'OCCLUDED'
-                  ? '⚠️ MẶT ĐANG BỊ CHE'
-                  : scanStatus.status === 'MISMATCHED' 
-                    ? `❌ KHÔNG KHỚP: ${confidenceScore.toFixed(1)}%` 
-                    : scanStatus.status === 'NO_PROFILE'
-                      ? '⚠️ CHƯA ĐĂNG KÝ FACEID'
-                      : '🔍 ĐANG QUÉT MẶT...'}
+              <video 
+                ref={videoRef} 
+                autoPlay 
+                playsInline 
+                muted 
+                style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} 
+              />
+
+              {/* VÙNG KHUNG ELIP HƯỚNG DẪN */}
+              <div style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: '146px',
+                height: '166px',
+                border: faceVerified
+                  ? '2px solid rgba(16, 185, 129, 0.85)'
+                  : scanStatus.status === 'OCCLUDED'
+                    ? '2px dashed rgba(245, 158, 11, 0.85)'
+                    : scanStatus.status === 'MISMATCHED'
+                      ? '2px dashed rgba(239, 68, 68, 0.85)'
+                      : '1.5px dashed rgba(255, 255, 255, 0.7)',
+                borderRadius: '50%',
+                pointerEvents: 'none'
+              }} />
+
+              {/* TIA LASER QUÉT */}
+              <div style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '2px',
+                background: faceVerified
+                  ? 'linear-gradient(90deg, transparent, #10b981, transparent)'
+                  : scanStatus.status === 'OCCLUDED'
+                    ? 'linear-gradient(90deg, transparent, #f59e0b, transparent)'
+                    : 'linear-gradient(90deg, transparent, #3b82f6, transparent)',
+                animation: 'scanLine 2.2s linear infinite'
+              }} />
+            </div>
+
+            {/* BADGE ĐỘ KHỚP TÁCH KHỎI KHUNG TRÒN (KHÔNG BỊ CẮT CHỮ) */}
+            <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'center' }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '5px 12px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: '700',
+                background: faceVerified
+                  ? '#dcfce7'
+                  : scanStatus.status === 'OCCLUDED'
+                    ? '#fef3c7'
+                    : scanStatus.status === 'MISMATCHED'
+                      ? '#fee2e2'
+                      : '#dbeafe',
+                color: faceVerified
+                  ? '#15803d'
+                  : scanStatus.status === 'OCCLUDED'
+                    ? '#b45309'
+                    : scanStatus.status === 'MISMATCHED'
+                      ? '#b91c1c'
+                      : '#1d4ed8',
+                border: `1px solid ${
+                  faceVerified
+                    ? '#bbf7d0'
+                    : scanStatus.status === 'OCCLUDED'
+                      ? '#fde68a'
+                      : scanStatus.status === 'MISMATCHED'
+                        ? '#fecaca'
+                        : '#bfdbfe'
+                }`
+              }}>
+                {faceVerified
+                  ? `Đã khớp chính chủ: ${confidenceScore.toFixed(1)}%`
+                  : scanStatus.status === 'OCCLUDED'
+                    ? 'Khuôn mặt đang bị che khuất'
+                    : scanStatus.status === 'MISMATCHED'
+                      ? `Không khớp (${confidenceScore.toFixed(1)}%)`
+                      : scanStatus.status === 'NO_PROFILE'
+                        ? 'Chưa có hồ sơ FaceID mẫu'
+                        : 'Đang nhận diện khuôn mặt...'}
+              </span>
             </div>
           </div>
         ) : (
-          <div style={{ padding: '24px 10px', color: '#94a3b8' }}>
-            <div style={{ fontSize: '44px', marginBottom: '10px' }}>👁️‍🗨️</div>
-            <div style={{ fontSize: '13px', color: '#cbd5e1', fontWeight: '600' }}>Bật camera để nhận diện sinh trắc học FaceID</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>Hệ thống chỉ ghi nhận khi nhận diện đúng khuôn mặt chính chủ</div>
+          <div style={{ padding: '16px 10px' }}>
+            <div style={{
+              width: '72px',
+              height: '72px',
+              margin: '0 auto 12px',
+              borderRadius: '50%',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#2563eb'
+            }}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </div>
+            <div style={{ fontSize: '14px', color: '#0f172a', fontWeight: '700' }}>
+              Sẵn sàng quét khuôn mặt
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+              Bật camera để xác thực sinh trắc học chính chủ
+            </div>
           </div>
         )}
 
         {/* THÔNG ĐIỆP HƯỚNG DẪN KẾT QUẢ QUÉT */}
-        <div style={{
-          marginTop: '12px',
-          padding: '8px 12px',
-          borderRadius: '8px',
-          fontSize: '12px',
-          fontWeight: '700',
-          background: faceVerified 
-            ? 'rgba(16, 185, 129, 0.15)' 
-            : scanStatus.status === 'OCCLUDED'
-              ? 'rgba(245, 158, 11, 0.15)'
-              : scanStatus.status === 'MISMATCHED' 
-                ? 'rgba(239, 68, 68, 0.15)' 
-                : 'rgba(255, 255, 255, 0.05)',
-          color: faceVerified 
-            ? '#34d399' 
-            : scanStatus.status === 'OCCLUDED'
-              ? '#fbbf24'
-              : scanStatus.status === 'MISMATCHED' 
-                ? '#f87171' 
-                : '#94a3b8'
-        }}>
-          {scanStatus.message}
-        </div>
+        {cameraActive && scanStatus.message && (
+          <div style={{
+            marginTop: '8px',
+            fontSize: '12px',
+            fontWeight: '500',
+            color: faceVerified
+              ? '#15803d'
+              : scanStatus.status === 'OCCLUDED'
+                ? '#b45309'
+                : scanStatus.status === 'MISMATCHED'
+                  ? '#dc2626'
+                  : '#475569'
+          }}>
+            {scanStatus.message}
+          </div>
+        )}
 
         {/* NÚT ĐIỀU KHIỂN CAMERA */}
-        <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {!cameraActive ? (
             <button
               onClick={startCamera}
               style={{
-                background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                color: '#fff',
+                background: '#2563eb',
+                color: '#ffffff',
                 border: 'none',
                 padding: '10px 20px',
-                borderRadius: '24px',
+                borderRadius: '10px',
                 fontSize: '13px',
                 fontWeight: '700',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                boxShadow: '0 4px 12px rgba(2, 132, 199, 0.3)'
+                gap: '8px',
+                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)'
               }}
             >
-              <span>📷</span>
               <span>Bật Camera Quét FaceID</span>
             </button>
           ) : (
@@ -1376,156 +1401,78 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               <button
                 onClick={handleManualScan}
                 style={{
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '9px 16px',
-                  borderRadius: '24px',
+                  background: '#ffffff',
+                  color: '#2563eb',
+                  border: '1px solid #bfdbfe',
+                  padding: '8px 14px',
+                  borderRadius: '10px',
                   fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
+                  fontWeight: '600',
+                  cursor: 'pointer'
                 }}
               >
-                <span>🎯</span>
-                <span>Quét & Đối Soát Ngay</span>
+                Quét lại ngay
               </button>
               <button
                 onClick={stopCamera}
                 style={{
-                  background: '#334155',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '9px 16px',
-                  borderRadius: '24px',
+                  background: '#ffffff',
+                  color: '#475569',
+                  border: '1px solid #cbd5e1',
+                  padding: '8px 14px',
+                  borderRadius: '10px',
                   fontSize: '12px',
-                  fontWeight: '700',
+                  fontWeight: '600',
                   cursor: 'pointer'
                 }}
               >
-                ⏹️ Tắt Camera
+                Tắt camera
               </button>
             </>
           )}
         </div>
 
-        {/* 🚀 NÚT BẤM ĐIỂM DANH TRỰC TIẾP NGAY DƯỚI CAMERA KHI ĐÃ KHỚP MẶT */}
-        {cameraActive && faceVerified && (
-          <div style={{ marginTop: '14px' }}>
-            {isOutOfRadius ? (
-              <button
-                type="button"
-                onClick={() => {
-                  soundService.playWarning();
-                  setAlertMsg({
-                    type: 'error',
-                    text: `❌ TỌA ĐỘ NGOÀI BÁN KÍNH: Bạn đang cách trụ sở ${currentDist}m (vượt quá bán kính cho phép ${officeRadius}m). Nhân viên văn phòng bắt buộc phải có mặt tại ${officeConfig.address || 'văn phòng'} để chấm công!`
-                  });
-                }}
-                style={{
-                  width: '100%',
-                  maxWidth: '380px',
-                  padding: '12px 18px',
-                  borderRadius: '24px',
-                  border: '1px solid #ef4444',
-                  background: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)',
-                  color: '#ffffff',
-                  fontWeight: '800',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 0 16px rgba(239, 68, 68, 0.45)'
-                }}
-              >
-                <span>🚫</span>
-                <span>Ngoài Bán Kính: Cách Trụ Sở {currentDist}m (&gt; {officeRadius}m)</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => handleGPSCheckIn()}
-                disabled={actionLoading || isCheckedOut}
-                style={{
-                  width: '100%',
-                  maxWidth: '340px',
-                  padding: '12px 20px',
-                  borderRadius: '24px',
-                  border: 'none',
-                  background: isCheckedOut
-                    ? '#94a3b8'
-                    : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: '#ffffff',
-                  fontWeight: '800',
-                  fontSize: '14px',
-                  cursor: isCheckedOut ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 0 20px rgba(16, 185, 129, 0.55)',
-                  animation: 'pulse 2s infinite'
-                }}
-              >
-                <span>{actionLoading ? '⏳' : isCheckedIn ? '🏁' : '🚀'}</span>
-                <span>
-                  {actionLoading 
-                    ? 'Đang ghi nhận công...' 
-                    : isCheckedOut 
-                      ? 'Đã hoàn thành ca làm' 
-                      : isCheckedIn 
-                        ? `Bấm Ra Ca / Check-out (${confidenceScore.toFixed(1)}%)` 
-                        : `Bấm Chấm Công Ngay (${confidenceScore.toFixed(1)}%)`}
-                </span>
-              </button>
-            )}
-          </div>
-        )}
-
         {cameraError && (
-          <div style={{ color: '#f87171', fontSize: '11px', fontWeight: '600', marginTop: '10px' }}>
-            ⚠️ {cameraError}
+          <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: '600', marginTop: '10px' }}>
+            {cameraError}
           </div>
         )}
       </div>
 
       {/* THÔNG TIN VỊ TRÍ GPS REALTIME */}
       <div style={{
-        background: '#f1f5f9',
+        background: '#f8fafc',
         borderRadius: '14px',
-        padding: '14px 16px',
-        marginBottom: '18px',
+        padding: '13px 15px',
+        marginBottom: '14px',
         border: '1px solid #e2e8f0'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '700', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>📡</span> Tọa Độ Vị Trí GPS:
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+            Vị trí GPS hiện tại
           </span>
           <button
             onClick={getGPSLocation}
             disabled={gpsLoading}
-            style={{ background: 'none', border: 'none', color: '#0284c7', fontSize: '11px', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
+            style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '4px 10px', color: '#2563eb', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer' }}
           >
-            {gpsLoading ? '🔄 Đang quét...' : '🔄 Làm mới GPS'}
+            {gpsLoading ? 'Đang quét...' : 'Làm mới GPS'}
           </button>
         </div>
 
         {gpsError ? (
-          <div style={{ color: '#dc2626', fontSize: '11px', fontWeight: '600', background: '#fef2f2', padding: '8px', borderRadius: '6px' }}>
-            ⚠️ {gpsError}
+          <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: '600', background: '#fef2f2', padding: '8px 10px', borderRadius: '8px', border: '1px solid #fecaca' }}>
+            {gpsError}
           </div>
         ) : location ? (
           <div>
-            <div style={{ fontSize: '12px', color: '#0f172a', fontWeight: '700', marginBottom: '4px', lineHeight: '1.4' }}>
-              📍 Vị trí bạn đang đứng: <span style={{ fontWeight: '500', color: '#1e293b' }}>{address || 'Đang cập nhật địa chỉ...'}</span>
+            <div style={{ fontSize: '12.5px', color: '#0f172a', fontWeight: '600', marginBottom: '6px', lineHeight: 1.45 }}>
+              {address || 'Đang cập nhật địa chỉ...'}
             </div>
-            <div style={{ display: 'flex', gap: '14px', fontSize: '11px', color: '#475569', fontWeight: '600', flexWrap: 'wrap' }}>
-              <span>📐 Vĩ độ: <strong>{location.lat.toFixed(5)}°</strong></span>
-              <span>📐 Kinh độ: <strong>{location.lng.toFixed(5)}°</strong></span>
-              <span>🎯 Sai số: <strong>±{location.accuracy}m</strong></span>
+            <div style={{ display: 'flex', gap: '12px', fontSize: '11.5px', color: '#64748b', fontWeight: '500', flexWrap: 'wrap' }}>
+              <span>Vĩ độ: <strong style={{ color: '#334155' }}>{location.lat.toFixed(5)}°</strong></span>
+              <span>Kinh độ: <strong style={{ color: '#334155' }}>{location.lng.toFixed(5)}°</strong></span>
+              <span>Sai số: <strong style={{ color: '#334155' }}>±{location.accuracy}m</strong></span>
             </div>
 
             {/* HUY HIỆU KIỂM TRA BÁN KÍNH TRỤ SỞ VĂN PHÒNG DYNAMIC GEOFENCING */}
@@ -1549,20 +1496,20 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               const isField = (storedRole === 5 || storedRole === 8);
 
               return (
-                <div style={{ marginTop: '8px', fontSize: '11px' }}>
+                <div style={{ marginTop: '8px', fontSize: '11.5px' }}>
                   {isOffice ? (
                     dist <= officeRadius ? (
-                      <span style={{ color: '#15803d', fontWeight: '700', background: '#dcfce7', padding: '4px 10px', borderRadius: '6px', border: '1px solid #bbf7d0', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        🏢 Trụ sở ({officeConfig.address ? (officeConfig.address.length > 30 ? officeConfig.address.slice(0, 30) + '...' : officeConfig.address) : 'Văn phòng'}): Cách {dist}m (Hợp lệ: Trong bán kính {officeRadius}m)
+                      <span style={{ color: '#15803d', fontWeight: '600', background: '#dcfce7', padding: '4px 10px', borderRadius: '8px', border: '1px solid #bbf7d0', display: 'inline-block' }}>
+                        Trong bán kính trụ sở ({dist}m / {officeRadius}m)
                       </span>
                     ) : (
-                      <span style={{ color: '#dc2626', fontWeight: '700', background: '#fef2f2', padding: '4px 10px', borderRadius: '6px', border: '1px solid #fecaca', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        ⚠️ Ngoài bán kính: Cách trụ sở ({officeConfig.address ? (officeConfig.address.length > 30 ? officeConfig.address.slice(0, 30) + '...' : officeConfig.address) : 'Văn phòng'}) {dist}m (&gt; {officeRadius}m)
+                      <span style={{ color: '#b91c1c', fontWeight: '600', background: '#fef2f2', padding: '4px 10px', borderRadius: '8px', border: '1px solid #fecaca', display: 'inline-block' }}>
+                        Ngoài bán kính trụ sở: cách {dist}m (tối đa {officeRadius}m)
                       </span>
                     )
                   ) : isField ? (
-                    <span style={{ color: '#0369a1', fontWeight: '700', background: '#e0f2fe', padding: '4px 10px', borderRadius: '6px', border: '1px solid #bae6fd', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      🚌 Hiện trường lưu động: Cách trụ sở ({officeConfig.address ? (officeConfig.address.length > 25 ? officeConfig.address.slice(0, 25) + '...' : officeConfig.address) : 'Trụ sở chính'}) {dist >= 1000 ? `${(dist/1000).toFixed(1)}km` : `${dist}m`}
+                    <span style={{ color: '#1d4ed8', fontWeight: '600', background: '#dbeafe', padding: '4px 10px', borderRadius: '8px', border: '1px solid #bfdbfe', display: 'inline-block' }}>
+                      Hiện trường lưu động • Cách trụ sở {dist >= 1000 ? `${(dist/1000).toFixed(1)}km` : `${dist}m`}
                     </span>
                   ) : null}
                 </div>
@@ -1570,29 +1517,27 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             })()}
           </div>
         ) : (
-          <div style={{ color: '#64748b', fontSize: '12px' }}>⏳ Đang bật định vị GPS...</div>
+          <div style={{ color: '#64748b', fontSize: '12px' }}>Đang định vị tọa độ GPS...</div>
         )}
       </div>
 
-      {/* TRẠNG THÁI CA LÀM VIỆC HÔM NAY - TÁCH BIỆT 2 VỊ TRÍ SÁNG & CHIỀU */}
+      {/* TRẠNG THÁI CA LÀM VIỆC HÔM NAY */}
       <div style={{
-        background: '#ffffff',
-        borderRadius: '14px',
-        padding: '14px',
-        marginBottom: '18px',
-        border: '1px solid #e2e8f0',
         display: 'grid',
         gridTemplateColumns: '1fr 1fr',
-        gap: '10px'
+        gap: '10px',
+        marginBottom: '16px'
       }}>
-        <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px' }}>
-          <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Giờ Vào Ca (Check-in)</div>
-          <div style={{ fontSize: '15px', fontWeight: '800', color: attendanceStatus?.check_in ? '#059669' : '#94a3b8', marginTop: '2px' }}>
+        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+            Giờ vào ca (Check-in)
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: '800', color: attendanceStatus?.check_in ? '#059669' : '#94a3b8', marginTop: '4px' }}>
             {attendanceStatus?.check_in || 'Chưa ghi nhận'}
           </div>
           {attendanceStatus?.location_address && (
-            <div style={{ fontSize: '10.5px', color: '#475569', marginTop: '4px', lineHeight: '1.3' }}>
-              📍 {attendanceStatus.location_address.slice(0, 50)}...
+            <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px', lineHeight: 1.3 }}>
+              {attendanceStatus.location_address.slice(0, 48)}{attendanceStatus.location_address.length > 48 ? '...' : ''}
             </div>
           )}
           {attendanceStatus?.face_image_url && (
@@ -1600,21 +1545,23 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               href={getImageUrl(attendanceStatus.face_image_url)} 
               target="_blank" 
               rel="noreferrer"
-              style={{ fontSize: '10.5px', color: '#059669', fontWeight: '700', textDecoration: 'underline', marginTop: '4px', display: 'inline-block' }}
+              style={{ fontSize: '11px', color: '#059669', fontWeight: '600', textDecoration: 'underline', marginTop: '4px', display: 'inline-block' }}
             >
-              👁️ Xem ảnh vào ca ↗
+              Xem ảnh vào ca ↗
             </a>
           )}
         </div>
 
-        <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px' }}>
-          <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Giờ Ra Ca (Check-out)</div>
-          <div style={{ fontSize: '15px', fontWeight: '800', color: attendanceStatus?.check_out ? '#0284c7' : '#94a3b8', marginTop: '2px' }}>
+        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+            Giờ ra ca (Check-out)
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: '800', color: attendanceStatus?.check_out ? '#2563eb' : '#94a3b8', marginTop: '4px' }}>
             {attendanceStatus?.check_out || 'Chưa ghi nhận'}
           </div>
           {(attendanceStatus?.checkout_location_address || (attendanceStatus?.check_out && attendanceStatus?.location_address)) && (
-            <div style={{ fontSize: '10.5px', color: '#475569', marginTop: '4px', lineHeight: '1.3' }}>
-              🏁 {(attendanceStatus.checkout_location_address || attendanceStatus.location_address).slice(0, 50)}...
+            <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px', lineHeight: 1.3 }}>
+              {(attendanceStatus.checkout_location_address || attendanceStatus.location_address).slice(0, 48)}...
             </div>
           )}
           {attendanceStatus?.checkout_face_image_url && (
@@ -1622,22 +1569,22 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               href={getImageUrl(attendanceStatus.checkout_face_image_url)} 
               target="_blank" 
               rel="noreferrer"
-              style={{ fontSize: '10.5px', color: '#0284c7', fontWeight: '700', textDecoration: 'underline', marginTop: '4px', display: 'inline-block' }}
+              style={{ fontSize: '11px', color: '#2563eb', fontWeight: '600', textDecoration: 'underline', marginTop: '4px', display: 'inline-block' }}
             >
-              👁️ Xem ảnh ra ca ↗
+              Xem ảnh ra ca ↗
             </a>
           )}
         </div>
       </div>
 
-      {/* NÚT THỰC HIỆN CHẤM CÔNG GPS & FACEID */}
+      {/* NÚT THỰC HIỆN CHẤM CÔNG GPS & FACEID DUY NHẤT */}
       <button
         onClick={() => {
           if (!cameraActive) {
             startCamera();
             setAlertMsg({
               type: 'info',
-              text: '📸 Đang bật camera... Vui lòng nhìn thẳng vào camera để quét FaceID chính chủ!'
+              text: 'Đang bật camera... Vui lòng nhìn thẳng vào khung tròn để quét FaceID.'
             });
             return;
           }
@@ -1645,7 +1592,15 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             soundService.playWarning();
             setAlertMsg({
               type: 'error',
-              text: `❌ KHUÔN MẶT CHƯA KHỚP! Độ khớp chỉ đạt ${confidenceScore.toFixed(1)}% (yêu cầu tối thiểu 75.0%). Vui lòng nhìn thẳng vào khung tròn!`
+              text: `Khuôn mặt chưa khớp (${confidenceScore.toFixed(1)}%, yêu cầu tối thiểu 75.0%). Vui lòng nhìn thẳng vào khung tròn!`
+            });
+            return;
+          }
+          if (isOutOfRadius) {
+            soundService.playWarning();
+            setAlertMsg({
+              type: 'error',
+              text: `Tọa độ ngoài bán kính: Bạn đang cách trụ sở ${currentDist}m (tối đa ${officeRadius}m).`
             });
             return;
           }
@@ -1654,41 +1609,46 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         disabled={actionLoading || gpsLoading || isCheckedOut}
         style={{
           width: '100%',
-          padding: '14px 20px',
-          borderRadius: '14px',
+          padding: '13px 20px',
+          borderRadius: '12px',
           border: 'none',
           background: isCheckedOut
-            ? '#94a3b8'
-            : !cameraActive || !faceVerified
-              ? 'linear-gradient(135deg, #64748b 0%, #475569 100%)'
-              : isCheckedIn
-                ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
-                : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-          color: '#ffffff',
-          fontWeight: '800',
-          fontSize: '15px',
+            ? '#cbd5e1'
+            : !cameraActive
+              ? '#2563eb'
+              : !faceVerified
+                ? '#64748b'
+                : isOutOfRadius
+                  ? '#dc2626'
+                  : isCheckedIn
+                    ? '#2563eb'
+                    : '#059669',
+          color: isCheckedOut ? '#475569' : '#ffffff',
+          fontWeight: '700',
+          fontSize: '14.5px',
           cursor: isCheckedOut ? 'not-allowed' : 'pointer',
-          boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
+          boxShadow: isCheckedOut || !faceVerified ? 'none' : '0 4px 12px rgba(5, 150, 105, 0.25)',
           transition: 'all 0.2s ease',
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '10px'
+          gap: '8px'
         }}
       >
-        <span>{actionLoading ? '⏳' : isCheckedOut ? '✅' : !cameraActive ? '📷' : isCheckedIn ? '🏁' : '🚀'}</span>
         <span>
-          {actionLoading 
-            ? 'Đang đối soát FaceID & Ghi nhận công...' 
-            : isCheckedOut 
-              ? 'Hôm nay bạn đã hoàn thành ca làm việc' 
+          {actionLoading
+            ? 'Đang đối soát FaceID & ghi nhận công...'
+            : isCheckedOut
+              ? 'Đã hoàn thành ca làm việc hôm nay'
               : !cameraActive
-                ? `Bật Camera Để Quét FaceID ${isCheckedIn ? 'Ra Ca (Check-out)' : 'Vào Ca (Check-in)'}`
+                ? `Bật Camera để ${isCheckedIn ? 'Ra Ca (Check-out)' : 'Vào Ca (Check-in)'}`
                 : !faceVerified
-                  ? `⚠️ KHUÔN MẶT CHƯA KHỚP (${confidenceScore.toFixed(1)}% < 75%)`
-                  : isCheckedIn 
-                    ? `🏁 XÁC NHẬN RA CA / CHECK-OUT (${confidenceScore.toFixed(1)}%)` 
-                    : `🚀 XÁC NHẬN VÀO CA / CHECK-IN (${confidenceScore.toFixed(1)}%)`}
+                  ? `Đang chờ khớp khuôn mặt (${confidenceScore.toFixed(1)}% / 75%)`
+                  : isOutOfRadius
+                    ? `Ngoài bán kính trụ sở (${currentDist}m > ${officeRadius}m)`
+                    : isCheckedIn
+                      ? `Xác nhận Ra Ca / Check-out (${confidenceScore.toFixed(1)}%)`
+                      : `Xác nhận Vào Ca / Check-in (${confidenceScore.toFixed(1)}%)`}
         </span>
       </button>
 
