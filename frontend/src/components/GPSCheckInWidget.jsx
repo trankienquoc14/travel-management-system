@@ -44,22 +44,26 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState('');
 
-  // Trạng thái Face ID Đăng ký khuôn mặt đa chiều (Chuẩn Apple Face ID: Nhìn thẳng ➔ Quay trái ➔ Quay phải)
-  const [ekycStep, setEkycStep] = useState(1); // 1: FRONT, 2: ROTATE, 3: DONE
-  const [ekycMsg, setEkycMsg] = useState('1/3: Vui lòng nhìn thẳng vào giữa khung tròn 🎯');
+  // Trạng thái Face ID Đăng ký khuôn mặt đa chiều (5 bước: Nhìn thẳng ➔ Quay trái ➔ Quay phải ➔ Ngước lên ➔ Cúi xuống)
+  const [ekycStep, setEkycStep] = useState(1); // 1..5: active, 6: DONE
+  const [ekycMsg, setEkycMsg] = useState('1/5: Vui lòng nhìn thẳng vào giữa khung tròn');
   const [ekycPassedSteps, setEkycPassedSteps] = useState({
     front: false,
     turnLeft: false,
-    turnRight: false
+    turnRight: false,
+    tiltUp: false,
+    tiltDown: false
   });
   const ekycStepRef = useRef(1);
-  const ekycPassedStepsRef = useRef({ front: false, turnLeft: false, turnRight: false });
+  const ekycPassedStepsRef = useRef({ front: false, turnLeft: false, turnRight: false, tiltUp: false, tiltDown: false });
   const regScanIntervalRef = useRef(null);
   const frontSnapshotRef = useRef(null);
   const frontDescriptorRef = useRef(null);
   const consecutiveFrontCountRef = useRef(0);
   const consecutiveLeftCountRef = useRef(0);
   const consecutiveRightCountRef = useRef(0);
+  const consecutiveUpCountRef = useRef(0);
+  const consecutiveDownCountRef = useRef(0);
   const isRegScanningRef = useRef(false);
 
   const videoRef = useRef(null);
@@ -652,13 +656,15 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const startRegScanLoop = () => {
     stopRegScanLoop();
     ekycStepRef.current = 1;
-    ekycPassedStepsRef.current = { front: false, turnLeft: false, turnRight: false };
+    ekycPassedStepsRef.current = { front: false, turnLeft: false, turnRight: false, tiltUp: false, tiltDown: false };
     setEkycStep(1);
-    setEkycMsg('1/3: Vui lòng nhìn thẳng vào giữa khung tròn 🎯');
-    setEkycPassedSteps({ front: false, turnLeft: false, turnRight: false });
+    setEkycMsg('1/5: Vui lòng nhìn thẳng vào giữa khung tròn');
+    setEkycPassedSteps({ front: false, turnLeft: false, turnRight: false, tiltUp: false, tiltDown: false });
     consecutiveFrontCountRef.current = 0;
     consecutiveLeftCountRef.current = 0;
     consecutiveRightCountRef.current = 0;
+    consecutiveUpCountRef.current = 0;
+    consecutiveDownCountRef.current = 0;
     frontSnapshotRef.current = null;
     frontDescriptorRef.current = null;
 
@@ -712,7 +718,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     if (ekycStepRef.current === 1) {
       if (pose.isFront) {
         consecutiveFrontCountRef.current += 1;
-        setEkycMsg('✅ Đang cố định góc thẳng... Giữ yên khuôn mặt');
+        setEkycMsg('Đang cố định góc thẳng... Giữ yên khuôn mặt');
         if (consecutiveFrontCountRef.current >= 3) {
           frontSnapshotRef.current = canvas.toDataURL('image/jpeg', 0.92);
           frontDescriptorRef.current = detection.descriptor;
@@ -721,53 +727,78 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
           setEkycPassedSteps(prev => ({ ...prev, front: true }));
           ekycStepRef.current = 2;
           setEkycStep(2);
-          setEkycMsg('2/3: Từ từ quay nhẹ mặt sang TRÁI 👈');
+          setEkycMsg('2/5: Từ từ quay nhẹ mặt sang TRÁI');
         }
       } else {
         consecutiveFrontCountRef.current = 0;
-        setEkycMsg('1/3: Vui lòng nhìn thẳng vào giữa khung tròn 🎯');
+        setEkycMsg('1/5: Vui lòng nhìn thẳng vào giữa khung tròn');
       }
       return;
     }
 
-    // BƯỚC 2 & 3: QUÉT ĐA GÓC XOAY ĐẦU (CHUẨN APPLE FACE ID: TỰ DO QUAY TRÁI HOẶC PHẢI)
-    if (ekycStepRef.current >= 2) {
-      // Quét góc nghiêng bên Trái
+    // BƯỚC 2 -> 5: QUÉT 4 GÓC XOAY ĐẦU (TRÁI, PHẢI, NGƯỚC LÊN, CÚI XUỐNG)
+    if (ekycStepRef.current >= 2 && ekycStepRef.current < 6) {
       if (!ekycPassedStepsRef.current.turnLeft && pose.isTurnLeft) {
         consecutiveLeftCountRef.current += 1;
-        setEkycMsg('👈 Rất tốt! Đang quét góc mặt bên trái...');
+        setEkycMsg('Rất tốt! Đang ghi nhận góc mặt bên trái...');
         if (consecutiveLeftCountRef.current >= 2) {
           try { soundService.playSuccess(); } catch (s) {}
           ekycPassedStepsRef.current.turnLeft = true;
           setEkycPassedSteps(prev => ({ ...prev, turnLeft: true }));
           consecutiveLeftCountRef.current = 0;
         }
-      } 
-      // Quét góc nghiêng bên Phải
-      else if (!ekycPassedStepsRef.current.turnRight && pose.isTurnRight) {
+      } else if (!ekycPassedStepsRef.current.turnRight && pose.isTurnRight) {
         consecutiveRightCountRef.current += 1;
-        setEkycMsg('👉 Rất tốt! Đang quét góc mặt bên phải...');
+        setEkycMsg('Rất tốt! Đang ghi nhận góc mặt bên phải...');
         if (consecutiveRightCountRef.current >= 2) {
           try { soundService.playSuccess(); } catch (s) {}
           ekycPassedStepsRef.current.turnRight = true;
           setEkycPassedSteps(prev => ({ ...prev, turnRight: true }));
           consecutiveRightCountRef.current = 0;
         }
-      } 
-      else {
-        // Hướng dẫn góc còn thiếu
+      } else if (!ekycPassedStepsRef.current.tiltUp && pose.isTiltedUp) {
+        consecutiveUpCountRef.current += 1;
+        setEkycMsg('Rất tốt! Đang ghi nhận góc ngước lên...');
+        if (consecutiveUpCountRef.current >= 2) {
+          try { soundService.playSuccess(); } catch (s) {}
+          ekycPassedStepsRef.current.tiltUp = true;
+          setEkycPassedSteps(prev => ({ ...prev, tiltUp: true }));
+          consecutiveUpCountRef.current = 0;
+        }
+      } else if (!ekycPassedStepsRef.current.tiltDown && pose.isTiltedDown) {
+        consecutiveDownCountRef.current += 1;
+        setEkycMsg('Rất tốt! Đang ghi nhận góc cúi xuống...');
+        if (consecutiveDownCountRef.current >= 2) {
+          try { soundService.playSuccess(); } catch (s) {}
+          ekycPassedStepsRef.current.tiltDown = true;
+          setEkycPassedSteps(prev => ({ ...prev, tiltDown: true }));
+          consecutiveDownCountRef.current = 0;
+        }
+      } else {
         if (!ekycPassedStepsRef.current.turnLeft) {
-          setEkycMsg('2/3: Từ từ quay nhẹ mặt sang TRÁI 👈');
+          ekycStepRef.current = 2;
+          setEkycStep(2);
+          setEkycMsg('2/5: Từ từ quay nhẹ mặt sang TRÁI');
         } else if (!ekycPassedStepsRef.current.turnRight) {
-          setEkycMsg('3/3: Từ từ quay nhẹ mặt sang PHẢI 👉');
+          ekycStepRef.current = 3;
+          setEkycStep(3);
+          setEkycMsg('3/5: Từ từ quay nhẹ mặt sang PHẢI');
+        } else if (!ekycPassedStepsRef.current.tiltUp) {
+          ekycStepRef.current = 4;
+          setEkycStep(4);
+          setEkycMsg('4/5: Từ từ ngước nhẹ mặt LÊN TRÊN');
+        } else if (!ekycPassedStepsRef.current.tiltDown) {
+          ekycStepRef.current = 5;
+          setEkycStep(5);
+          setEkycMsg('5/5: Từ từ cúi nhẹ mặt XUỐNG DƯỚI');
         }
       }
 
-      // Khi đã quét đủ cả góc Trái và Phải
-      if (ekycPassedStepsRef.current.turnLeft && ekycPassedStepsRef.current.turnRight) {
-        ekycStepRef.current = 4;
-        setEkycStep(4);
-        setEkycMsg('🎉 Quét đa góc Face ID hoàn tất! Đang lưu hồ sơ...');
+      const p = ekycPassedStepsRef.current;
+      if (p.turnLeft && p.turnRight && p.tiltUp && p.tiltDown) {
+        ekycStepRef.current = 6;
+        setEkycStep(6);
+        setEkycMsg('Hoàn tất quét 5 góc khuôn mặt! Đang lưu hồ sơ...');
         stopRegScanLoop();
         const finalPhoto = frontSnapshotRef.current || canvas.toDataURL('image/jpeg', 0.92);
         await handleSaveFaceData(finalPhoto, detection.box);
@@ -1684,40 +1715,92 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             position: 'relative',
             textAlign: 'center'
           }}>
-            <button 
-              onClick={() => { stopRegCamera(); setShowRegisterModal(false); }}
-              style={{ position: 'absolute', top: '16px', right: '16px', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 'bold', color: '#64748b' }}
-            >
-              ✕
-            </button>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '12px',
+              paddingBottom: '14px',
+              marginBottom: '16px',
+              borderBottom: '1px solid #f1f5f9',
+              textAlign: 'left'
+            }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                  Sinh trắc học FaceID 3D
+                </div>
+                <h3 style={{ margin: '3px 0 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
+                  Đăng Ký Khuôn Mặt Mẫu
+                </h3>
+                <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '12.5px' }}>
+                  Xoay nhẹ khuôn mặt theo 5 góc để hoàn tất hồ sơ định danh.
+                </p>
+              </div>
+              <button 
+                onClick={() => { stopRegCamera(); setShowRegisterModal(false); }}
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  width: '34px',
+                  height: '34px',
+                  cursor: 'pointer',
+                  fontWeight: '700',
+                  color: '#64748b',
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+                aria-label="Đóng"
+              >
+                ✕
+              </button>
+            </div>
 
-            <h3 style={{ margin: '0 0 6px 0', fontSize: '19px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-              <span>🍏</span> Đăng Ký Face ID 3D (Chuẩn Apple Face ID)
-            </h3>
-            <p style={{ margin: '0 0 14px 0', color: '#64748b', fontSize: '12px' }}>
-              Hệ thống hướng dẫn xoay góc mặt tự nhiên: Nhìn thẳng ➔ Quay nhẹ sang trái ➔ Quay nhẹ sang phải.
-            </p>
-
-            {/* THANH TIẾN TRÌNH 3 BƯỚC APPLE FACE ID */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '12px' }}>
-              <div style={{ padding: '8px 4px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', background: ekycPassedSteps.front ? '#dcfce7' : ekycStep === 1 ? '#e0f2fe' : '#f1f5f9', color: ekycPassedSteps.front ? '#166534' : ekycStep === 1 ? '#0284c7' : '#94a3b8', border: ekycStep === 1 ? '1.5px solid #0284c7' : '1px solid transparent', textAlign: 'center' }}>
-                {ekycPassedSteps.front ? '✅' : '1.'} Nhìn thẳng 🎯
-              </div>
-              <div style={{ padding: '8px 4px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', background: ekycPassedSteps.turnLeft ? '#dcfce7' : (!ekycPassedSteps.turnLeft && ekycStep >= 2) ? '#ede9fe' : '#f1f5f9', color: ekycPassedSteps.turnLeft ? '#166534' : (!ekycPassedSteps.turnLeft && ekycStep >= 2) ? '#7c3aed' : '#94a3b8', border: (!ekycPassedSteps.turnLeft && ekycStep >= 2) ? '1.5px solid #7c3aed' : '1px solid transparent', textAlign: 'center' }}>
-                {ekycPassedSteps.turnLeft ? '✅' : '2.'} Quay trái 👈
-              </div>
-              <div style={{ padding: '8px 4px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', background: ekycPassedSteps.turnRight ? '#dcfce7' : (ekycPassedSteps.turnLeft && !ekycPassedSteps.turnRight) ? '#ede9fe' : '#f1f5f9', color: ekycPassedSteps.turnRight ? '#166534' : (ekycPassedSteps.turnLeft && !ekycPassedSteps.turnRight) ? '#7c3aed' : '#94a3b8', border: (ekycPassedSteps.turnLeft && !ekycPassedSteps.turnRight) ? '1.5px solid #7c3aed' : '1px solid transparent', textAlign: 'center' }}>
-                {ekycPassedSteps.turnRight ? '✅' : '3.'} Quay phải 👉
-              </div>
+            {/* THANH TIẾN TRÌNH 5 BƯỚC HIỆN ĐẠI */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', marginBottom: '12px' }}>
+              {[
+                { key: 'front', num: 1, label: 'Thẳng' },
+                { key: 'turnLeft', num: 2, label: 'Trái' },
+                { key: 'turnRight', num: 3, label: 'Phải' },
+                { key: 'tiltUp', num: 4, label: 'Lên' },
+                { key: 'tiltDown', num: 5, label: 'Xuống' }
+              ].map((st) => {
+                const isDone = ekycPassedSteps[st.key];
+                const isCurrent = !isDone && (
+                  (st.num === 1 && ekycStep === 1) ||
+                  (st.num > 1 && ekycStep === st.num)
+                );
+                return (
+                  <div
+                    key={st.key}
+                    style={{
+                      padding: '7px 4px',
+                      borderRadius: '10px',
+                      fontSize: '11.5px',
+                      fontWeight: '700',
+                      background: isDone ? '#ecfdf5' : isCurrent ? '#eff6ff' : '#f8fafc',
+                      color: isDone ? '#059669' : isCurrent ? '#0284c7' : '#94a3b8',
+                      border: isDone ? '1px solid #a7f3d0' : isCurrent ? '1.5px solid #0284c7' : '1px solid #e2e8f0',
+                      textAlign: 'center',
+                      whiteSpace: 'nowrap',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    {isDone ? '✓ ' : `${st.num}. `}{st.label}
+                  </div>
+                );
+              })}
             </div>
 
             {/* THANH PROGRESS NẰM NGANG */}
-            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '10px', overflow: 'hidden', marginBottom: '14px' }}>
+            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginBottom: '16px' }}>
               <div style={{
                 height: '100%',
-                width: ekycStep === 4 ? '100%' : (ekycPassedSteps.turnLeft || ekycPassedSteps.turnRight) ? '66%' : ekycPassedSteps.front ? '33%' : '10%',
-                background: ekycStep === 4 ? '#10b981' : 'linear-gradient(90deg, #0284c7 0%, #10b981 100%)',
-                transition: 'width 0.4s ease'
+                width: `${Math.max(8, (Object.values(ekycPassedSteps).filter(Boolean).length / 5) * 100)}%`,
+                background: ekycStep === 6 ? '#10b981' : 'linear-gradient(90deg, #0284c7 0%, #10b981 100%)',
+                transition: 'width 0.35s ease'
               }} />
             </div>
 
@@ -1733,50 +1816,67 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               </div>
             )}
 
-            {/* KHUNG CAMERA ĐĂNG KÝ VỚI VIỀN PHẢN HỒI REALTIME */}
+            {/* KHUNG CAMERA ĐĂNG KÝ VỚI VÒNG TRÒN TIẾN ĐỘ 5 HƯỚNG */}
             <div style={{
-              width: '230px',
-              height: '230px',
+              width: '236px',
+              height: '236px',
               margin: '0 auto 14px auto',
-              borderRadius: '50%',
-              overflow: 'hidden',
-              border: `4px solid ${ekycStep === 4 ? '#10b981' : (ekycPassedSteps.turnLeft || ekycPassedSteps.turnRight) ? '#8b5cf6' : '#0284c7'}`,
-              boxShadow: `0 0 25px ${ekycStep === 4 ? 'rgba(16, 185, 129, 0.45)' : 'rgba(2, 132, 199, 0.4)'}`,
               position: 'relative',
-              background: '#0f172a',
-              transition: 'border-color 0.3s ease, box-shadow 0.3s ease'
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
             }}>
-              <video 
-                ref={regVideoRef} 
-                autoPlay 
-                playsInline 
-                muted 
-                style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} 
-              />
+              <svg width="236" height="236" viewBox="0 0 236 236" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+                {/* Vòng nền xám nhạt */}
+                <circle cx="118" cy="118" r="113" fill="none" stroke="#e2e8f0" strokeWidth="5" />
+                {/* 4 cung hướng: Trên (Lên), Phải, Dưới (Xuống), Trái */}
+                <path d="M 46 34 A 113 113 0 0 1 190 34" fill="none" stroke={ekycPassedSteps.tiltUp ? '#10b981' : ekycStep === 4 ? '#0284c7' : '#cbd5e1'} strokeWidth="6" strokeLinecap="round" />
+                <path d="M 202 46 A 113 113 0 0 1 202 190" fill="none" stroke={ekycPassedSteps.turnRight ? '#10b981' : ekycStep === 3 ? '#0284c7' : '#cbd5e1'} strokeWidth="6" strokeLinecap="round" />
+                <path d="M 190 202 A 113 113 0 0 1 46 202" fill="none" stroke={ekycPassedSteps.tiltDown ? '#10b981' : ekycStep === 5 ? '#0284c7' : '#cbd5e1'} strokeWidth="6" strokeLinecap="round" />
+                <path d="M 34 190 A 113 113 0 0 1 34 46" fill="none" stroke={ekycPassedSteps.turnLeft ? '#10b981' : ekycStep === 2 ? '#0284c7' : '#cbd5e1'} strokeWidth="6" strokeLinecap="round" />
+              </svg>
+
               <div style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                width: '150px',
-                height: '180px',
-                border: '2px dashed rgba(255,255,255,0.7)',
+                width: '212px',
+                height: '212px',
                 borderRadius: '50%',
-                pointerEvents: 'none'
-              }} />
+                overflow: 'hidden',
+                border: `3px solid ${ekycStep === 6 ? '#10b981' : ekycPassedSteps.front ? '#0284c7' : '#cbd5e1'}`,
+                position: 'relative',
+                background: '#0f172a',
+                transition: 'border-color 0.3s ease'
+              }}>
+                <video 
+                  ref={regVideoRef} 
+                  autoPlay 
+                  playsInline 
+                  muted 
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} 
+                />
+                <div style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  width: '138px',
+                  height: '166px',
+                  border: '1.5px dashed rgba(255,255,255,0.65)',
+                  borderRadius: '50%',
+                  pointerEvents: 'none'
+                }} />
+              </div>
             </div>
 
             {/* BANNER THÔNG BÁO CHỈ DẪN TRỰC TIẾP */}
             <div style={{
-              background: ekycStep === 4 ? '#f0fdf4' : ekycStep >= 2 ? '#faf5ff' : '#f0f9ff',
-              color: ekycStep === 4 ? '#166534' : ekycStep >= 2 ? '#6b21a8' : '#0369a1',
-              border: '1px solid',
-              borderColor: ekycStep === 4 ? '#bbf7d0' : ekycStep >= 2 ? '#e9d5ff' : '#bae6fd',
+              background: ekycStep === 6 ? '#ecfdf5' : '#f0f9ff',
+              color: ekycStep === 6 ? '#047857' : '#0369a1',
+              border: `1px solid ${ekycStep === 6 ? '#a7f3d0' : '#bae6fd'}`,
               padding: '10px 14px',
               borderRadius: '12px',
               fontSize: '13px',
-              fontWeight: '800',
-              marginBottom: '14px',
+              fontWeight: '700',
+              marginBottom: '12px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1792,23 +1892,22 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
                 disabled={regLoading}
                 style={{
                   width: '100%',
-                  padding: '12px',
-                  borderRadius: '12px',
-                  background: regLoading ? '#94a3b8' : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                  border: 'none',
-                  color: '#ffffff',
-                  fontWeight: '800',
-                  fontSize: '13px',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  color: '#334155',
+                  fontWeight: '700',
+                  fontSize: '12.5px',
                   cursor: regLoading ? 'wait' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 12px rgba(2, 132, 199, 0.35)'
+                  gap: '6px'
                 }}
               >
-                <span>{regLoading ? '⏳' : '⚡'}</span>
-                <span>{regLoading ? 'Đang trích xuất AI & lưu hồ sơ...' : 'Chụp Trực Tiếp (Bỏ qua xoay mặt)'}</span>
+                <span>{regLoading ? '⏳' : '📸'}</span>
+                <span>{regLoading ? 'Đang trích xuất AI & lưu hồ sơ...' : 'Chụp trực tiếp (bỏ qua xoay 5 góc)'}</span>
               </button>
 
               <div style={{
