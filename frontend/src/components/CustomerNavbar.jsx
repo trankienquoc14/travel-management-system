@@ -401,7 +401,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
 
                                 {/* DROPDOWN THÔNG BÁO */}
                                 {showNotifications && (
-                                    <div style={{ 
+                                    <div className="customer-notification-dropdown" style={{ 
                                         position: 'absolute', 
                                         top: 'calc(100% + 12px)', 
                                         right: 0, 

@@ -3210,6 +3210,14 @@ body {
     background: transparent !important;
     box-shadow: none !important;
   }
+  .customer-notification-dropdown {
+    position: fixed !important;
+    top: 64px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
 
   /* 2. Hero Banner Slider */
   .hero-wrapper {
