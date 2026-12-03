@@ -121,15 +121,53 @@ function formatDateVi(d) {
   return dt.toLocaleDateString('vi-VN');
 }
 
+const DESTINATION_ALIAS_GROUPS = [
+  ['tp. hồ chí minh', 'hồ chí minh', 'sài gòn', 'vũng tàu', 'bà rịa', 'bà rịa - vũng tàu', 'hồ tràm', 'côn đảo', 'bình dương'],
+  ['lâm đồng', 'đà lạt', 'bình thuận', 'phan thiết', 'mũi né', 'phú quý', 'đắk nông'],
+  ['khánh hòa', 'nha trang', 'ninh thuận', 'phan rang', 'vĩnh hy'],
+  ['đà nẵng', 'quảng nam', 'hội an', 'cù lao chàm'],
+  ['an giang', 'kiên giang', 'phú quốc', 'hà tiên', 'nam du', 'rạch giá'],
+  ['gia lai', 'pleiku', 'bình định', 'quy nhơn'],
+  ['tuyên quang', 'hà giang', 'đồng văn'],
+  ['đắk lắk', 'buôn ma thuột', 'phú yên', 'tuy hòa'],
+  ['quảng ngãi', 'kon tum', 'măng đen', 'lý sơn'],
+  ['cần thơ', 'sóc trăng', 'hậu giang'],
+  ['đồng tháp', 'tiền giang', 'mỹ tho'],
+  ['cà mau', 'bạc liêu'],
+  ['vĩnh long', 'bến tre', 'trà vinh'],
+  ['lào cai', 'sapa', 'sa pa', 'yên bái', 'mù cang chải'],
+  ['quảng trị', 'quảng bình', 'phong nha'],
+  ['ninh bình', 'tràng an', 'hà nam', 'tam chúc', 'nam định'],
+  ['phú thọ', 'vĩnh phúc', 'tam đảo', 'hòa bình', 'mai châu'],
+  ['hải phòng', 'cát bà', 'hải dương'],
+  ['thái nguyên', 'bắc kạn', 'ba bể'],
+  ['tây ninh', 'long an']
+];
+
+function expandDestinationKeywords(rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return [];
+  const expanded = new Set([q]);
+  if (q.length < 4) return Array.from(expanded);
+  for (const group of DESTINATION_ALIAS_GROUPS) {
+    const matched = group.some((term) => term === q || q.includes(term) || (q.length >= 5 && term.includes(q)));
+    if (matched) {
+      for (const term of group) expanded.add(term);
+    }
+  }
+  return Array.from(expanded);
+}
+
 async function searchTours(pool, args = {}) {
   const { destination, keyword, maxPrice, minPrice, minDays, maxDays, region, isFar, isNear, isCheapSort } = args;
   const where = [`t.status = 'Active'`, `(t.is_custom IS NULL OR t.is_custom = 0)`];
   const params = [];
 
   if (destination && String(destination).trim()) {
-    const like = `%${String(destination).trim()}%`;
-    where.push(`(t.destination LIKE ? OR t.tour_name LIKE ?)`);
-    params.push(like, like);
+    const terms = expandDestinationKeywords(destination);
+    const orClauses = terms.map(() => `(LOWER(t.destination) LIKE ? OR LOWER(t.tour_name) LIKE ?)`).join(' OR ');
+    where.push(`(${orClauses})`);
+    terms.forEach((term) => params.push(`%${term}%`, `%${term}%`));
   }
   if (keyword && String(keyword).trim()) {
     const like = `%${String(keyword).trim()}%`;
@@ -165,11 +203,11 @@ async function searchTours(pool, args = {}) {
   // Filter for region
   if (region) {
     const REGION_MAP = {
-      north: ['Hà Nội', 'Sapa', 'Hạ Long', 'Ninh Bình', 'Hà Giang', 'Tam Chúc', 'Tràng An'],
-      central: ['Đà Nẵng', 'Hội An', 'Huế', 'Nha Trang', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết'],
-      highland: ['Tây Nguyên', 'Đắk Lắk', 'Đà Lạt', 'Pleiku', 'Măng Đen', 'Buôn Ma Thuột'],
-      south: ['Cần Thơ', 'Miền Tây', 'Tây Ninh', 'Đồng Tháp', 'Vũng Tàu', 'Bến Tre', 'Cà Mau', 'Mỹ Tho'],
-      beach: ['Phú Quốc', 'Nha Trang', 'Đà Nẵng', 'Vũng Tàu', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết']
+      north: ['Hà Nội', 'Sapa', 'Hạ Long', 'Ninh Bình', 'Hà Giang', 'Tuyên Quang', 'Tam Chúc', 'Tràng An', 'Lào Cai', 'Hải Phòng', 'Phú Thọ'],
+      central: ['Đà Nẵng', 'Hội An', 'Huế', 'Nha Trang', 'Khánh Hòa', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết', 'Mũi Né', 'Quảng Trị', 'Quảng Bình', 'Quảng Ngãi'],
+      highland: ['Tây Nguyên', 'Đắk Lắk', 'Đà Lạt', 'Lâm Đồng', 'Pleiku', 'Gia Lai', 'Măng Đen', 'Buôn Ma Thuột', 'Kon Tum'],
+      south: ['Cần Thơ', 'Miền Tây', 'Tây Ninh', 'Đồng Tháp', 'Vũng Tàu', 'Hồ Chí Minh', 'Bến Tre', 'Vĩnh Long', 'Cà Mau', 'Mỹ Tho', 'An Giang', 'Phú Quốc'],
+      beach: ['Phú Quốc', 'Nha Trang', 'Khánh Hòa', 'Đà Nẵng', 'Vũng Tàu', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết', 'Mũi Né', 'Côn Đảo']
     };
     const targetTerms = REGION_MAP[String(region).toLowerCase()];
     if (targetTerms && targetTerms.length > 0) {

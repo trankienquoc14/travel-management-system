@@ -11,6 +11,7 @@ import CustomerAIChatWidget from './CustomerAIChatWidget';
 import { useRealtime } from '../services/realtimeService';
 import { createTourSlug } from '../utils/slugify';
 import { getImageUrl } from '../utils/imageUrl';
+import { expandDestinationKeywords } from '../utils/destinationAliases';
 import '../index.css';
 
 const HomePage = () => {
@@ -260,9 +261,11 @@ const HomePage = () => {
         const isDefaultShowcase = trendingTab === 'Tất cả' && selectedRegion === 'Tất cả' && selectedCategory === 'Tất cả' && currentSearch === '';
         const matchNotDuplicatePromo = !isDefaultShowcase || !promoTourIds.has(tour.tour_id);
 
-        const matchSearch = currentSearch === '' || 
-            tour.destination?.toLowerCase().includes(currentSearch.toLowerCase()) ||
-            tour.tour_name?.toLowerCase().includes(currentSearch.toLowerCase());
+        const expandedSearchTerms = currentSearch ? expandDestinationKeywords(currentSearch) : [];
+        const tourDestLower = (tour.destination || '').toLowerCase();
+        const tourNameLower = (tour.tour_name || '').toLowerCase();
+        const matchSearch = currentSearch === '' ||
+            expandedSearchTerms.some(term => tourDestLower.includes(term) || tourNameLower.includes(term));
 
         const matchCat = selectedCategory === 'Tất cả' ||
             (selectedCategory === 'Nghỉ dưỡng' && checkPurposeMatch(tour, ['Nghỉ dưỡng'])) ||
@@ -275,7 +278,10 @@ const HomePage = () => {
 
         let matchDestArr = true;
         if (preferences.destinations && preferences.destinations.length > 0) {
-            matchDestArr = preferences.destinations.some(d => tour.destination?.toLowerCase().includes(d.toLowerCase()) || tour.tour_name?.toLowerCase().includes(d.toLowerCase()));
+            matchDestArr = preferences.destinations.some(d => {
+                const terms = expandDestinationKeywords(d);
+                return terms.some(term => tourDestLower.includes(term) || tourNameLower.includes(term));
+            });
         }
 
         let matchDuration = checkDurationMatch(tour, preferences.duration);
@@ -302,10 +308,10 @@ const HomePage = () => {
 
         let matchRegion = true;
         if (selectedRegion !== 'Tất cả') {
-            const mienBac = ['Hà Nội', 'Sapa', 'Hạ Long', 'Hà Giang', 'Ninh Bình', 'Cát Bà', 'Mộc Châu', 'Lào Cai'];
-            const mienTrung = ['Đà Nẵng', 'Quy Nhơn', 'Phú Yên', 'Nha Trang', 'Huế', 'Hội An', 'Quảng Nam', 'Quảng Bình', 'Ninh Thuận', 'Bình Thuận', 'Bình Định'];
-            const mienNam = ['Phú Quốc', 'Cần Thơ', 'Tây Ninh', 'Hồ Chí Minh', 'Vũng Tàu', 'Bến Tre', 'Sài Gòn', 'Cà Mau', 'Kiên Giang'];
-            const tayNguyen = ['Đà Lạt', 'Tây Nguyên', 'Buôn Ma Thuột', 'Đắk Lắk', 'Pleiku'];
+            const mienBac = ['Hà Nội', 'Sapa', 'Hạ Long', 'Hà Giang', 'Tuyên Quang', 'Ninh Bình', 'Cát Bà', 'Hải Phòng', 'Mộc Châu', 'Lào Cai', 'Yên Bái', 'Phú Thọ', 'Thái Nguyên', 'Hưng Yên', 'Bắc Ninh'];
+            const mienTrung = ['Đà Nẵng', 'Quy Nhơn', 'Phú Yên', 'Nha Trang', 'Khánh Hòa', 'Huế', 'Hội An', 'Quảng Nam', 'Quảng Bình', 'Quảng Trị', 'Ninh Thuận', 'Bình Thuận', 'Phan Thiết', 'Mũi Né', 'Bình Định', 'Quảng Ngãi', 'Đắk Lắk'];
+            const mienNam = ['Phú Quốc', 'An Giang', 'Cần Thơ', 'Tây Ninh', 'Hồ Chí Minh', 'Vũng Tàu', 'Bà Rịa', 'Bình Dương', 'Bến Tre', 'Vĩnh Long', 'Sài Gòn', 'Cà Mau', 'Kiên Giang', 'Đồng Tháp', 'Mỹ Tho', 'Long An'];
+            const tayNguyen = ['Đà Lạt', 'Lâm Đồng', 'Tây Nguyên', 'Buôn Ma Thuột', 'Đắk Lắk', 'Pleiku', 'Gia Lai', 'Kon Tum', 'Măng Đen'];
             
             const dest = tour.destination?.toLowerCase() || '';
             if (selectedRegion === 'Miền Bắc') {

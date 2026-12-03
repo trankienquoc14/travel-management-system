@@ -150,7 +150,7 @@ const ServiceForm = ({ editData, onBack }) => {
                 
                 {!isGlobalService && (
                     <div className="form-group">
-                        <label>Điểm đến (Tỉnh/Thành) *</label>
+                        <label>Điểm đến / Địa danh du lịch *</label>
                         <select name="destination_id" value={formData.destination_id} onChange={handleChange} required style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }}>
                             <option value="">-- Chọn điểm đến --</option>
                             {destinations.map(d => (
