@@ -266,6 +266,16 @@ exports.updateProfile = async (req, res) => {
       replacements.push(avatarPath); 
     }
     if (face_descriptor !== undefined) {
+      const [faceRows] = await sequelize.query(
+        'SELECT face_descriptor FROM users WHERE user_id = ?',
+        { replacements: [userId] }
+      );
+      if (faceRows.length > 0 && faceRows[0].face_descriptor) {
+        return res.status(403).json({
+          success: false,
+          message: 'Hồ sơ FaceID đã được khóa bảo mật sau lần đăng ký đầu tiên. Vui lòng liên hệ HR hoặc Admin để cấp quyền đăng ký lại!'
+        });
+      }
       updateFields.push('face_descriptor = ?');
       const descStr = typeof face_descriptor === 'string' ? face_descriptor : JSON.stringify(face_descriptor);
       replacements.push(descStr);

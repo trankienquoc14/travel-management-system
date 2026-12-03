@@ -106,7 +106,8 @@ async function getOfficeSettingsHelper() {
 exports.getAllEmployees = async (req, res) => {
   try {
     const [employees] = await sequelize.query(`
-      SELECT u.user_id, u.role_id, u.full_name, u.email, u.phone, u.avatar, u.gender, u.date_of_birth, u.status, u.created_at, r.role_name 
+      SELECT u.user_id, u.role_id, u.full_name, u.email, u.phone, u.avatar, u.gender, u.date_of_birth, u.status, u.created_at, r.role_name,
+        CASE WHEN u.face_descriptor IS NOT NULL AND u.face_descriptor != '' THEN 1 ELSE 0 END AS has_face_id
       FROM users u 
       JOIN roles r ON u.role_id = r.role_id 
       WHERE u.role_id NOT IN (6, 7) 
@@ -1333,7 +1334,7 @@ exports.getMyFaceProfile = async (req, res) => {
         email: user.email,
         avatar: user.avatar,
         face_descriptor: user.face_descriptor,
-        has_face_profile: !!(user.face_descriptor || user.avatar)
+        has_face_profile: !!user.face_descriptor
       }
     });
   } catch (error) {
@@ -1342,13 +1343,24 @@ exports.getMyFaceProfile = async (req, res) => {
   }
 };
 
-// 18c. ĐĂNG KÝ HOẶC CẬP NHẬT ẢNH KHUÔN MẶT MẪU FACE ID (LƯU VĨNH VIỄN CSDL)
+// 18c. ĐĂNG KÝ KHUÔN MẶT MẪU FACE ID (CHỈ TỰ ĐĂNG KÝ LẦN ĐẦU, ĐÃ CÓ THÌ PHẢI HR/ADMIN RESET)
 exports.updateMyFaceProfile = async (req, res) => {
   try {
     await ensureBiometricAndAttendanceSchema();
     const userId = req.user?.user_id || req.user?.id || req.user?.userId;
     if (!userId) {
       return res.status(401).json({ success: false, message: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại!' });
+    }
+
+    const [existingFaceRows] = await sequelize.query(
+      'SELECT face_descriptor FROM users WHERE user_id = ?',
+      { replacements: [userId] }
+    );
+    if (existingFaceRows.length > 0 && existingFaceRows[0].face_descriptor) {
+      return res.status(403).json({
+        success: false,
+        message: 'Hồ sơ FaceID đã được khóa bảo mật sau lần đăng ký đầu tiên. Vui lòng liên hệ HR hoặc Admin để reset nếu cần cập nhật lại!'
+      });
     }
 
     const { face_image, face_descriptor } = req.body;
@@ -1373,11 +1385,34 @@ exports.updateMyFaceProfile = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Đăng ký khuôn mặt mẫu FaceID vào hồ sơ thành công (Lưu vĩnh viễn trên CSDL)!',
+      message: 'Đăng ký khuôn mặt mẫu FaceID vào hồ sơ thành công (Đã khóa bảo mật)!',
       data: { face_descriptor: descriptorStr, has_face_profile: true }
     });
   } catch (error) {
     console.error("Lỗi updateMyFaceProfile:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 18d. ADMIN / HR MANAGER RESET DỮ LIỆU FACE ID CỦA NHÂN VIÊN ĐỂ ĐĂNG KÝ LẠI
+exports.resetEmployeeFaceId = async (req, res) => {
+  try {
+    await ensureBiometricAndAttendanceSchema();
+    const targetId = req.params.id;
+    const [result] = await sequelize.query(
+      'UPDATE users SET face_descriptor = NULL WHERE user_id = ?',
+      { replacements: [targetId] }
+    );
+    const affected = result?.affectedRows ?? 1;
+    if (affected === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy nhân viên!' });
+    }
+    res.status(200).json({
+      success: true,
+      message: 'Đã reset hồ sơ FaceID thành công. Nhân viên có thể tự đăng ký lại khuôn mặt mới!'
+    });
+  } catch (error) {
+    console.error("Lỗi resetEmployeeFaceId:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 };

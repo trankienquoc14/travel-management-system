@@ -9,6 +9,7 @@ router.get('/employees', protect, restrictTo(1, 2, 3), hrController.getAllEmploy
 router.post('/employees', protect, restrictTo(1, 2), hrController.createEmployee);
 router.put('/employees/:id', protect, restrictTo(1, 2), hrController.updateEmployee);
 router.delete('/employees/:id', protect, restrictTo(1, 2), hrController.deleteEmployee);
+router.put('/employees/:id/reset-face', protect, restrictTo(1, 2), hrController.resetEmployeeFaceId);
 router.get('/employees/:id/tour-stats', protect, restrictTo(1, 2), hrController.getEmployeeTourStats);
 
 router.get('/performance', protect, restrictTo(1, 2), hrController.getAllPerformanceReviews);

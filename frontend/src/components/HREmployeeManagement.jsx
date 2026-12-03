@@ -92,6 +92,25 @@ const HREmployeeManagement = () => {
     }
   };
 
+  const handleResetFaceId = async (emp) => {
+    if (!window.confirm(`Bạn có chắc muốn reset dữ liệu FaceID của "${emp.full_name}"? Nhân viên sẽ cần đăng ký lại khuôn mặt mới.`)) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.put(`http://localhost:5000/api/hr/employees/${emp.user_id}/reset-face`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.data.success) {
+        alert(res.data.message || 'Đã reset FaceID thành công!');
+        fetchEmployees();
+      }
+    } catch (error) {
+      alert(error.response?.data?.message || 'Không thể reset FaceID cho nhân viên này.');
+    }
+  };
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -371,6 +390,25 @@ const HREmployeeManagement = () => {
                     <button className="btn-action edit" onClick={() => handleEdit(emp)} title="Chỉnh sửa">
                       ✏️
                     </button>
+                    {emp.has_face_id ? (
+                      <button
+                        className="btn-action"
+                        onClick={() => handleResetFaceId(emp)}
+                        title="Reset dữ liệu FaceID để nhân viên đăng ký lại"
+                        style={{
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                          border: '1px solid #bfdbfe',
+                          borderRadius: '6px',
+                          padding: '4px 8px',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Reset FaceID
+                      </button>
+                    ) : null}
                     <button className="btn-action delete" onClick={() => handleDelete(emp.user_id)} title="Xóa tài khoản">
                       🗑️
                     </button>

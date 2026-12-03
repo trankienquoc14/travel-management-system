@@ -1181,32 +1181,50 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               {profileDescriptor ? 'Đã kích hoạt hồ sơ FaceID' : 'Chưa đăng ký khuôn mặt mẫu'}
             </div>
             <div style={{ color: '#64748b', fontSize: '11.5px', lineHeight: 1.35, marginTop: '1px' }}>
-              {profileDescriptor ? 'Đối soát sinh trắc học 128 chiều trực tiếp qua camera' : 'Đăng ký khuôn mặt 5 góc để bắt đầu chấm công'}
+              {profileDescriptor ? 'Đã khóa bảo mật • Liên hệ HR/Admin nếu cần đăng ký lại' : 'Đăng ký khuôn mặt 5 góc để bắt đầu chấm công'}
             </div>
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            setShowRegisterModal(true);
-            setTimeout(() => startRegCamera(), 200);
-          }}
-          style={{
-            background: profileDescriptor ? '#ffffff' : '#2563eb',
-            color: profileDescriptor ? '#0f172a' : '#ffffff',
-            border: profileDescriptor ? '1px solid #cbd5e1' : 'none',
-            borderRadius: '10px',
-            padding: '7px 12px',
-            fontWeight: '600',
-            fontSize: '12px',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-            boxShadow: profileDescriptor ? '0 1px 2px rgba(15,23,42,0.04)' : '0 2px 6px rgba(37,99,235,0.25)'
-          }}
-        >
-          {profileDescriptor ? 'Cập nhật mẫu' : 'Đăng ký FaceID'}
-        </button>
+        {profileDescriptor ? (
+          <span
+            style={{
+              background: '#ffffff',
+              color: '#15803d',
+              border: '1px solid #bbf7d0',
+              borderRadius: '10px',
+              padding: '6px 11px',
+              fontWeight: '600',
+              fontSize: '11.5px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
+            }}
+          >
+            Đã khóa bảo mật
+          </span>
+        ) : (
+          <button
+            onClick={() => {
+              setShowRegisterModal(true);
+              setTimeout(() => startRegCamera(), 200);
+            }}
+            style={{
+              background: '#2563eb',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '7px 12px',
+              fontWeight: '600',
+              fontSize: '12px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              boxShadow: '0 2px 6px rgba(37,99,235,0.25)'
+            }}
+          >
+            Đăng ký FaceID
+          </button>
+        )}
       </div>
 
       {/* KHUNG CAMERA QUÉT FACEID REALTIME (LIGHT ERP) */}
