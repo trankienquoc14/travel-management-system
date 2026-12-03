@@ -250,9 +250,15 @@ const HomePage = () => {
         return Math.min(score, 99);
     };
 
+    // Promos: chỉ hiển thị các tour có đợt khởi hành trong khung ưu đãi 30-45 ngày (giảm 10% thật)
+    const promoTours = tours.filter(t => Number(t.promo_discount_percent || 0) > 0).slice(0, 4);
+    const promoTourIds = new Set(promoTours.map(t => t.tour_id));
+
     // Filter Tours
     const filteredTours = tours.filter(tour => {
         const currentSearch = preferences.searchTerm || searchLocation || '';
+        const isDefaultShowcase = trendingTab === 'Tất cả' && selectedRegion === 'Tất cả' && selectedCategory === 'Tất cả' && currentSearch === '';
+        const matchNotDuplicatePromo = !isDefaultShowcase || !promoTourIds.has(tour.tour_id);
 
         const matchSearch = currentSearch === '' || 
             tour.destination?.toLowerCase().includes(currentSearch.toLowerCase()) ||
@@ -291,7 +297,8 @@ const HomePage = () => {
         const matchPace = checkPaceMatch(tour, preferences.pace);
         const matchAccommodation = checkAccommodationMatch(tour, preferences.accommodationLevel);
 
-        const matchPromoTab = !trendingTab.includes('Ưu đãi') || Number(tour.base_price || 0) <= 4500000;
+        const matchPromoTab = !trendingTab.includes('Ưu đãi') || Number(tour.promo_discount_percent || 0) > 0;
+        const matchUpcomingTab = trendingTab !== '📅 Sắp khởi hành' || (Number(tour.upcoming_departures_count || 0) > 0 && Boolean(tour.next_departure_date));
 
         let matchRegion = true;
         if (selectedRegion !== 'Tất cả') {
@@ -312,15 +319,28 @@ const HomePage = () => {
             }
         }
 
-        return matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
+        return matchNotDuplicatePromo && matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
                matchPurposes && matchInterests && matchCompanions && 
-               matchTransports && matchPriorities && matchPace && matchAccommodation && matchPromoTab && matchRegion;
+               matchTransports && matchPriorities && matchPace && matchAccommodation && matchPromoTab && matchUpcomingTab && matchRegion;
     }).map(tour => ({
         ...tour,
         _aiMatchScore: calculateMatchScore(tour, preferences)
     })).sort((a, b) => {
+        const aHasDep = Number(a.upcoming_departures_count || 0) > 0 && Boolean(a.next_departure_date);
+        const bHasDep = Number(b.upcoming_departures_count || 0) > 0 && Boolean(b.next_departure_date);
+        if (aHasDep !== bHasDep) return aHasDep ? -1 : 1;
+
         if (trendingTab === 'Bán chạy') return (b.tour_id || 0) - (a.tour_id || 0);
-        if (trendingTab === 'Giá tốt' || trendingTab.includes('Ưu đãi')) return Number(a.base_price || 0) - Number(b.base_price || 0);
+        if (trendingTab === 'Giá tốt' || trendingTab.includes('Ưu đãi')) {
+            const aEff = Number(a.promo_discount_percent || 0) > 0 ? Math.round(Number(a.base_price || 0) * (1 - Number(a.promo_discount_percent) / 100)) : Number(a.base_price || 0);
+            const bEff = Number(b.promo_discount_percent || 0) > 0 ? Math.round(Number(b.base_price || 0) * (1 - Number(b.promo_discount_percent) / 100)) : Number(b.base_price || 0);
+            return aEff - bEff;
+        }
+
+        if (aHasDep && bHasDep) {
+            const diffDate = new Date(a.next_departure_date) - new Date(b.next_departure_date);
+            if (diffDate !== 0) return diffDate;
+        }
         return b._aiMatchScore - a._aiMatchScore;
     });
 
@@ -350,10 +370,6 @@ const HomePage = () => {
         });
         return Object.values(destMap).sort((a, b) => b.count - a.count).slice(0, 8);
     }, [tours]);
-
-    // Promos
-    const promoTours = tours.filter(t => Number(t.base_price || 0) <= 4500000).slice(0, 4);
-
 
     const scrollSlider = (ref, direction) => {
         if (ref.current) {
@@ -826,41 +842,45 @@ const HomePage = () => {
                 </div>
 
                 <div style={{ position: 'relative' }}>
-                    <button 
-                        className="slider-nav-arrow slider-arrow-left"
-                        onClick={() => scrollSlider(discountSliderRef, 'left')}
-                        style={{
-                            position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
-                            width: '40px', height: '40px', borderRadius: '50%',
-                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                            color: '#fff', border: 'none', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                        }}
-                    >
-                        <ChevronLeft size={24} />
-                    </button>
+                    {promoTours.length > 4 && (
+                        <>
+                            <button 
+                                className="slider-nav-arrow slider-arrow-left"
+                                onClick={() => scrollSlider(discountSliderRef, 'left')}
+                                style={{
+                                    position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                                }}
+                            >
+                                <ChevronLeft size={24} />
+                            </button>
 
-                    <button 
-                        className="slider-nav-arrow slider-arrow-right"
-                        onClick={() => scrollSlider(discountSliderRef, 'right')}
-                        style={{
-                            position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
-                            width: '40px', height: '40px', borderRadius: '50%',
-                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                            color: '#fff', border: 'none', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                        }}
-                    >
-                        <ChevronRight size={24} />
-                    </button>
+                            <button 
+                                className="slider-nav-arrow slider-arrow-right"
+                                onClick={() => scrollSlider(discountSliderRef, 'right')}
+                                style={{
+                                    position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                                }}
+                            >
+                                <ChevronRight size={24} />
+                            </button>
+                        </>
+                    )}
 
                     <div 
                         ref={discountSliderRef}
                         style={{
-                            display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory',
-                            gap: '20px', paddingBottom: '20px'
+                            display: 'flex', overflowX: promoTours.length > 4 ? 'auto' : 'visible', scrollSnapType: 'x mandatory',
+                            gap: '20px', paddingBottom: '8px', flexWrap: promoTours.length <= 4 ? 'wrap' : 'nowrap'
                         }}
                         className="hide-scrollbar"
                     >
@@ -868,6 +888,10 @@ const HomePage = () => {
                             Array(4).fill(0).map((_, i) => (
                                 <div key={i} style={{ minWidth: '300px', background: '#ffffff', borderRadius: '20px', height: '320px', border: '1px solid #e2e8f0', padding: '16px', flex: '0 0 auto' }} />
                             ))
+                        ) : promoTours.length === 0 ? (
+                            <div style={{ minWidth: '100%', background: '#ffffff', borderRadius: '20px', padding: '36px 20px', textAlign: 'center', border: '1.5px dashed #fecdd3', color: '#64748b', fontSize: '14px', fontWeight: '600' }}>
+                                ⏳ Hiện chưa có đợt khởi hành nào nằm trong khung ưu đãi cận ngày (trước 30–45 ngày). Bạn có thể xem các tour sắp khởi hành ở mục bên dưới!
+                            </div>
                         ) : promoTours.map(tour => {
                             let img = null;
                             try {
@@ -875,7 +899,10 @@ const HomePage = () => {
                             } catch (e) {
                                 img = tour.images;
                             }
-                            const oldPrice = Number(tour.base_price || 0) * 1.25; // fake 20% discount
+                            const discountPercent = Number(tour.promo_discount_percent || 10);
+                            const oldPrice = Number(tour.base_price || 0);
+                            const discountedPrice = Math.round(oldPrice * (1 - discountPercent / 100));
+                            const promoDate = tour.promo_departure_date || tour.next_departure_date;
                             return (
                                 <div 
                                     key={tour.tour_id}
@@ -894,7 +921,7 @@ const HomePage = () => {
                                     <div style={{ position: 'relative', height: '170px' }}>
                                         <div style={{ backgroundImage: `url(${getImageUrl(tour.image_url || img)})`, backgroundSize: 'cover', backgroundPosition: 'center', width: '100%', height: '100%' }} />
                                         <span style={{ position: 'absolute', top: '12px', right: '12px', background: '#ef4444', color: '#fff', fontSize: '13px', fontWeight: '900', padding: '6px 10px', borderRadius: '12px', boxShadow: '0 4px 10px rgba(239, 68, 68, 0.4)' }}>
-                                            -20%
+                                            -{discountPercent}%
                                         </span>
                                         <span style={{ position: 'absolute', bottom: '12px', left: '12px', background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', color: '#fff', fontSize: '11px', fontWeight: '700', padding: '4px 8px', borderRadius: '8px' }}>
                                             ⏱️ {tour.duration_days} Ngày
@@ -907,16 +934,24 @@ const HomePage = () => {
                                             <span style={{ fontWeight: '700', color: '#f59e0b' }}>⭐ {tour.average_rating ? Number(tour.average_rating).toFixed(1) : '5.0'} ({tour.review_count || 0})</span>
                                         </div>
 
-                                        <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 14px 0', height: '64px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                                        <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 8px 0', height: '42px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                             {tour.tour_name}
                                         </h3>
+
+                                        <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600' }}>
+                                            {promoDate && (
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ffe4e6', color: '#be123c', padding: '3px 8px', borderRadius: '6px' }}>
+                                                    📅 Khởi hành: {new Date(promoDate).toLocaleDateString('vi-VN')}
+                                                </span>
+                                            )}
+                                        </div>
 
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #fecdd3', paddingTop: '12px', marginTop: 'auto' }}>
                                             <div>
                                                 <span style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through', display: 'block' }}>
                                                     {formatCurrency(oldPrice)}
                                                 </span>
-                                                <strong style={{ fontSize: '16px', color: '#ef4444' }}>{formatCurrency(tour.base_price)}</strong>
+                                                <strong style={{ fontSize: '16px', color: '#ef4444' }}>{formatCurrency(discountedPrice)}</strong>
                                             </div>
                                             <button style={{ padding: '8px 16px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer' }}>
                                                 Mua Ngay ➔
@@ -926,6 +961,73 @@ const HomePage = () => {
                                 </div>
                             );
                         })}
+
+                        {!loadingTours && promoTours.length > 0 && promoTours.length < 4 && (
+                            <div
+                                style={{
+                                    flex: '1 1 280px',
+                                    minHeight: '380px',
+                                    background: 'linear-gradient(135deg, #fff5f5 0%, #ffe4e6 100%)',
+                                    borderRadius: '20px',
+                                    border: '1.5px dashed #fda4af',
+                                    padding: '28px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'center',
+                                    alignItems: 'flex-start',
+                                    gap: '14px',
+                                    boxSizing: 'border-box'
+                                }}
+                            >
+                                <span style={{ background: '#ef4444', color: '#fff', fontSize: '12px', fontWeight: '800', padding: '5px 12px', borderRadius: '999px' }}>
+                                    🔥 ƯU ĐÃI TỰ ĐỘNG -10%
+                                </span>
+                                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '800', color: '#881337', lineHeight: '1.35' }}>
+                                    Săn Tour Cận Ngày Khởi Hành Giá Tốt
+                                </h3>
+                                <p style={{ margin: 0, fontSize: '14px', color: '#9f1239', lineHeight: '1.6', maxWidth: '520px' }}>
+                                    Các đợt khởi hành sắp tới nằm trong khung ưu đãi sẽ tự động được giảm trực tiếp <strong>10%</strong> trên giá bán khi bạn chọn lịch và đặt tour.
+                                </p>
+                                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '6px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setTrendingTab('📅 Sắp khởi hành');
+                                            showcaseRef.current?.scrollIntoView({ behavior: 'smooth' });
+                                        }}
+                                        style={{
+                                            padding: '10px 18px',
+                                            background: '#ef4444',
+                                            color: '#fff',
+                                            border: 'none',
+                                            borderRadius: '12px',
+                                            fontWeight: '800',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            boxShadow: '0 4px 12px rgba(239, 68, 68, 0.25)'
+                                        }}
+                                    >
+                                        📅 Xem tất cả tour sắp khởi hành ➔
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/tours')}
+                                        style={{
+                                            padding: '10px 18px',
+                                            background: '#ffffff',
+                                            color: '#be123c',
+                                            border: '1px solid #fecdd3',
+                                            borderRadius: '12px',
+                                            fontWeight: '700',
+                                            fontSize: '13px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Khám phá toàn bộ tour
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </section>
@@ -985,7 +1087,7 @@ const HomePage = () => {
 
                         {/* TAB SORTING */}
                         <div style={{ display: 'flex', gap: '6px', background: '#e2e8f0', padding: '4px', borderRadius: '14px', overflowX: 'auto', maxWidth: '100%' }} className="hide-scrollbar">
-                            {['Tất cả', 'Ưu đãi đặc quyền', 'Bán chạy', 'Giá tốt'].map(tab => (
+                            {['Tất cả', '📅 Sắp khởi hành', 'Ưu đãi đặc quyền', 'Bán chạy', 'Giá tốt'].map(tab => (
                                 <button 
                                     key={tab}
                                     onClick={() => setTrendingTab(tab)}
@@ -1086,8 +1188,12 @@ const HomePage = () => {
                                     >
                                         <div style={{ position: 'relative', height: '170px' }}>
                                             <div style={{ backgroundImage: `url(${getImageUrl(tour.image_url || img)})`, backgroundSize: 'cover', backgroundPosition: 'center', width: '100%', height: '100%' }} />
-                                            {Number(tour.base_price || 0) <= 4000000 && (
+                                            {Number(tour.promo_discount_percent || 0) > 0 ? (
                                                 <span style={{ position: 'absolute', top: '12px', left: '12px', background: '#ef4444', color: '#fff', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px' }}>
+                                                    🔥 Ưu đãi -{tour.promo_discount_percent}%
+                                                </span>
+                                            ) : Number(tour.base_price || 0) <= 4000000 && (
+                                                <span style={{ position: 'absolute', top: '12px', left: '12px', background: '#f59e0b', color: '#fff', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px' }}>
                                                     🔥 Giá Cực Tốt
                                                 </span>
                                             )}
@@ -1102,16 +1208,41 @@ const HomePage = () => {
                                                 <span style={{ fontWeight: '700', color: '#f59e0b' }}>⭐ {tour.average_rating ? Number(tour.average_rating).toFixed(1) : '5.0'} ({tour.review_count || 0})</span>
                                             </div>
 
-                                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 14px 0', height: '64px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', lineHeight: '1.4', margin: '0 0 8px 0', height: '42px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                                 {tour.tour_name}
                                             </h3>
 
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto' }}>
-                                                <div>
-                                                    <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Giá từ</span>
-                                                    <strong style={{ fontSize: '16px', color: '#ef4444' }}>{formatCurrency(tour.base_price)}</strong>
+                                            <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600' }}>
+                                                {tour.next_departure_date ? (
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ecfdf5', color: '#047857', padding: '3px 8px', borderRadius: '6px' }}>
+                                                        📅 Khởi hành: {new Date(tour.next_departure_date).toLocaleDateString('vi-VN')}
+                                                    </span>
+                                                ) : (
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f1f5f9', color: '#64748b', padding: '3px 8px', borderRadius: '6px' }}>
+                                                        ⏳ Sắp mở lịch
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto', gap: '8px' }}>
+                                                <div style={{ minWidth: 0 }}>
+                                                    {Number(tour.promo_discount_percent || 0) > 0 ? (
+                                                        <div>
+                                                            <span style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through', display: 'block', lineHeight: '1.2' }}>
+                                                                {formatCurrency(tour.base_price)}
+                                                            </span>
+                                                            <strong style={{ fontSize: '15.5px', color: '#ef4444', whiteSpace: 'nowrap' }}>
+                                                                {formatCurrency(Math.round(Number(tour.base_price || 0) * (1 - Number(tour.promo_discount_percent) / 100)))}
+                                                            </strong>
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Giá từ</span>
+                                                            <strong style={{ fontSize: '15.5px', color: '#ef4444', whiteSpace: 'nowrap' }}>{formatCurrency(tour.base_price)}</strong>
+                                                        </>
+                                                    )}
                                                 </div>
-                                                <button style={{ padding: '8px 16px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer' }}>
+                                                <button style={{ padding: '8px 13px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                     Khám phá ➔
                                                 </button>
                                             </div>

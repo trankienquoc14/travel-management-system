@@ -44,7 +44,55 @@ exports.syncExpiredDeparturesStatus = syncExpiredDeparturesStatus;
 exports.getAllTours = async (req, res) => {
   try {
     await syncExpiredDeparturesStatus();
-    const tours = await Tour.findAll({ where: { status: 'Active', is_custom: 0 } });
+    const [tours] = await sequelize.query(`
+      SELECT t.*,
+        (
+          SELECT MIN(d.departure_date)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
+        ) AS next_departure_date,
+        (
+          SELECT COUNT(*)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
+        ) AS upcoming_departures_count,
+        (
+          SELECT COALESCE(SUM(d.available_slots), 0)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
+        ) AS total_available_slots,
+        (
+          SELECT MIN(d.departure_date)
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ) AS promo_departure_date,
+        CASE WHEN EXISTS (
+          SELECT 1
+          FROM departures d
+          WHERE d.tour_id = t.tour_id
+            AND d.status = 'Open'
+            AND d.available_slots > 0
+            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ) THEN 10 ELSE 0 END AS promo_discount_percent
+      FROM tours t
+      WHERE t.status = 'Active' AND t.is_custom = 0
+      ORDER BY
+        CASE WHEN next_departure_date IS NOT NULL THEN 0 ELSE 1 END ASC,
+        next_departure_date ASC,
+        t.tour_id DESC
+    `);
     res.status(200).json({ success: true, data: tours });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -123,7 +171,7 @@ exports.getTourById = async (req, res) => {
       { replacements: [numericTourId] }
     );
     const [departures] = await sequelize.query(
-      `SELECT * FROM departures WHERE tour_id = ? AND status = 'Open' AND available_slots > 0 AND departure_date > CURDATE() ORDER BY departure_date ASC`,
+      `SELECT * FROM departures WHERE tour_id = ? AND status = 'Open' AND available_slots > 0 AND DATEDIFF(departure_date, CURDATE()) >= 30 ORDER BY departure_date ASC`,
       { replacements: [numericTourId] }
     );
 

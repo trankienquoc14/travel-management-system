@@ -16,8 +16,8 @@ router.put('/:bookingId/cancel-expired', protect, bookingController.cancelExpire
 router.get('/test-email', protect, restrictTo(1, 2, 3), bookingController.testEmailDiagnostic);
 
 router.post('/:bookingId/setup-payment', protect, bookingController.initiatePayment);
-router.put('/:bookingId/pay', protect, bookingController.confirmPayment);
-router.put('/:bookingId/payment-status', protect, bookingController.confirmPayment);
+router.put('/:bookingId/pay', protect, restrictTo(1, 2, 3, 4), bookingController.confirmPayment);
+router.put('/:bookingId/payment-status', protect, restrictTo(1, 2, 3, 4), bookingController.confirmPayment);
 router.get('/admin/payments', protect, restrictTo(1, 2, 3, 4), bookingController.getAllPayments);
 router.put('/:bookingId/confirm-cash', protect, restrictTo(1, 2, 3, 4), bookingController.confirmCashByStaff);
 router.put('/:bookingId/confirm-refund', protect, restrictTo(1, 2, 3, 4), bookingController.confirmRefundByStaff);

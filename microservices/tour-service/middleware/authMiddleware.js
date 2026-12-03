@@ -12,8 +12,10 @@ exports.protect = (req, res, next) => {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'travel_management_secret_key_2026';
-    const decoded = jwt.verify(token, secret);
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({ success: false, message: 'Lỗi cấu hình bảo mật máy chủ (JWT_SECRET).' });
+    }
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
     next();
   } catch (error) {

@@ -1045,31 +1045,31 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   // ==========================================
   return (
     <div style={{
-      background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
-      borderRadius: '20px',
+      background: '#ffffff',
+      borderRadius: '16px',
       border: '1px solid #e2e8f0',
       padding: '24px',
-      boxShadow: '0 10px 25px rgba(0,0,0,0.05)',
+      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
       fontFamily: "'Inter', sans-serif"
     }}>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
       {/* HEADER CARD */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-            🛡️ SINH TRẮC HỌC FACE ID & ĐỊNH VỊ GPS REALTIME
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '11px', fontWeight: '800', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.6px', whiteSpace: 'nowrap' }}>
+            🛡️ XÁC THỰC FACE ID & GPS REALTIME
           </div>
-          <h3 style={{ margin: '4px 0 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>👤👁️‍🗨️</span> Chấm Công Quét Mặt FaceID
+          <h3 style={{ margin: '4px 0 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
+            <span>📸</span> Chấm Công Quét Mặt FaceID
           </h3>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', fontFamily: 'monospace' }}>
+        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+          <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {currentTime.toLocaleTimeString('vi-VN')}
           </div>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
+          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
             {currentTime.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}
           </div>
         </div>
@@ -1105,23 +1105,42 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: '10px',
         fontSize: '12px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           {faceProfile?.avatar ? (
             <img 
               src={getImageUrl(faceProfile.avatar)} 
-              alt="Hồ sơ gốc" 
-              style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} 
+              alt=""
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                if (e.currentTarget.nextSibling) {
+                  e.currentTarget.nextSibling.style.display = 'flex';
+                }
+              }}
+              style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981', flexShrink: 0 }} 
             />
-          ) : (
-            <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#f59e0b', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>!</div>
-          )}
-          <div>
+          ) : null}
+          <div style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            background: profileDescriptor ? '#10b981' : '#f59e0b',
+            color: '#fff',
+            display: faceProfile?.avatar ? 'none' : 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 'bold',
+            flexShrink: 0
+          }}>
+            {profileDescriptor ? '✓' : '!'}
+          </div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: '700', color: profileDescriptor ? '#166534' : '#92400e' }}>
               {profileDescriptor ? '✅ Đã kích hoạt hồ sơ FaceID' : '⚠️ Chưa đăng ký khuôn mặt mẫu'}
             </div>
-            <div style={{ color: '#64748b', fontSize: '11px' }}>
+            <div style={{ color: '#64748b', fontSize: '11px', lineHeight: '1.35' }}>
               {profileDescriptor ? 'Hệ thống sẽ đối soát khuôn mặt camera trực tiếp với ảnh gốc' : 'Cần chụp khuôn mặt chính chủ để hệ thống đối soát'}
             </div>
           </div>
@@ -1137,10 +1156,12 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
             color: profileDescriptor ? '#0f766e' : '#ffffff',
             border: profileDescriptor ? '1px solid #cbd5e1' : 'none',
             borderRadius: '8px',
-            padding: '6px 12px',
+            padding: '7px 12px',
             fontWeight: '700',
-            fontSize: '11px',
-            cursor: 'pointer'
+            fontSize: '11.5px',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           {profileDescriptor ? '🔄 Đổi ảnh mẫu' : '📸 Đăng ký FaceID'}

@@ -434,8 +434,20 @@ const BookingFormInner = () => {
         ? 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=600'
         : finalImageUrl;
 
-    // Calculate Prices
-    let adultPrice = basePrice || 0;
+    // Calculate Prices (áp dụng tự động ưu đãi -10% nếu đợt khởi hành cách 30-45 ngày)
+    let autoDiscountPercent = 0;
+    if (!isCustom && depDateObj && !isNaN(depDateObj.getTime())) {
+        const depDay = new Date(depDateObj);
+        const todayDay = new Date();
+        depDay.setHours(0, 0, 0, 0);
+        todayDay.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((depDay.getTime() - todayDay.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays >= 30 && diffDays <= 45) {
+            autoDiscountPercent = 10;
+        }
+    }
+    const rawAdultPrice = Number(basePrice || 0);
+    let adultPrice = autoDiscountPercent > 0 ? Math.round(rawAdultPrice * (1 - autoDiscountPercent / 100)) : rawAdultPrice;
     
     // Extract age multiplier from parsedDesign if available
     const ageMultiplier = parsedDesign?.costConfig?.ageMultiplier || {};
@@ -1280,6 +1292,11 @@ const BookingFormInner = () => {
                             
                             {expandedSections.price && (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px', color: '#475569' }}>
+                                    {autoDiscountPercent > 0 && (
+                                        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '8px 12px', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700' }}>
+                                            🔥 Đã áp dụng ưu đãi -{autoDiscountPercent}% cho đợt khởi hành cận ngày
+                                        </div>
+                                    )}
                                     {pax.adults > 0 && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                             <span>Người lớn</span>

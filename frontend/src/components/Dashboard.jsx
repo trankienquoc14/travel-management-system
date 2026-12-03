@@ -133,6 +133,40 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (activeTab) {
+      if (['personal_attendance', 'personal_schedule', 'leave_requests', 'profile'].includes(activeTab)) {
+        setIsPersonalOpen(true);
+      } else if (['tour_requests_pending', 'tour_requests_revision', 'tour_requests', 'tour_designer'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsRequestGroupOpen(true);
+      } else if (['fixed_tours', 'approved_tours'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsTourGroupOpen(true);
+      } else if (['staff_fleet_vehicles', 'staff_vehicle_history', 'staff_vehicle_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsOfficeStaffVehicleGroupOpen(true);
+      } else if (['orders', 'payments', 'change_request', 'hr_customers'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsBookingGroupOpen(true);
+      } else if (['approve_quotes', 'tours', 'tour_form', 'operational_manager', 'tour_operations', 'fleet_vehicles', 'places', 'partners', 'partner_form', 'incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsOperationsGroupOpen(true);
+      } else if (['service_requests', 'create_request', 'create_supplement_request'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsServiceRequestGroupOpen(true);
+      } else if (['hr_employees', 'hr_attendance', 'hr_payroll', 'hr_performance'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsHRGroupOpen(true);
+      } else if (['guide_assigned', 'guide_work', 'guide_passengers', 'guide_itinerary', 'guide_map', 'guide_updates', 'guide_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsGuideGroupOpen(true);
+      } else if (['driver_assigned', 'driver_schedule', 'driver_contacts', 'driver_expenses', 'driver_incidents'].includes(activeTab)) {
+        setIsWorkOpen(true);
+        setIsDriverGroupOpen(true);
+      } else if (activeTab === 'users') {
+        setIsWorkOpen(true);
+        setIsSystemGroupOpen(true);
+      }
+
       setVisitedTabs(prev => {
         let tabToAdd = activeTab;
         if (['guide_assigned', 'guide_work', 'guide_passengers', 'guide_itinerary', 'guide_map', 'guide_incidents', 'guide_updates'].includes(activeTab)) {
@@ -150,6 +184,7 @@ const Dashboard = () => {
   const [editTourId, setEditTourId] = useState(null);
   const [editServiceData, setEditServiceData] = useState(null);
   const [editPartnerData, setEditPartnerData] = useState(null);
+  const [partnerRefreshKey, setPartnerRefreshKey] = useState(0);
   const [designingRequest, setDesigningRequest] = useState(null);
   const [fixedTourToEdit, setFixedTourToEdit] = useState(null);
   const [selectedDeparture, setSelectedDeparture] = useState(null);
@@ -208,8 +243,26 @@ const Dashboard = () => {
       });
       if (response.data.success && response.data.data) {
         const fresh = response.data.data;
+        if (fresh.status && fresh.status !== 'Active') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          navigate('/login', { replace: true });
+          return;
+        }
+
+        const serverRole = Number(fresh.role_id || parsedUser.role_id || parsedUser.role);
+        if (serverRole === 6) {
+          const customerUser = { ...parsedUser, role: 6, role_id: 6 };
+          localStorage.setItem('user', JSON.stringify(customerUser));
+          navigate('/home', { replace: true });
+          return;
+        }
+
         const updated = {
           ...parsedUser,
+          role: serverRole,
+          role_id: serverRole,
+          role_name: fresh.role_name || parsedUser.role_name,
           fullName: fresh.full_name,
           avatar: fresh.avatar,
           phone: fresh.phone
@@ -218,6 +271,19 @@ const Dashboard = () => {
         localStorage.setItem('user', JSON.stringify(updated));
       }
     } catch (error) {
+      const status = error.response?.status;
+      if (status === 401 || status === 403) {
+        const storageKey = getDashboardTabStorageKey(parsedUser);
+        if (storageKey) {
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch (e) {}
+        }
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        navigate('/login', { replace: true });
+        return;
+      }
       console.error("Lỗi khi đồng bộ thông tin tài khoản:", error);
     }
   };
@@ -343,25 +409,32 @@ const Dashboard = () => {
               {isInternalStaff && (
                 <>
                   <li
-                    className={activeTab === 'personal_attendance' ? 'active' : ''}
+                    className={`sidebar-standalone-item ${activeTab === 'personal_attendance' ? 'active' : ''}`}
                     onClick={() => setActiveTab('personal_attendance')}
+                    style={{ borderLeftColor: '#e11d48' }}
                   >
                     📍 Điểm Danh Cá Nhân (GPS)
                   </li>
-                  <li className={activeTab === 'personal_schedule' ? 'active' : ''} onClick={() => setActiveTab('personal_schedule')}>
+                  <li
+                    className={`sidebar-standalone-item ${activeTab === 'personal_schedule' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('personal_schedule')}
+                    style={{ borderLeftColor: '#f97316' }}
+                  >
                     📋 Công việc cá nhân
                   </li>
                   <li
-                    className={activeTab === 'leave_requests' ? 'active' : ''}
+                    className={`sidebar-standalone-item ${activeTab === 'leave_requests' ? 'active' : ''}`}
                     onClick={() => setActiveTab('leave_requests')}
+                    style={{ borderLeftColor: '#14b8a6' }}
                   >
                     📝 Đơn xin nghỉ phép
                   </li>
                 </>
               )}
               <li
-                className={activeTab === 'profile' ? 'active' : ''}
+                className={`sidebar-standalone-item ${activeTab === 'profile' ? 'active' : ''}`}
                 onClick={() => setActiveTab('profile')}
+                style={{ borderLeftColor: '#a855f7' }}
               >
                 👤 Hồ sơ cá nhân
               </li>
@@ -400,6 +473,7 @@ const Dashboard = () => {
                   <li
                     className={`sidebar-standalone-item ${activeTab === 'staff_live_chat' ? 'active' : ''}`}
                     onClick={() => setActiveTab('staff_live_chat')}
+                    style={{ borderLeftColor: '#84cc16' }}
                   >
                     💬 Tư vấn khách hàng
                   </li>
@@ -493,7 +567,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #0194f3'
+                      borderLeft: '4px solid #06b6d4'
                     }}
                   >
                     <span>🚌 QUẢN LÝ ĐỘI XE</span>
@@ -573,7 +647,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #f59e0b'
+                      borderLeft: '4px solid #ef4444'
                     }}
                   >
                     <span>⚙️ ĐIỀU HÀNH & VẬN HÀNH TOUR</span>
@@ -631,7 +705,7 @@ const Dashboard = () => {
                       borderRadius: '8px',
                       marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #f59e0b'
+                      borderLeft: '4px solid #6366f1'
                     }}
                   >
                     <span>🤝 YÊU CẦU DỊCH VỤ ĐỐI TÁC</span>
@@ -694,20 +768,6 @@ const Dashboard = () => {
               {(isTourGuide || isAdmin) && (
                 <>
                   <li 
-                    className={activeTab === 'guide_assigned' ? 'active' : ''} 
-                    onClick={() => setActiveTab('guide_assigned')}
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: '700',
-                      borderRadius: '8px',
-                      marginTop: '12px',
-                      marginBottom: '6px'
-                    }}
-                  >
-                    📋 Danh sách tour được phân công
-                  </li>
-
-                  <li 
                     onClick={() => setIsGuideGroupOpen(!isGuideGroupOpen)}
                     style={{ 
                       cursor: 'pointer', 
@@ -721,16 +781,17 @@ const Dashboard = () => {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       borderRadius: '8px',
-                      marginTop: '4px',
+                      marginTop: '12px',
                       marginBottom: '4px',
                       borderLeft: '4px solid #ec4899'
                     }}
                   >
-                    <span>🚩 CÁC TOUR ĐANG HƯỚNG DẪN</span>
+                    <span>🚩 CÔNG VIỆC DẪN ĐOÀN</span>
                     <span style={{ fontSize: '10px', color: '#64748b' }}>{isGuideGroupOpen ? '▲' : '▼'}</span>
                   </li>
                   {isGuideGroupOpen && (
                     <>
+                      <li className={activeTab === 'guide_assigned' ? 'active' : ''} onClick={() => setActiveTab('guide_assigned')}>📋 Các tour được phân công</li>
                       <li className={activeTab === 'guide_passengers' ? 'active' : ''} onClick={() => setActiveTab('guide_passengers')}>📋 Điểm danh khách hàng</li>
                       <li className={activeTab === 'guide_itinerary' ? 'active' : ''} onClick={() => setActiveTab('guide_itinerary')}>🗺️ Lịch trình chi tiết</li>
                       <li className={activeTab === 'guide_map' ? 'active' : ''} onClick={() => setActiveTab('guide_map')}>📍 Bản đồ & Định vị</li>
@@ -747,20 +808,6 @@ const Dashboard = () => {
               {(isDriver || isAdmin) && (
                 <>
                   <li 
-                    className={activeTab === 'driver_assigned' ? 'active' : ''} 
-                    onClick={() => setActiveTab('driver_assigned')}
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: '700',
-                      borderRadius: '8px',
-                      marginTop: '12px',
-                      marginBottom: '6px'
-                    }}
-                  >
-                    📋 Danh sách chuyến xe được phân công
-                  </li>
-
-                  <li 
                     onClick={() => setIsDriverGroupOpen(!isDriverGroupOpen)}
                     style={{ 
                       cursor: 'pointer', 
@@ -774,16 +821,17 @@ const Dashboard = () => {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       borderRadius: '8px',
-                      marginTop: '4px',
+                      marginTop: '12px',
                       marginBottom: '4px',
-                      borderLeft: '4px solid #0284c7'
+                      borderLeft: '4px solid #0d9488'
                     }}
                   >
-                    <span>🚌 VẬN HÀNH & QUẢN LÝ XE</span>
+                    <span>🚌 CÔNG VIỆC CHUYẾN ĐI</span>
                     <span style={{ fontSize: '10px', color: '#64748b' }}>{isDriverGroupOpen ? '▲' : '▼'}</span>
                   </li>
                   {isDriverGroupOpen && (
                     <>
+                      <li className={activeTab === 'driver_assigned' ? 'active' : ''} onClick={() => setActiveTab('driver_assigned')}>📋 Các chuyến xe được phân công</li>
                       <li className={activeTab === 'driver_schedule' ? 'active' : ''} onClick={() => setActiveTab('driver_schedule')}>🚌 Lịch trình & Điểm đón</li>
                       <li className={activeTab === 'driver_contacts' ? 'active' : ''} onClick={() => setActiveTab('driver_contacts')}>📞 Phối hợp Hướng dẫn viên</li>
                       <li className={activeTab === 'driver_expenses' ? 'active' : ''} onClick={() => setActiveTab('driver_expenses')}>⛽ Kê khai chi phí chuyến đi</li>
@@ -1018,13 +1066,14 @@ const Dashboard = () => {
           <KeepAliveTab tabKey="partners" currentTab={activeTab} visitedTabs={visitedTabs}>
             {(isTourManager || isAdmin) && (
               <PartnerManagement 
+                refreshTrigger={partnerRefreshKey}
                 onAddNew={() => { setEditPartnerData(null); setActiveTab("partner_form"); }} 
                 onEdit={(data) => { setEditPartnerData(data); setActiveTab("partner_form"); }} 
               />
             )}
           </KeepAliveTab>
           {activeTab === "partner_form" && (isTourManager || isAdmin) && (
-            <PartnerForm editData={editPartnerData} onBack={() => { setEditPartnerData(null); setActiveTab("partners"); }} />
+            <PartnerForm editData={editPartnerData} onBack={() => { setEditPartnerData(null); setPartnerRefreshKey(prev => prev + 1); setActiveTab("partners"); }} />
           )}
 
           <KeepAliveTab tabKey="tours" currentTab={activeTab} visitedTabs={visitedTabs}>
