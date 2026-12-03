@@ -742,9 +742,9 @@ const TourDetail = () => {
                                                             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
                                                                 <strong style={{ fontSize: '15px', color: '#1e293b' }}>Phương tiện di chuyển</strong>
                                                             </div>
-                                                            <div style={{ display: 'flex', gap: '40px', marginBottom: '32px' }}>
-                                                                <div style={{ flex: 1, borderRight: '1px solid #e2e8f0', paddingRight: '40px' }}>
-                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                                            <div className="dep-split-row" style={{ display: 'flex', gap: '40px', marginBottom: '32px' }}>
+                                                                <div className="dep-split-col-left" style={{ flex: 1, borderRight: '1px solid #e2e8f0', paddingRight: '40px', minWidth: 0 }}>
+                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
                                                                         <span style={{ color: '#64748b', fontSize: '14px' }}>Ngày đi: <strong style={{color: '#0f172a'}}>{dateStr}</strong></span>
                                                                         <span style={{ color: '#ea580c', fontWeight: 'bold', fontSize: '14px' }}>
                                                                             🚗 {transportVehName}
@@ -772,8 +772,8 @@ const TourDetail = () => {
                                                                     </div>
                                                                 </div>
                                                                 
-                                                                <div style={{ flex: 1 }}>
-                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
                                                                         <span style={{ color: '#64748b', fontSize: '14px' }}>Ngày về: <strong style={{color: '#0f172a'}}>{new Date(dep.return_date || new Date(d.getTime() + (tour.duration_days - 1) * 86400000)).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}</strong></span>
                                                                         <span style={{ color: '#ea580c', fontWeight: 'bold', fontSize: '14px' }}>
                                                                             🚗 {transportVehName}
@@ -808,8 +808,8 @@ const TourDetail = () => {
                                                             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
                                                                 <strong style={{ fontSize: '15px', color: '#1e293b' }}>Giá chuyến đi</strong>
                                                             </div>
-                                                            <div style={{ display: 'flex', gap: '40px' }}>
-                                                                <div style={{ flex: 1, borderRight: '1px solid #e2e8f0', paddingRight: '40px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                                            <div className="dep-split-row" style={{ display: 'flex', gap: '40px' }}>
+                                                                <div className="dep-split-col-left" style={{ flex: 1, borderRight: '1px solid #e2e8f0', paddingRight: '40px', display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                                         <div><strong style={{ display: 'block', fontSize: '15px', color: '#0f172a' }}>Người lớn</strong><span style={{ fontSize: '13px', color: '#64748b' }}>(Từ 12 tuổi trở lên)</span></div>
                                                                         <strong style={{ color: '#dc2626', fontSize: '16px' }}>{formatM(adultPrice)}</strong>

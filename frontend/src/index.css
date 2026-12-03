@@ -3438,6 +3438,17 @@ body {
     grid-template-columns: 1fr !important;
     gap: 18px !important;
   }
+  .dep-split-row {
+    flex-direction: column !important;
+    gap: 18px !important;
+    margin-bottom: 20px !important;
+  }
+  .dep-split-col-left {
+    border-right: none !important;
+    padding-right: 0 !important;
+    border-bottom: 1px dashed #e2e8f0 !important;
+    padding-bottom: 18px !important;
+  }
   .customer-quotes-wrapper {
     padding: 18px 12px !important;
   }
