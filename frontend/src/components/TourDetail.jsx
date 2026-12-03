@@ -1398,6 +1398,75 @@ const TourDetail = () => {
                     )}
                 </div>
             </div>
+
+            {/* THANH ĐẶT TOUR CỐ ĐỊNH TRÊN MOBILE (ẨN HOÀN TOÀN TRÊN DESKTOP) */}
+            {(() => {
+                const selDep = selectedDeparture ? tour.departures?.find(d => String(d.departure_id) === String(selectedDeparture)) : null;
+                let priceVal = Number(tour.base_price || 0);
+                let subInfo = `${tour.duration_days} ngày ${Math.max(0, tour.duration_days - 1)} đêm`;
+                let isClosedOrFull = false;
+                let isPromo = false;
+
+                if (selDep) {
+                    const d = new Date(selDep.departure_date);
+                    const dateStr = d.toLocaleDateString('vi-VN');
+                    const { isClosed, daysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
+                    isPromo = !isClosed && Number(selDep.available_slots) > 0 && daysLeft >= 30 && daysLeft <= 45;
+                    priceVal = isPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
+                    const isSoldOut = Number(selDep.available_slots) <= 0;
+                    isClosedOrFull = isClosed || isSoldOut;
+                    subInfo = isSoldOut ? `${dateStr} • Hết chỗ` : isClosed ? `${dateStr} • Đã đóng` : `${dateStr} • Còn ${selDep.available_slots} chỗ`;
+                }
+
+                return (
+                    <div className="mobile-tour-sticky-bar">
+                        <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {selDep ? subInfo : `Giá từ • ${subInfo}`}
+                            </div>
+                            <div style={{ fontSize: '17px', fontWeight: '900', color: isPromo ? '#ef4444' : '#168BEB', lineHeight: 1.2 }}>
+                                {new Intl.NumberFormat('vi-VN').format(priceVal)}đ
+                            </div>
+                        </div>
+                        {selDep ? (
+                            <button
+                                onClick={handleGoToBooking}
+                                className="tt-btn tt-btn-accent"
+                                style={{
+                                    padding: '11px 18px',
+                                    borderRadius: '10px',
+                                    fontSize: '14px',
+                                    fontWeight: '700',
+                                    whiteSpace: 'nowrap',
+                                    flexShrink: 0,
+                                    background: isClosedOrFull ? '#9FB3C8' : '#FF9852',
+                                    boxShadow: isClosedOrFull ? 'none' : undefined
+                                }}
+                            >
+                                Đặt tour ngay
+                            </button>
+                        ) : (
+                            <button
+                                onClick={() => {
+                                    const el = document.getElementById('lich-trinh-khoi-hanh');
+                                    if (el) window.scrollTo({ top: el.offsetTop - 76, behavior: 'smooth' });
+                                }}
+                                className="tt-btn tt-btn-accent"
+                                style={{
+                                    padding: '11px 16px',
+                                    borderRadius: '10px',
+                                    fontSize: '13.5px',
+                                    fontWeight: '700',
+                                    whiteSpace: 'nowrap',
+                                    flexShrink: 0
+                                }}
+                            >
+                                <Calendar size={15} /> Chọn ngày đi
+                            </button>
+                        )}
+                    </div>
+                );
+            })()}
             
             {/* MODAL ĐÁNH GIÁ CHUYẾN ĐI (TOUR REVIEW MODAL) */}
             <TourReviewModal

@@ -3080,6 +3080,10 @@ body {
   border-color: #cbd5e1 !important;
 }
 
+.mobile-tour-sticky-bar {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .hero-wrapper header {
     height: 420px !important;
@@ -3166,6 +3170,10 @@ body {
    MOBILE RESPONSIVE ENHANCEMENTS (CHỈ KHI MÀN HÌNH <= 768px)
    Giữ nguyên 100% giao diện desktop, tối ưu trải nghiệm mượt mà trên điện thoại
    =================================================== */
+.mobile-tour-sticky-bar {
+  display: none;
+}
+
 @media (max-width: 768px) {
   /* 1. Header / Navbar Khách Hàng */
   .home-navbar {
@@ -3448,6 +3456,25 @@ body {
     padding-right: 0 !important;
     border-bottom: 1px dashed #e2e8f0 !important;
     padding-bottom: 18px !important;
+  }
+  .mobile-tour-sticky-bar {
+    display: flex !important;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9989;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #e2e8f0;
+    padding: 10px 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  }
+  body.has-mobile-customer-nav .mobile-tour-sticky-bar {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
   }
   .customer-quotes-wrapper {
     padding: 18px 12px !important;
