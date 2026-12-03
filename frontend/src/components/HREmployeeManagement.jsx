@@ -314,87 +314,157 @@ const HREmployeeManagement = () => {
   }
 
   return (
-    <div className="management-container">
-      <div className="management-header">
+    <div style={{ padding: '24px', background: '#f8fafc', minHeight: '100%' }}>
+      {/* Header Section (Đồng bộ ERP) */}
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '16px',
+        marginBottom: '16px',
+        background: '#ffffff',
+        padding: '20px 24px',
+        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+      }}>
         <div>
-          <h2>Quản lý Hồ sơ Nhân viên</h2>
-          <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-            Xem, sửa, thêm và quản lý trạng thái tài khoản của toàn bộ nhân sự nội bộ.
+          <h2 style={{ fontSize: '21px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+            Quản Lý Hồ Sơ Nhân Viên
+          </h2>
+          <p style={{ fontSize: '13px', color: '#64748b', margin: '5px 0 0 0' }}>
+            Quản lý thông tin hồ sơ, trạng thái tài khoản và đặt lại FaceID của toàn bộ nhân sự nội bộ.
           </p>
         </div>
-        <button className="btn-add-new" onClick={handleAddNew}>
-          + Thêm Nhân viên
-        </button>
+
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            onClick={fetchEmployees}
+            style={{
+              padding: '9px 14px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#334155',
+              fontSize: '13px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            Tải lại
+          </button>
+          <button
+            onClick={handleAddNew}
+            style={{
+              padding: '9px 18px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              boxShadow: '0 4px 12px rgba(1, 148, 243, 0.25)'
+            }}
+          >
+            + Thêm Nhân viên
+          </button>
+        </div>
       </div>
 
+      {/* Note + Search Bar Card */}
       <div style={{
-        backgroundColor: '#eff6ff',
-        border: '1px solid #bfdbfe',
-        borderRadius: '10px',
-        padding: '10px 14px',
+        background: '#ffffff',
+        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        padding: '16px 20px',
         marginBottom: '16px',
-        fontSize: '13px',
-        color: '#1e40af',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px'
+        boxShadow: '0 1px 4px rgba(15, 23, 42, 0.03)'
       }}>
-        <span><strong>Lưu ý phân quyền:</strong> Trang này quản lý hồ sơ & đặt lại FaceID nhân sự. Việc thay đổi <strong>Vai trò hệ thống</strong> được thực hiện bởi <strong>Admin</strong> tại mục <em>Quản lý Người dùng</em>.</span>
+        <div style={{
+          backgroundColor: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          borderRadius: '8px',
+          padding: '9px 12px',
+          marginBottom: '14px',
+          fontSize: '12.5px',
+          color: '#1e40af'
+        }}>
+          <strong>Lưu ý phân quyền:</strong> Trang này quản lý hồ sơ & đặt lại FaceID nhân sự. Việc thay đổi <strong>Vai trò hệ thống</strong> được thực hiện bởi <strong>Admin</strong> tại mục <em>Quản lý Người dùng</em>.
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <input 
+            type="text" 
+            placeholder="Tìm theo tên, email, số điện thoại..." 
+            value={search} 
+            onChange={(e) => setSearch(e.target.value)} 
+            style={{
+              padding: '9px 14px',
+              border: '1px solid #cbd5e1',
+              borderRadius: '8px',
+              width: '340px',
+              maxWidth: '100%',
+              fontSize: '13.5px',
+              outline: 'none'
+            }}
+          />
+          <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
+            Tổng cộng: <strong style={{ color: '#0f172a' }}>{filteredEmployees.length}</strong> nhân sự
+          </span>
+        </div>
       </div>
 
-      <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <input 
-          type="text" 
-          placeholder="Tìm theo tên, email, số điện thoại..." 
-          value={search} 
-          onChange={(e) => setSearch(e.target.value)} 
-          style={{
-            padding: '9px 14px',
-            border: '1px solid #cbd5e1',
-            borderRadius: '10px',
-            width: '340px',
-            maxWidth: '100%',
-            fontSize: '13.5px',
-            outline: 'none'
-          }}
-        />
-        <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
-          Hiển thị: <strong style={{ color: '#0f172a' }}>{filteredEmployees.length}</strong> nhân sự
-        </span>
-      </div>
-
-      <div className="table-responsive" style={{ borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
-        <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+      {/* Table Card (6 cột gọn gàng, không cần kéo ngang) */}
+      <div style={{
+        background: '#ffffff',
+        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+        overflow: 'hidden'
+      }}>
+        <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto' }}>
           <thead>
-            <tr>
-              <th style={{ whiteSpace: 'nowrap' }}>ID</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Họ và Tên</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Tài khoản Email</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Số điện thoại</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Vai trò</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Giới tính</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Ngày sinh</th>
-              <th style={{ whiteSpace: 'nowrap' }}>Trạng thái</th>
-              <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Hành động</th>
+            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Nhân viên</th>
+              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Liên hệ & Cá nhân</th>
+              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Vai trò</th>
+              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>FaceID</th>
+              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Trạng thái</th>
+              <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Hành động</th>
             </tr>
           </thead>
           <tbody>
             {filteredEmployees.length === 0 ? (
               <tr>
-                <td colSpan="9" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '28px', color: '#64748b' }}>
                   Không tìm thấy nhân viên nào phù hợp.
                 </td>
               </tr>
             ) : (
               filteredEmployees.map(emp => {
                 const roleBadge = getRoleBadgeStyle(emp.role_id);
+                const genderLabel = emp.gender === 'Male' ? 'Nam' : emp.gender === 'Female' ? 'Nữ' : 'Khác';
+                const dobLabel = emp.date_of_birth ? new Date(emp.date_of_birth).toLocaleDateString('vi-VN') : '—';
                 return (
-                <tr key={emp.user_id}>
-                  <td style={{ whiteSpace: 'nowrap', color: '#64748b', fontWeight: '600' }}>#{emp.user_id}</td>
-                  <td style={{ fontWeight: '600', color: '#0f172a', whiteSpace: 'nowrap' }}>{emp.full_name}</td>
-                  <td style={{ color: '#334155' }}>{emp.email}</td>
-                  <td style={{ whiteSpace: 'nowrap', color: '#475569' }}>{emp.phone || '—'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                <tr key={emp.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '12px 16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>#{emp.user_id}</span>
+                      <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '13.5px' }}>{emp.full_name}</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', wordBreak: 'break-word' }}>
+                      {emp.email}
+                    </div>
+                  </td>
+                  <td style={{ padding: '12px 14px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#1e293b' }}>{emp.phone || '—'}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{genderLabel} • {dobLabel}</div>
+                  </td>
+                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                     <span 
                       style={{ 
                         padding: '4px 10px', 
@@ -411,14 +481,41 @@ const HREmployeeManagement = () => {
                       {getRoleName(emp.role_id)}
                     </span>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{emp.gender === 'Male' ? 'Nam' : emp.gender === 'Female' ? 'Nữ' : 'Khác'}</td>
-                  <td style={{ whiteSpace: 'nowrap', color: '#475569' }}>{emp.date_of_birth ? new Date(emp.date_of_birth).toLocaleDateString('vi-VN') : '—'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                    {emp.has_face_id ? (
+                      <span style={{
+                        padding: '4px 9px',
+                        background: '#f0fdf4',
+                        color: '#15803d',
+                        border: '1px solid #bbf7d0',
+                        borderRadius: '999px',
+                        fontSize: '11.5px',
+                        fontWeight: '600',
+                        whiteSpace: 'nowrap'
+                      }}>
+                        Đã đăng ký
+                      </span>
+                    ) : (
+                      <span style={{
+                        padding: '4px 9px',
+                        background: '#f8fafc',
+                        color: '#64748b',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '999px',
+                        fontSize: '11.5px',
+                        fontWeight: '500',
+                        whiteSpace: 'nowrap'
+                      }}>
+                        Chưa ĐK
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                     <span className={`status-badge ${getStatusBadgeClass(emp.status)}`} style={{ whiteSpace: 'nowrap' }}>
                       {getStatusText(emp.status)}
                     </span>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' }}>
                       {emp.has_face_id ? (
                         <button
@@ -429,8 +526,8 @@ const HREmployeeManagement = () => {
                             color: '#1d4ed8',
                             border: '1px solid #bfdbfe',
                             borderRadius: '8px',
-                            padding: '5px 10px',
-                            fontSize: '12px',
+                            padding: '5px 9px',
+                            fontSize: '11.5px',
                             fontWeight: '600',
                             cursor: 'pointer',
                             whiteSpace: 'nowrap'
@@ -443,7 +540,7 @@ const HREmployeeManagement = () => {
                         className="btn-action edit"
                         onClick={() => handleEdit(emp)}
                         title="Chỉnh sửa"
-                        style={{ padding: '5px 9px', borderRadius: '8px', flexShrink: 0 }}
+                        style={{ padding: '5px 8px', borderRadius: '8px', flexShrink: 0 }}
                       >
                         ✏️
                       </button>
@@ -451,7 +548,7 @@ const HREmployeeManagement = () => {
                         className="btn-action delete"
                         onClick={() => handleDelete(emp.user_id)}
                         title="Xóa tài khoản"
-                        style={{ padding: '5px 9px', borderRadius: '8px', flexShrink: 0 }}
+                        style={{ padding: '5px 8px', borderRadius: '8px', flexShrink: 0 }}
                       >
                         🗑️
                       </button>
