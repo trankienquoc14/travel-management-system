@@ -85,6 +85,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const mismatchCountRef = useRef(0);
   const hasAutoTriggeredRef = useRef(false);
   const autoTriggerTimeoutRef = useRef(null);
+  const latestFaceSnapshotRef = useRef(null);
+  const latestConfidenceRef = useRef(0);
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
@@ -156,6 +158,36 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       stopLiveScanningLoop();
     }
   }, [cameraActive]);
+
+  // Tự động xác nhận chấm công khi ĐÚNG KHUÔN MẶT và ĐÚNG GPS (tránh stale closure trong setInterval)
+  useEffect(() => {
+    if (!cameraActive || !faceVerified || confidenceScore < 75.0 || isCheckedOut || actionLoading || hasAutoTriggeredRef.current) {
+      return;
+    }
+    if (isOfficeStaffRole && (gpsLoading || !location || isOutOfRadius)) {
+      return;
+    }
+    if (!isOfficeStaffRole && gpsLoading) {
+      return;
+    }
+
+    if (autoTriggerTimeoutRef.current) {
+      clearTimeout(autoTriggerTimeoutRef.current);
+    }
+    autoTriggerTimeoutRef.current = setTimeout(() => {
+      autoTriggerTimeoutRef.current = null;
+      if (hasAutoTriggeredRef.current) return;
+      hasAutoTriggeredRef.current = true;
+      handleGPSCheckIn(latestFaceSnapshotRef.current, latestConfidenceRef.current);
+    }, 350);
+
+    return () => {
+      if (autoTriggerTimeoutRef.current) {
+        clearTimeout(autoTriggerTimeoutRef.current);
+        autoTriggerTimeoutRef.current = null;
+      }
+    };
+  }, [cameraActive, faceVerified, location, gpsLoading, isOutOfRadius, isCheckedOut, actionLoading, isOfficeStaffRole]);
 
   // Khởi động trước mô hình AI sinh trắc học và giải phóng camera khi unmount
   useEffect(() => {
@@ -480,41 +512,26 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
       mismatchCountRef.current = 0;
       verifiedLockUntilRef.current = Date.now() + 1500;
+      latestConfidenceRef.current = finalScore;
       setFaceVerified(true);
       setConfidenceScore(finalScore);
 
       // Lưu snapshot có độ khớp tốt nhất để gửi lên HR
       if (rawConf >= (bestConfRef.current || 0)) {
         bestConfRef.current = rawConf;
+        latestFaceSnapshotRef.current = liveDataUrl;
         setFaceSnapshot(liveDataUrl);
       }
 
       setScanStatus({
         status: 'MATCHED',
-        message: `✅ KHUÔN MẶT CHÍNH CHỦ: Đã khớp ${finalScore}% (Đạt chuẩn AI - Sẵn sàng điểm danh)`,
+        message: !isCheckedOut && !hasAutoTriggeredRef.current
+          ? `Đã khớp ${finalScore}% — Đang kiểm tra GPS & tự động chấm công...`
+          : `Khuôn mặt chính chủ: Đã khớp ${finalScore}%`,
         box: detection.box,
         metrics: matchResult.metrics,
         confidence: finalScore
       });
-
-      // 🚀 TỰ ĐỘNG CHẤM CÔNG NGAY KHI KHỚP MẶT
-      if (!isCheckedOut && !hasAutoTriggeredRef.current && !actionLoading) {
-        hasAutoTriggeredRef.current = true;
-        setScanStatus({
-          status: 'MATCHED',
-          message: `🎯 ĐÃ KHỚP ${finalScore}%: Đang tự động ghi nhận chấm công...`,
-          box: detection.box,
-          metrics: matchResult.metrics,
-          confidence: finalScore
-        });
-        if (autoTriggerTimeoutRef.current) {
-          clearTimeout(autoTriggerTimeoutRef.current);
-        }
-        autoTriggerTimeoutRef.current = setTimeout(() => {
-          autoTriggerTimeoutRef.current = null;
-          handleGPSCheckIn(liveDataUrl, finalScore);
-        }, 500);
-      }
     } else {
       // ❌ MẶT KHÔNG KHỚP -> HỦY NGAY LẬP TỨC MỌI TRIGGER TỰ ĐỘNG VÀ XÓA SNAPSHOT CŨ
       if (autoTriggerTimeoutRef.current) {
