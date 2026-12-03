@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import '../styles/partner.css'; // Tái sử dụng CSS chung của Partner/Service Management
+import { Search, RefreshCw, Plus, Edit2, Trash2, RotateCcw, Users, LayoutGrid, List } from 'lucide-react';
+import '../styles/partner.css'; // Tái sử dụng CSS Form chung của Partner/Service Management
 
 const HREmployeeManagement = () => {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [selectedRole, setSelectedRole] = useState('All');
+  const [viewMode, setViewMode] = useState('table');
   
   // Trạng thái Form
   const [showForm, setShowForm] = useState(false);
@@ -203,15 +206,42 @@ const HREmployeeManagement = () => {
     }
   };
 
-  // Lọc tìm kiếm
-  const filteredEmployees = employees.filter(emp => 
-    emp.full_name.toLowerCase().includes(search.toLowerCase()) ||
-    emp.email.toLowerCase().includes(search.toLowerCase()) ||
-    (emp.phone && emp.phone.includes(search))
-  );
+  // Lọc tìm kiếm & phân loại vai trò
+  const matchRoleFilter = (emp, filterKey) => {
+    const r = Number(emp.role_id);
+    if (filterKey === 'All') return true;
+    if (filterKey === 'office') return r === 4;
+    if (filterKey === 'guide') return r === 5;
+    if (filterKey === 'driver') return r === 8;
+    if (filterKey === 'manager') return r === 1 || r === 2 || r === 3;
+    return true;
+  };
+
+  const filteredEmployees = employees.filter(emp => {
+    const q = search.toLowerCase();
+    const matchText =
+      emp.full_name.toLowerCase().includes(q) ||
+      emp.email.toLowerCase().includes(q) ||
+      (emp.phone && emp.phone.includes(search));
+    return matchText && matchRoleFilter(emp, selectedRole);
+  });
+
+  const activeCount = employees.filter(e => e.status === 'Active').length;
+  const faceIdCount = employees.filter(e => Boolean(e.has_face_id)).length;
+  const roleFilters = [
+    { key: 'All', label: 'Tất cả', count: employees.length },
+    { key: 'office', label: 'Văn phòng', count: employees.filter(e => matchRoleFilter(e, 'office')).length },
+    { key: 'guide', label: 'HDV', count: employees.filter(e => matchRoleFilter(e, 'guide')).length },
+    { key: 'driver', label: 'Tài xế', count: employees.filter(e => matchRoleFilter(e, 'driver')).length },
+    { key: 'manager', label: 'Quản lý', count: employees.filter(e => matchRoleFilter(e, 'manager')).length }
+  ];
 
   if (loading && employees.length === 0) {
-    return <div style={{ padding: 20 }}>Đang tải danh sách nhân sự...</div>;
+    return (
+      <div style={{ padding: '48px 24px', textAlign: 'center', color: '#64748b', fontSize: '15px' }}>
+        ⏳ Đang tải danh sách nhân sự...
+      </div>
+    );
   }
 
   if (showForm) {
@@ -315,14 +345,14 @@ const HREmployeeManagement = () => {
 
   return (
     <div style={{ padding: '24px', background: '#f8fafc', minHeight: '100%' }}>
-      {/* Header Section (Đồng bộ ERP) */}
+      {/* Header Section (Đồng bộ PartnerManagement) */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '16px',
-        marginBottom: '16px',
+        marginBottom: '20px',
         background: '#ffffff',
         padding: '20px 24px',
         borderRadius: '14px',
@@ -330,11 +360,12 @@ const HREmployeeManagement = () => {
         boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
       }}>
         <div>
-          <h2 style={{ fontSize: '21px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+          <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Users size={22} style={{ color: '#0284c7' }} />
             Quản Lý Hồ Sơ Nhân Viên
           </h2>
-          <p style={{ fontSize: '13px', color: '#64748b', margin: '5px 0 0 0' }}>
-            Quản lý thông tin hồ sơ, trạng thái tài khoản và đặt lại FaceID của toàn bộ nhân sự nội bộ.
+          <p style={{ fontSize: '13px', color: '#64748b', margin: '6px 0 0 0' }}>
+            Quản lý hồ sơ nhân sự nội bộ, trạng thái tài khoản và đặt lại FaceID chấm công.
           </p>
         </div>
 
@@ -342,7 +373,10 @@ const HREmployeeManagement = () => {
           <button
             onClick={fetchEmployees}
             style={{
-              padding: '9px 14px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '10px 14px',
               borderRadius: '8px',
               border: '1px solid #cbd5e1',
               background: '#ffffff',
@@ -353,12 +387,16 @@ const HREmployeeManagement = () => {
               whiteSpace: 'nowrap'
             }}
           >
+            <RefreshCw size={15} />
             Tải lại
           </button>
           <button
             onClick={handleAddNew}
             style={{
-              padding: '9px 18px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '10px 18px',
               borderRadius: '8px',
               border: 'none',
               background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
@@ -370,197 +408,382 @@ const HREmployeeManagement = () => {
               boxShadow: '0 4px 12px rgba(1, 148, 243, 0.25)'
             }}
           >
-            + Thêm Nhân viên
+            <Plus size={16} />
+            Thêm Nhân Viên Mới
           </button>
         </div>
       </div>
 
-      {/* Note + Search Bar Card */}
+      {/* 4 KPI Summary Cards */}
       <div style={{
-        background: '#ffffff',
-        borderRadius: '14px',
-        border: '1px solid #e2e8f0',
-        padding: '16px 20px',
-        marginBottom: '16px',
-        boxShadow: '0 1px 4px rgba(15, 23, 42, 0.03)'
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '14px',
+        marginBottom: '20px'
       }}>
-        <div style={{
-          backgroundColor: '#eff6ff',
-          border: '1px solid #bfdbfe',
-          borderRadius: '8px',
-          padding: '9px 12px',
-          marginBottom: '14px',
-          fontSize: '12.5px',
-          color: '#1e40af'
-        }}>
-          <strong>Lưu ý phân quyền:</strong> Trang này quản lý hồ sơ & đặt lại FaceID nhân sự. Việc thay đổi <strong>Vai trò hệ thống</strong> được thực hiện bởi <strong>Admin</strong> tại mục <em>Quản lý Người dùng</em>.
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0194f3' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Tổng nhân sự</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginTop: '6px' }}>{employees.length}</div>
         </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <input 
-            type="text" 
-            placeholder="Tìm theo tên, email, số điện thoại..." 
-            value={search} 
-            onChange={(e) => setSearch(e.target.value)} 
-            style={{
-              padding: '9px 14px',
-              border: '1px solid #cbd5e1',
-              borderRadius: '8px',
-              width: '340px',
-              maxWidth: '100%',
-              fontSize: '13.5px',
-              outline: 'none'
-            }}
-          />
-          <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', whiteSpace: 'nowrap' }}>
-            Tổng cộng: <strong style={{ color: '#0f172a' }}>{filteredEmployees.length}</strong> nhân sự
-          </span>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #10b981' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đang hoạt động</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#059669', marginTop: '6px' }}>{activeCount}</div>
+        </div>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đã đăng ký FaceID</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#0284c7', marginTop: '6px' }}>{faceIdCount}</div>
+        </div>
+        <div style={{ background: '#fff', padding: '16px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #8b5cf6' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Kết quả đang lọc</div>
+          <div style={{ fontSize: '24px', fontWeight: '800', color: '#6d28d9', marginTop: '6px' }}>{filteredEmployees.length}</div>
         </div>
       </div>
 
-      {/* Table Card (6 cột gọn gàng, không cần kéo ngang) */}
+      {/* Search & Filter Toolbar */}
       <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '14px',
+        flexWrap: 'wrap',
         background: '#ffffff',
-        borderRadius: '14px',
+        padding: '14px 18px',
+        borderRadius: '12px',
         border: '1px solid #e2e8f0',
-        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-        overflow: 'hidden'
+        marginBottom: '20px'
       }}>
-        <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto' }}>
-          <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Nhân viên</th>
-              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Liên hệ & Cá nhân</th>
-              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Vai trò</th>
-              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>FaceID</th>
-              <th style={{ padding: '12px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Trạng thái</th>
-              <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase' }}>Hành động</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredEmployees.length === 0 ? (
-              <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '28px', color: '#64748b' }}>
-                  Không tìm thấy nhân viên nào phù hợp.
-                </td>
+        <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '360px' }}>
+          <Search size={17} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <input
+            type="text"
+            placeholder="Tìm kiếm tên nhân viên, email, SĐT..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '9px 12px 9px 38px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#f8fafc',
+              fontSize: '13px',
+              color: '#0f172a',
+              outline: 'none',
+              boxSizing: 'border-box'
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {roleFilters.map(f => {
+            const isActive = selectedRole === f.key;
+            return (
+              <button
+                key={f.key}
+                onClick={() => setSelectedRole(f.key)}
+                style={{
+                  padding: '7px 13px',
+                  borderRadius: '999px',
+                  border: isActive ? '1px solid #0284c7' : '1px solid #e2e8f0',
+                  background: isActive ? '#0284c7' : '#f8fafc',
+                  color: isActive ? '#ffffff' : '#475569',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {f.label} ({f.count})
+              </button>
+            );
+          })}
+
+          <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '9px', gap: '3px', border: '1px solid #e2e8f0', marginLeft: '4px' }}>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              title="Hiển thị dạng thẻ"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 10px',
+                borderRadius: '7px',
+                border: 'none',
+                background: viewMode === 'grid' ? '#ffffff' : 'transparent',
+                color: viewMode === 'grid' ? '#0284c7' : '#64748b',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                boxShadow: viewMode === 'grid' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+              }}
+            >
+              <LayoutGrid size={15} />
+              Dạng thẻ
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              title="Hiển thị dạng bảng"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 10px',
+                borderRadius: '7px',
+                border: 'none',
+                background: viewMode === 'table' ? '#ffffff' : 'transparent',
+                color: viewMode === 'table' ? '#0284c7' : '#64748b',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
+              }}
+            >
+              <List size={15} />
+              Dạng bảng
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Employees Table or Grid */}
+      {filteredEmployees.length === 0 ? (
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '14px',
+          border: '1px dashed #cbd5e1',
+          padding: '48px 24px',
+          textAlign: 'center',
+          color: '#64748b'
+        }}>
+          <Users size={36} style={{ color: '#94a3b8', marginBottom: '10px' }} />
+          <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#334155' }}>Không tìm thấy nhân viên</h3>
+          <p style={{ margin: 0, fontSize: '13px' }}>Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc vai trò.</p>
+        </div>
+      ) : viewMode === 'table' ? (
+        <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Mã</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700' }}>Nhân viên & Email</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Vai trò</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700' }}>Liên hệ</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                <th style={{ padding: '12px 14px', fontWeight: '700', textAlign: 'center', whiteSpace: 'nowrap' }}>Thao tác</th>
               </tr>
-            ) : (
-              filteredEmployees.map(emp => {
+            </thead>
+            <tbody>
+              {filteredEmployees.map(emp => {
                 const roleBadge = getRoleBadgeStyle(emp.role_id);
+                const isActive = emp.status === 'Active';
                 const genderLabel = emp.gender === 'Male' ? 'Nam' : emp.gender === 'Female' ? 'Nữ' : 'Khác';
                 const dobLabel = emp.date_of_birth ? new Date(emp.date_of_birth).toLocaleDateString('vi-VN') : '—';
                 return (
-                <tr key={emp.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '12px 16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>#{emp.user_id}</span>
-                      <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '13.5px' }}>{emp.full_name}</span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', wordBreak: 'break-word' }}>
-                      {emp.email}
-                    </div>
-                  </td>
-                  <td style={{ padding: '12px 14px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#1e293b' }}>{emp.phone || '—'}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{genderLabel} • {dobLabel}</div>
-                  </td>
-                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
-                    <span 
-                      style={{ 
-                        padding: '4px 10px', 
+                  <tr
+                    key={emp.user_id}
+                    onClick={() => handleEdit(emp)}
+                    style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
+                  >
+                    <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284c7', whiteSpace: 'nowrap' }}>
+                      #{emp.user_id}
+                    </td>
+                    <td style={{ padding: '12px 14px' }}>
+                      <div style={{ fontWeight: '700', color: '#0f172a' }}>{emp.full_name}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', wordBreak: 'break-word' }}>
+                        {emp.email}
+                      </div>
+                    </td>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
                         background: roleBadge.bg,
                         color: roleBadge.color,
-                        border: `1px solid ${roleBadge.border}`,
-                        borderRadius: '999px', 
                         fontSize: '12px',
-                        fontWeight: '600',
-                        display: 'inline-block',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {getRoleName(emp.role_id)}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
-                    {emp.has_face_id ? (
-                      <span style={{
-                        padding: '4px 9px',
-                        background: '#f0fdf4',
-                        color: '#15803d',
-                        border: '1px solid #bbf7d0',
-                        borderRadius: '999px',
-                        fontSize: '11.5px',
-                        fontWeight: '600',
-                        whiteSpace: 'nowrap'
+                        fontWeight: '700'
                       }}>
-                        Đã đăng ký
+                        {getRoleName(emp.role_id)}
                       </span>
-                    ) : (
+                    </td>
+                    <td style={{ padding: '12px 14px' }}>
+                      <div style={{ fontWeight: '600', color: '#1e293b' }}>{emp.phone || 'Chưa cập nhật'}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{genderLabel} • {dobLabel}</div>
+                    </td>
+                    <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                       <span style={{
-                        padding: '4px 9px',
-                        background: '#f8fafc',
-                        color: '#64748b',
-                        border: '1px solid #e2e8f0',
+                        padding: '4px 10px',
                         borderRadius: '999px',
-                        fontSize: '11.5px',
-                        fontWeight: '500',
-                        whiteSpace: 'nowrap'
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        background: isActive ? '#dcfce7' : '#fee2e2',
+                        color: isActive ? '#15803d' : '#b91c1c'
                       }}>
-                        Chưa ĐK
+                        {isActive ? '● Hoạt động' : `● ${getStatusText(emp.status)}`}
                       </span>
-                    )}
-                  </td>
-                  <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
-                    <span className={`status-badge ${getStatusBadgeClass(emp.status)}`} style={{ whiteSpace: 'nowrap' }}>
-                      {getStatusText(emp.status)}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' }}>
-                      {emp.has_face_id ? (
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                        {emp.has_face_id ? (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleResetFaceId(emp); }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '5px 10px',
+                              borderRadius: '6px',
+                              border: '1px solid #bfdbfe',
+                              background: '#eff6ff',
+                              color: '#1d4ed8',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer'
+                            }}
+                            title="Reset dữ liệu FaceID để nhân viên đăng ký lại"
+                          >
+                            <RotateCcw size={13} />
+                            Reset FaceID
+                          </button>
+                        ) : null}
                         <button
-                          onClick={() => handleResetFaceId(emp)}
-                          title="Reset dữ liệu FaceID để nhân viên đăng ký lại"
+                          onClick={(e) => { e.stopPropagation(); handleEdit(emp); }}
                           style={{
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            border: '1px solid #bfdbfe',
-                            borderRadius: '8px',
-                            padding: '5px 9px',
-                            fontSize: '11.5px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '5px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#334155',
+                            fontSize: '12px',
                             fontWeight: '600',
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap'
+                            cursor: 'pointer'
                           }}
+                          title="Chỉnh sửa"
                         >
-                          Reset FaceID
+                          <Edit2 size={13} />
+                          Sửa
                         </button>
-                      ) : null}
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleDelete(emp.user_id); }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '5px 10px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            background: '#fee2e2',
+                            color: '#dc2626',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            cursor: 'pointer'
+                          }}
+                          title="Xóa tài khoản"
+                        >
+                          <Trash2 size={13} />
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gap: '16px'
+        }}>
+          {filteredEmployees.map(emp => {
+            const roleBadge = getRoleBadgeStyle(emp.role_id);
+            const isActive = emp.status === 'Active';
+            return (
+              <div
+                key={emp.user_id}
+                onClick={() => handleEdit(emp)}
+                style={{
+                  background: '#ffffff',
+                  borderRadius: '14px',
+                  border: '1px solid #e2e8f0',
+                  padding: '18px',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0284c7' }}>#{emp.user_id}</div>
+                    <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', marginTop: '2px' }}>{emp.full_name}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{emp.email}</div>
+                  </div>
+                  <span style={{
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: roleBadge.bg,
+                    color: roleBadge.color,
+                    fontSize: '11.5px',
+                    fontWeight: '700',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {getRoleName(emp.role_id)}
+                  </span>
+                </div>
+                <div style={{ fontSize: '12.5px', color: '#475569' }}>
+                  SĐT: <strong style={{ color: '#0f172a' }}>{emp.phone || 'Chưa cập nhật'}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '10px', marginTop: 'auto', gap: '6px', flexWrap: 'wrap' }}>
+                  <span style={{
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    background: isActive ? '#dcfce7' : '#fee2e2',
+                    color: isActive ? '#15803d' : '#b91c1c'
+                  }}>
+                    {isActive ? '● Hoạt động' : `● ${getStatusText(emp.status)}`}
+                  </span>
+                  <div style={{ display: 'inline-flex', gap: '6px' }}>
+                    {emp.has_face_id ? (
                       <button
-                        className="btn-action edit"
-                        onClick={() => handleEdit(emp)}
-                        title="Chỉnh sửa"
-                        style={{ padding: '5px 8px', borderRadius: '8px', flexShrink: 0 }}
+                        onClick={(e) => { e.stopPropagation(); handleResetFaceId(emp); }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 9px', borderRadius: '6px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer' }}
                       >
-                        ✏️
+                        <RotateCcw size={12} />
+                        Reset FaceID
                       </button>
-                      <button
-                        className="btn-action delete"
-                        onClick={() => handleDelete(emp.user_id)}
-                        title="Xóa tài khoản"
-                        style={{ padding: '5px 8px', borderRadius: '8px', flexShrink: 0 }}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                    ) : null}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleEdit(emp); }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer' }}
+                    >
+                      <Edit2 size={12} />
+                      Sửa
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDelete(emp.user_id); }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#fee2e2', color: '#dc2626', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer' }}
+                    >
+                      <Trash2 size={12} />
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
