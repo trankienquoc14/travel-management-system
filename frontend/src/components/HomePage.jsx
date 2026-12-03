@@ -683,7 +683,7 @@ const HomePage = () => {
                             <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', margin: 0, letterSpacing: '-0.3px' }}>
                                 Điểm Đến Thịnh Hành & Nổi Bật
                             </h2>
-                            <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0284c7', padding: '3px 10px', borderRadius: '12px', fontWeight: '800' }}>
+                            <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0284c7', padding: '3px 10px', borderRadius: '12px', fontWeight: '800', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                 HOT 2026
                             </span>
                         </div>
@@ -1162,10 +1162,10 @@ const HomePage = () => {
                                 </div>
                             ))
                         ) : filteredTours.length === 0 ? (
-                            <div style={{ minWidth: '100%', background: '#ffffff', borderRadius: '24px', padding: '50px 20px', textAlign: 'center', border: '1.5px solid #e2e8f0', flex: '0 0 auto', scrollSnapAlign: 'start' }}>
-                                <div style={{ fontSize: '50px', marginBottom: '12px' }}>🔍</div>
-                                <h3 style={{ fontSize: '18px', color: '#0f172a', fontWeight: '800' }}>Không tìm thấy tour phù hợp</h3>
-                                <p style={{ fontSize: '14px', color: '#64748b', maxWidth: '500px', margin: '8px auto 20px auto' }}>
+                            <div style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', background: '#ffffff', borderRadius: '20px', padding: '36px 16px', textAlign: 'center', border: '1.5px solid #e2e8f0', flex: '0 0 100%', scrollSnapAlign: 'start' }}>
+                                <div style={{ fontSize: '42px', marginBottom: '10px' }}>🔍</div>
+                                <h3 style={{ fontSize: '17px', color: '#0f172a', fontWeight: '800', margin: '0 0 6px 0' }}>Không tìm thấy tour phù hợp</h3>
+                                <p style={{ fontSize: '13.5px', color: '#64748b', maxWidth: '460px', margin: '0 auto', lineHeight: 1.5, wordBreak: 'break-word' }}>
                                     Không có chuyến đi nào thỏa mãn toàn bộ tiêu chí lọc hiện tại.
                                 </p>
                             </div>
