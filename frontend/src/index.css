@@ -3397,6 +3397,42 @@ body {
     width: 100% !important;
   }
 
+  /* 12. Trang Bài viết & Cẩm nang (ArticlesPage & ArticlePage) */
+  .articles-main {
+    padding: 20px 14px 40px 14px !important;
+  }
+  .articles-featured-card > div:first-child {
+    height: 210px !important;
+  }
+  .articles-featured-card > div:last-child {
+    padding: 18px !important;
+  }
+  .articles-featured-card h2 {
+    font-size: 19px !important;
+  }
+  .articles-grid {
+    gap: 16px !important;
+  }
+  .article-hero-banner {
+    min-height: 240px !important;
+    padding: 24px 16px !important;
+  }
+  .article-hero-banner h1 {
+    font-size: 22px !important;
+  }
+  .article-detail-main {
+    margin: 20px auto !important;
+    padding: 0 14px !important;
+  }
+  .article-detail-layout {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+  .article-detail-sidebar {
+    position: static !important;
+    order: 2;
+  }
+
   /* 11. Giao diện Chi Tiết Tour (TourDetail) */
   .detail-hero {
     min-height: 280px !important;

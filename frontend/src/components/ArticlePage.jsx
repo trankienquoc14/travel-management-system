@@ -24,9 +24,9 @@ const ArticlePage = () => {
             <CustomerNavbar activeTab="articles" />
 
             {/* HERO ARTICLE BANNER */}
-            <div style={{
+            <div className="article-hero-banner" style={{
                 position: 'relative',
-                height: '360px',
+                minHeight: '320px',
                 backgroundImage: `url("${article.heroImage}")`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
@@ -35,7 +35,7 @@ const ArticlePage = () => {
                 justifyContent: 'center',
                 color: '#ffffff',
                 textAlign: 'center',
-                padding: '0 20px'
+                padding: '36px 20px'
             }}>
                 <div style={{
                     position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
@@ -128,11 +128,11 @@ const ArticlePage = () => {
             </div>
 
             {/* ARTICLE CONTENT BODY WITH SIDEBAR NAVIGATION */}
-            <main style={{ maxWidth: '1320px', width: '100%', margin: '36px auto', padding: '0 24px', flex: 1 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 300px) 1fr', gap: '36px', alignItems: 'start' }}>
+            <main className="article-detail-main" style={{ maxWidth: '1320px', width: '100%', boxSizing: 'border-box', margin: '36px auto', padding: '0 24px', flex: 1 }}>
+                <div className="article-detail-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 300px) 1fr', gap: '36px', alignItems: 'start' }}>
                     
                     {/* LEFT ARTICLE NAVIGATION SIDEBAR */}
-                    <aside style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'sticky', top: '90px' }}>
+                    <aside className="article-detail-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'sticky', top: '90px' }}>
                         
                         {/* MENU BÀI VIẾT CẨM NANG */}
                         <div style={{ background: '#ffffff', borderRadius: '24px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: '0 8px 20px rgba(15, 23, 42, 0.04)' }}>

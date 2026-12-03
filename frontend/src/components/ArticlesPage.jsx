@@ -148,7 +148,7 @@ const ArticlesPage = () => {
             </div>
 
             {/* MAIN CONTENT AREA */}
-            <main style={{ maxWidth: '1320px', width: '100%', margin: '0 auto', padding: '40px 24px 60px 24px', flex: 1 }}>
+            <main className="articles-main" style={{ maxWidth: '1320px', width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '40px 24px 60px 24px', flex: 1 }}>
 
                 {/* CATEGORIES PILL BAR */}
                 <div style={{
@@ -192,6 +192,7 @@ const ArticlesPage = () => {
                 {/* FEATURED ARTICLE (chỉ hiện khi ở tab Tất cả và không search) */}
                 {selectedCategory === 'all' && !searchTerm && featuredArticle && (
                     <div 
+                        className="articles-featured-card"
                         onClick={() => navigate(`/article/${featuredArticle.slug}`)}
                         style={{
                             background: '#ffffff',
@@ -199,7 +200,7 @@ const ArticlesPage = () => {
                             border: '1.5px solid #e2e8f0',
                             overflow: 'hidden',
                             display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
                             boxShadow: '0 12px 30px rgba(15, 23, 42, 0.05)',
                             marginBottom: '48px',
                             cursor: 'pointer',
@@ -274,10 +275,10 @@ const ArticlesPage = () => {
 
                 {/* ARTICLES GRID */}
                 {filteredArticles.length > 0 ? (
-                    <div style={{
+                    <div className="articles-grid" style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                        gap: '28px'
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
+                        gap: '24px'
                     }}>
                         {filteredArticles.map(art => (
                             <div
