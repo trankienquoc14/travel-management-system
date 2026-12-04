@@ -402,36 +402,54 @@ exports.getDestinationExtraServices = async (req, res) => {
     try {
         const { destination } = req.params;
 
-        // 1. Tìm destination_id từ tên điểm đến
-        let destId = null;
-        if (destination && destination !== 'undefined' && destination !== 'null') {
-            const [destRows] = await sequelize.query(`
-                SELECT destination_id FROM destinations WHERE destination_name LIKE ? LIMIT 1
-            `, { replacements: [`%${destination.trim()}%`] });
-            if (destRows.length > 0) {
-                destId = destRows[0].destination_id;
-            }
+        const normalizeVn = (str) =>
+            String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[đĐ]/g, 'd')
+                .toLowerCase()
+                .trim();
+
+        // 1. Tìm danh sách destination_id khớp không dấu (hỗ trợ cả "Da Lat", "Đà Lạt", hoặc chuỗi nhiều tỉnh)
+        let destIds = [];
+        const hasValidDestParam = destination && destination !== 'undefined' && destination !== 'null' && String(destination).trim() !== '';
+        if (hasValidDestParam) {
+            const normQuery = normalizeVn(destination);
+            const [allDests] = await sequelize.query(`SELECT destination_id, destination_name FROM destinations`);
+            destIds = allDests
+                .filter((d) => {
+                    const normName = normalizeVn(d.destination_name);
+                    if (!normName || !normQuery) return false;
+                    return normQuery.includes(normName) || normName.includes(normQuery);
+                })
+                .map((d) => d.destination_id);
         }
 
-        // 2. Điểm tham quan (Places)
-        const [places] = await sequelize.query(`
-            SELECT 
-                place_id,
-                CONCAT('place_', place_id) AS id,
-                CASE 
-                    WHEN category = 'Tham quan' THEN '🎟️ Tham quan' 
-                    WHEN category = 'Vui chơi' THEN '🎡 Vui chơi' 
-                    ELSE '🍽️ Ăn uống' 
-                END AS type,
-                place_name AS name,
-                category,
-                COALESCE(estimated_price, 0) AS price,
-                description,
-                image_url
-            FROM places 
-            WHERE status = 'Active' ${destId ? 'AND (destination_id = ? OR destination_id IS NULL)' : ''}
-            ORDER BY category, place_name
-        `, { replacements: destId ? [destId] : [] });
+        const placeholders = destIds.map(() => '?').join(', ');
+
+        // 2. Điểm tham quan (Places) — chỉ trả về đúng điểm thuộc tỉnh đã chọn
+        let places = [];
+        if (destIds.length > 0) {
+            const [placeRows] = await sequelize.query(`
+                SELECT 
+                    place_id,
+                    CONCAT('place_', place_id) AS id,
+                    CASE 
+                        WHEN category = 'Tham quan' THEN '🎟️ Tham quan' 
+                        WHEN category = 'Vui chơi' THEN '🎡 Vui chơi' 
+                        ELSE '🍽️ Ăn uống' 
+                    END AS type,
+                    place_name AS name,
+                    category,
+                    COALESCE(estimated_price, 0) AS price,
+                    description,
+                    image_url
+                FROM places 
+                WHERE status = 'Active' AND destination_id IN (${placeholders})
+                ORDER BY category, place_name
+            `, { replacements: destIds });
+            places = placeRows;
+        }
 
         // 3. Khách sạn / Lưu trú (Accommodations)
         const [accommodations] = await sequelize.query(`
@@ -459,9 +477,9 @@ exports.getDestinationExtraServices = async (req, res) => {
             FROM services s
             LEFT JOIN partners p ON s.partner_id = p.partner_id
             WHERE s.status = 'Active' AND s.service_type IN ('Khách sạn', 'Hotel', 'Accommodation')
-            ${destId ? 'AND (s.destination_id = ? OR s.destination_id IS NULL)' : ''}
+            ${destIds.length > 0 ? `AND (s.destination_id IN (${placeholders}) OR s.destination_id IS NULL)` : ''}
             ORDER BY s.base_cost ASC, s.selling_price ASC
-        `, { replacements: destId ? [destId] : [] });
+        `, { replacements: destIds.length > 0 ? destIds : [] });
 
         // 4. Phương tiện di chuyển (Transports)
         const [transports] = await sequelize.query(`
