@@ -10,6 +10,7 @@ export const FormattedDateInput = ({
     min,
     max,
     required = false,
+    disabled = false,
     id
 }) => {
     const hiddenDateInputRef = useRef(null);
@@ -105,11 +106,14 @@ export const FormattedDateInput = ({
                 onBlur={handleBlur}
                 className={className}
                 required={required}
+                disabled={disabled}
+                readOnly={disabled}
                 style={{
                     ...style,
                     boxSizing: 'border-box',
                     paddingRight: '38px',
-                    width: '100%'
+                    width: '100%',
+                    ...(disabled ? { backgroundColor: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' } : {})
                 }}
             />
             
@@ -121,7 +125,7 @@ export const FormattedDateInput = ({
                     top: '50%',
                     transform: 'translateY(-50%)',
                     pointerEvents: 'none',
-                    color: '#64748b',
+                    color: disabled ? '#94a3b8' : '#64748b',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -132,27 +136,29 @@ export const FormattedDateInput = ({
             </div>
 
             {/* Native date input overlaid on the icon area so clicking the icon naturally triggers the browser's date picker */}
-            <input
-                ref={hiddenDateInputRef}
-                type="date"
-                min={min}
-                max={max}
-                value={value ? String(value).split('T')[0] : ''}
-                onChange={handleDateChange}
-                onClick={triggerPicker}
-                title="Chọn ngày khởi hành"
-                style={{
-                    position: 'absolute',
-                    right: '4px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '32px',
-                    height: '32px',
-                    opacity: 0,
-                    cursor: 'pointer',
-                    zIndex: 2
-                }}
-            />
+            {!disabled && (
+                <input
+                    ref={hiddenDateInputRef}
+                    type="date"
+                    min={min}
+                    max={max}
+                    value={value ? String(value).split('T')[0] : ''}
+                    onChange={handleDateChange}
+                    onClick={triggerPicker}
+                    title="Chọn ngày khởi hành"
+                    style={{
+                        position: 'absolute',
+                        right: '4px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        width: '32px',
+                        height: '32px',
+                        opacity: 0,
+                        cursor: 'pointer',
+                        zIndex: 2
+                    }}
+                />
+            )}
         </div>
     );
 };

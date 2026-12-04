@@ -69,6 +69,23 @@ exports.createGroup = async (req, res) => {
     // services is an array of objects: { partner_id, service_type, quantity, details: {} }
     
     try {
+        if (!departure_id) {
+            return res.status(400).json({ success: false, message: 'Thiếu mã đợt khởi hành (departure_id)!' });
+        }
+        if (!Array.isArray(services) || services.length === 0) {
+            return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 dịch vụ cần yêu cầu!' });
+        }
+        const safePaxCount = Math.max(0, parseInt(passenger_count, 10) || 0);
+        for (const svc of services) {
+            const qty = Number(svc?.quantity);
+            if (!svc?.partner_id || !svc?.service_type) {
+                return res.status(400).json({ success: false, message: 'Mỗi dịch vụ bắt buộc phải có nhà cung cấp và loại dịch vụ!' });
+            }
+            if (!Number.isFinite(qty) || qty < 1) {
+                return res.status(400).json({ success: false, message: 'Số lượng dịch vụ (phòng / suất ăn) phải lớn hơn hoặc bằng 1!' });
+            }
+        }
+
         const userId = req.user ? (req.user.user_id || req.user.id || 1) : 1;
         const [existing] = await sequelize.query(
             "SELECT id FROM service_request_groups WHERE departure_id = ? AND request_type = 'INITIAL'",
@@ -88,7 +105,7 @@ exports.createGroup = async (req, res) => {
         const [groupRes] = await sequelize.query(
             `INSERT INTO service_request_groups (code, departure_id, request_type, passenger_count, created_by, status)
             VALUES (?, ?, 'INITIAL', ?, ?, 'PROCESSING')`,
-            { replacements: [code, departure_id, passenger_count, userId] }
+            { replacements: [code, departure_id, safePaxCount, userId] }
         );
         
         const groupId = groupRes;

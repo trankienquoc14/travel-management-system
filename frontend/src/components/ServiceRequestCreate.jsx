@@ -275,6 +275,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                 quantity: h.rooms,
                 hotelName: h.name,
                 destination_id: h.destination_id,
+                isFromTour: true,
                 details: { checkIn: h.checkIn, checkOut: h.checkOut, nights: h.nights, service_id: finalServiceId }
             });
         });
@@ -334,6 +335,19 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         const unselected = services.find(s => !s.partner_id || s.partner_id === '');
         if (unselected) {
             return alert('Vui lòng chọn nhà cung cấp cho tất cả các dịch vụ hoặc xóa các mục không cần thiết.');
+        }
+
+        // Validate positive integer quantity (>= 1) and hotel Check-in / Check-out dates
+        const invalidQty = services.find(s => !Number.isFinite(Number(s.quantity)) || Number(s.quantity) < 1);
+        if (invalidQty) {
+            return alert('Số lượng phòng / số suất ăn phải là số nguyên dương lớn hơn hoặc bằng 1!');
+        }
+
+        const invalidHotelDates = services.find(
+            s => s.type === 'HOTEL' && s.details?.checkIn && s.details?.checkOut && new Date(s.details.checkOut) <= new Date(s.details.checkIn)
+        );
+        if (invalidHotelDates) {
+            return alert('Ngày Check-out của khách sạn phải sau ngày Check-in!');
         }
         
         setLoading(true);
@@ -788,17 +802,17 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                 </div>
                                 <div style={{ width: '120px' }}>
                                     <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>Số lượng phòng</label>
-                                    <input type="number" value={s.quantity} onChange={e => handleServiceChange(originalIndex, 'quantity', parseInt(e.target.value) || 0)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                                    <input type="number" min="1" value={s.quantity} onChange={e => { const val = parseInt(e.target.value, 10); handleServiceChange(originalIndex, 'quantity', Number.isNaN(val) ? '' : Math.max(0, val)); }} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
                                 </div>
                             </div>
                             <div style={{ display: 'flex', gap: '16px' }}>
                                 <div style={{ flex: 1 }}>
-                                    <label style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '4px' }}>Check-in</label>
-                                    <FormattedDateInput value={s.details.checkIn || ''} onChange={val => handleDetailChange(originalIndex, 'checkIn', val)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                                    <label style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '4px' }}>Check-in {s.isFromTour ? '(Theo lịch tour)' : ''}</label>
+                                    <FormattedDateInput value={s.details.checkIn || ''} disabled={!!s.isFromTour} onChange={val => handleDetailChange(originalIndex, 'checkIn', val)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
                                 </div>
                                 <div style={{ flex: 1 }}>
-                                    <label style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '4px' }}>Check-out</label>
-                                    <FormattedDateInput value={s.details.checkOut || ''} onChange={val => handleDetailChange(originalIndex, 'checkOut', val)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                                    <label style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '4px' }}>Check-out {s.isFromTour ? '(Theo lịch tour)' : ''}</label>
+                                    <FormattedDateInput value={s.details.checkOut || ''} disabled={!!s.isFromTour} onChange={val => handleDetailChange(originalIndex, 'checkOut', val)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
                                 </div>
                             </div>
                             <button onClick={() => {
@@ -984,7 +998,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                                         
                                                         <div style={{ width: '100px' }}>
                                                             <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>Số suất ăn</label>
-                                                            <input type="number" value={s.quantity} onChange={e => handleServiceChange(originalIndex, 'quantity', parseInt(e.target.value) || 0)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                                                            <input type="number" min="1" value={s.quantity} onChange={e => { const val = parseInt(e.target.value, 10); handleServiceChange(originalIndex, 'quantity', Number.isNaN(val) ? '' : Math.max(0, val)); }} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
                                                         </div>
 
                                                         <div style={{ display: 'flex', alignItems: 'flex-end' }}>
