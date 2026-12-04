@@ -135,7 +135,7 @@ const PersonalAttendance = () => {
       </div>
 
       {/* GRID CONTAINER: KHUNG ĐIỂM DANH KẾT HỢP + BẢNG THỐNG KÊ CÁ NHÂN */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(420px, 1.05fr) 1.25fr', gap: '20px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '20px', alignItems: 'start' }}>
         
         {/* CỘT TRÁI: WIDGET ĐIỂM DANH KHUÔN MẶT & GPS REALTIME */}
         <div>
@@ -143,110 +143,133 @@ const PersonalAttendance = () => {
         </div>
 
         {/* CỘT PHẢI: BẢNG LỊCH SỬ CHẤM CÔNG VÀ ẢNH KHUÔN MẶT */}
-        <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '24px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+        <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '22px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '12px', flexWrap: 'wrap', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
-            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
-              📊 Lịch Sử Chấm Công Tháng {selectedMonth}/{selectedYear}
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap' }}>
+              Lịch Sử Chấm Công Tháng {selectedMonth}/{selectedYear}
             </h3>
-            <span style={{ fontSize: '12px', fontWeight: '700', color: '#059669', background: '#ecfdf5', padding: '5px 12px', borderRadius: '999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <span style={{ fontSize: '12px', fontWeight: '700', color: '#059669', background: '#ecfdf5', border: '1px solid #bbf7d0', padding: '5px 12px', borderRadius: '999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               Tổng ngày công: {myHistory.filter(h => h.status === 'Present' || h.status === 'Late').length} ngày
             </span>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>⏳ Đang tải lịch sử công...</div>
+            <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Đang tải lịch sử công...</div>
           ) : myHistory.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px', background: '#f8fafc', borderRadius: '12px', color: '#94a3b8' }}>
               Chưa có dữ liệu chấm công nào trong tháng {selectedMonth}/{selectedYear}.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                 <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>Ngày làm</th>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>📸 Ảnh Selfie AI</th>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>Vào ca</th>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>Ra ca</th>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>Trạng thái</th>
-                    <th style={{ padding: '12px 14px', color: '#475569', fontWeight: '700' }}>Vị trí GPS</th>
+                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+                    <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Ngày làm</th>
+                    <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Xác thực FaceID</th>
+                    <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Giờ vào / ra</th>
+                    <th style={{ padding: '12px 14px', fontWeight: '700', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                    <th style={{ padding: '12px 14px', fontWeight: '700', textAlign: 'right', whiteSpace: 'nowrap' }}>Vị trí GPS</th>
                   </tr>
                 </thead>
                 <tbody>
                   {myHistory.map((row, idx) => (
                     <tr key={row.timekeeping_id || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a' }}>
+                      <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap' }}>
                         {formatDateVN(row.work_date)}
                       </td>
                       
                       {/* CỘT HIỂN THỊ ẢNH SELFIE KHUÔN MẶT */}
-                      <td style={{ padding: '12px 14px' }}>
+                      <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                         {row.face_image_url ? (
                           <div 
                             onClick={() => setSelectedFaceModal(row)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: '#f8fafc', padding: '4px 10px', borderRadius: '20px', border: '1px solid #cbd5e1' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', cursor: 'pointer', background: '#f8fafc', padding: '5px 11px 5px 6px', borderRadius: '999px', border: '1px solid #e2e8f0' }}
                             title="Click để xem phóng to ảnh xác thực khuôn mặt"
                           >
                             <img 
                               src={getImageUrl(row.face_image_url)} 
-                              alt="Selfie Checkin" 
-                              style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} 
+                              alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                if (e.currentTarget.nextSibling) {
+                                  e.currentTarget.nextSibling.style.display = 'flex';
+                                }
+                              }}
+                              style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981', flexShrink: 0 }} 
                             />
-                            <div>
-                              <div style={{ fontSize: '11px', fontWeight: '800', color: '#15803d' }}>
-                                ✅ Khớp {row.match_confidence || 98.5}%
+                            <div style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '50%',
+                              background: '#dcfce7',
+                              color: '#15803d',
+                              display: 'none',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '12px',
+                              fontWeight: '800',
+                              flexShrink: 0
+                            }}>
+                              ✓
+                            </div>
+                            <div style={{ lineHeight: 1.25 }}>
+                              <div style={{ fontSize: '12px', fontWeight: '700', color: '#15803d', whiteSpace: 'nowrap' }}>
+                                Khớp {row.match_confidence || 98.5}%
                               </div>
-                              <div style={{ fontSize: '10px', color: '#0284c7', fontWeight: '600' }}>
-                                Xem ảnh 🔍
+                              <div style={{ fontSize: '11px', color: '#0284c7', fontWeight: '600', whiteSpace: 'nowrap' }}>
+                                Xem ảnh ↗
                               </div>
                             </div>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>Chưa chụp ảnh</span>
+                          <span style={{ fontSize: '12px', color: '#94a3b8' }}>Chưa có ảnh</span>
                         )}
                       </td>
 
-                      <td style={{ padding: '12px 14px', color: '#059669', fontWeight: '700' }}>
-                        {row.check_in || '--:--'}
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#0284c7', fontWeight: '700' }}>
-                        {row.check_out || '--:--'}
+                      {/* CỘT GIỜ VÀO / RA */}
+                      <td style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#059669' }}>
+                          Vào: {row.check_in || '--:--'}
+                        </div>
+                        <div style={{ fontSize: '12.5px', fontWeight: '700', color: row.check_out ? '#0284c7' : '#94a3b8', marginTop: '2px' }}>
+                          Ra: {row.check_out || '--:--'}
+                        </div>
                       </td>
                       
-                      <td style={{ padding: '12px 14px' }}>
+                      <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                         {row.status === 'Present' && (
-                          <span style={{ backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '12px', fontWeight: '700', fontSize: '11px' }}>
-                            ✅ Đúng giờ
+                          <span style={{ backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '11.5px', whiteSpace: 'nowrap', display: 'inline-block' }}>
+                            ● Đúng giờ
                           </span>
                         )}
                         {row.status === 'Late' && (
-                          <span style={{ backgroundColor: '#fef3c7', color: '#d97706', padding: '4px 10px', borderRadius: '12px', fontWeight: '700', fontSize: '11px' }}>
-                            ⏳ Đến muộn
+                          <span style={{ backgroundColor: '#fef3c7', color: '#b45309', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '11.5px', whiteSpace: 'nowrap', display: 'inline-block' }}>
+                            ● Đến muộn
                           </span>
                         )}
                         {row.status === 'Absent' && (
-                          <span style={{ backgroundColor: '#fef2f2', color: '#dc2626', padding: '4px 10px', borderRadius: '12px', fontWeight: '700', fontSize: '11px' }}>
-                            ❌ Vắng mặt
+                          <span style={{ backgroundColor: '#fee2e2', color: '#b91c1c', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '11.5px', whiteSpace: 'nowrap', display: 'inline-block' }}>
+                            ● Vắng mặt
                           </span>
                         )}
                         {row.status === 'Leave' && (
-                          <span style={{ backgroundColor: '#ccfbf1', color: '#0f766e', padding: '4px 10px', borderRadius: '12px', fontWeight: '700', fontSize: '11px' }}>
-                            🏥 Nghỉ phép
+                          <span style={{ backgroundColor: '#ccfbf1', color: '#0f766e', padding: '4px 10px', borderRadius: '999px', fontWeight: '700', fontSize: '11.5px', whiteSpace: 'nowrap', display: 'inline-block' }}>
+                            ● Nghỉ phép
                           </span>
                         )}
                       </td>
 
-                      <td style={{ padding: '12px 14px', fontSize: '12px', color: '#64748b' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <td style={{ padding: '12px 14px', fontSize: '12px', color: '#64748b', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                           {row.latitude && row.longitude && (
                             <a 
                               href={`https://www.google.com/maps?q=${row.latitude},${row.longitude}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: '#059669', fontWeight: '700', textDecoration: 'none', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                              title={row.location_address || 'Vị trí vào ca sáng'}
+                              style={{ color: '#059669', fontWeight: '600', textDecoration: 'none', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+                              title={row.location_address || 'Vị trí vào ca'}
                             >
-                              📍 Vào ca ↗
+                              Vào ca ↗
                             </a>
                           )}
                           {row.checkout_latitude && row.checkout_longitude ? (
@@ -254,13 +277,13 @@ const PersonalAttendance = () => {
                               href={`https://www.google.com/maps?q=${row.checkout_latitude},${row.checkout_longitude}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: '#0284c7', fontWeight: '700', textDecoration: 'none', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                              title={row.checkout_location_address || 'Vị trí ra ca chiều'}
+                              style={{ color: '#0284c7', fontWeight: '600', textDecoration: 'none', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+                              title={row.checkout_location_address || 'Vị trí ra ca'}
                             >
-                              🏁 Ra ca ↗
+                              Ra ca ↗
                             </a>
                           ) : null}
-                          {!row.latitude && !row.checkout_latitude && 'Tự động theo đơn'}
+                          {!row.latitude && !row.checkout_latitude && <span>Tự động theo đơn</span>}
                         </div>
                       </td>
                     </tr>
