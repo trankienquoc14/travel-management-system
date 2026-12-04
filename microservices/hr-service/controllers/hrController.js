@@ -1229,7 +1229,19 @@ exports.gpsCheckIn = async (req, res) => {
       });
 
     } else {
-      // 🚀 ĐÃ CHẤM CÔNG VÀO CA -> CHECK-OUT RA CA
+      // 🚀 ĐÃ CHẤM CÔNG VÀO CA -> CHECK-OUT RA CA (chống gửi đúp / tự check-out ngay sau khi check-in < 60 giây)
+      const toSec = (t) => {
+        const [hh = 0, mm = 0, ss = 0] = String(t || '').split(':').map(Number);
+        return hh * 3600 + mm * 60 + ss;
+      };
+      const diffSec = toSec(nowTime) - toSec(existing[0].check_in);
+      if (diffSec >= 0 && diffSec < 60) {
+        return res.status(429).json({
+          success: false,
+          message: `Bạn vừa mới chấm công vào ca lúc ${existing[0].check_in}. Vui lòng đợi ít nhất 1 phút trước khi check-out!`
+        });
+      }
+
       const locNote = currentDistance !== null ? ` (Tại văn phòng ${currentDistance}m)` : '';
       const checkoutNote = (notes || `Ra ca FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote} Check-out lúc ${nowTime}`).slice(0, 245);
 

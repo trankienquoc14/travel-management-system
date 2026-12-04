@@ -85,6 +85,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const mismatchCountRef = useRef(0);
   const hasAutoTriggeredRef = useRef(false);
   const autoTriggerTimeoutRef = useRef(null);
+  const sessionCompletedRef = useRef(false);
   const latestFaceSnapshotRef = useRef(null);
   const latestConfidenceRef = useRef(0);
 
@@ -161,7 +162,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
   // Tự động xác nhận chấm công khi ĐÚNG KHUÔN MẶT và ĐÚNG GPS (tránh stale closure trong setInterval)
   useEffect(() => {
-    if (!cameraActive || !faceVerified || confidenceScore < 75.0 || isCheckedOut || actionLoading || hasAutoTriggeredRef.current) {
+    if (!cameraActive || !faceVerified || confidenceScore < 75.0 || isCheckedOut || actionLoading || hasAutoTriggeredRef.current || sessionCompletedRef.current) {
       return;
     }
     if (isOfficeStaffRole && (gpsLoading || !location || isOutOfRadius)) {
@@ -357,6 +358,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     mismatchCountRef.current = 0;
     consecutiveMatchesRef.current = 0;
     hasAutoTriggeredRef.current = false;
+    sessionCompletedRef.current = false;
     if (autoTriggerTimeoutRef.current) {
       clearTimeout(autoTriggerTimeoutRef.current);
       autoTriggerTimeoutRef.current = null;
@@ -403,6 +405,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     mismatchCountRef.current = 0;
     consecutiveMatchesRef.current = 0;
     hasAutoTriggeredRef.current = false;
+    sessionCompletedRef.current = false;
   };
 
   // VÒNG LẶP QUÉT VÀ ĐỐI SOÁT FACEID LIÊN TỤC KHI CAMERA HOẠT ĐỘNG (200ms/lần siêu mượt qua AI)
@@ -428,7 +431,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
   // BƯỚC ĐỐI SOÁT SINH TRẮC HỌC TỪNG KHUNG HÌNH (FACEID SCAN STEP QUA DEEP LEARNING & LANDMARKS)
   const runFaceVerificationStep = async () => {
-    if (!videoRef.current || !canvasRef.current || !cameraActive) return;
+    if (!videoRef.current || !canvasRef.current || !cameraActive || sessionCompletedRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
@@ -632,6 +635,13 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       });
 
       if (res.data.success) {
+        sessionCompletedRef.current = true;
+        hasAutoTriggeredRef.current = true;
+        stopLiveScanningLoop();
+        if (autoTriggerTimeoutRef.current) {
+          clearTimeout(autoTriggerTimeoutRef.current);
+          autoTriggerTimeoutRef.current = null;
+        }
         soundService.playSuccessChime();
         setAlertMsg({ type: 'success', text: `🎉 ${res.data.message}` });
         setScanStatus({
