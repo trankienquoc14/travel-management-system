@@ -213,24 +213,13 @@ exports.updateProfile = async (req, res) => {
           });
         }
 
-        const uploadsDir = path.join(__dirname, '../../shared-uploads');
-        if (!fs.existsSync(uploadsDir)) {
-          fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-
-        // Xác định extension từ data URL
-        let ext = 'jpg';
-        const match = avatar.match(/^data:image\/(\w+);base64,/);
-        if (match && match[1]) {
-          ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-        }
-
-        const filename = `avatar_${userId}_${Date.now()}.${ext}`;
-        const filepath = path.join(uploadsDir, filename);
-        fs.writeFileSync(filepath, base64Content, 'base64');
-        avatarPath = avatar.length < 500000 ? avatar : `/uploads/${filename}`;
+        // Lưu trực tiếp ảnh Base64 vào cột users.avatar (LONGTEXT) trong DB để không bị mất khi Render redeploy
+        try {
+          await sequelize.query(`ALTER TABLE users MODIFY COLUMN avatar LONGTEXT NULL`);
+        } catch (e) {}
+        avatarPath = avatar;
       } catch (imgErr) {
-        console.error('Lỗi lưu file ảnh avatar:', imgErr);
+        console.error('Lỗi xử lý ảnh avatar:', imgErr);
         avatarPath = avatar;
       }
     }
