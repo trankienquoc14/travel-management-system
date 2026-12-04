@@ -311,12 +311,23 @@ const PersonalAttendance = () => {
             </h4>
 
             {selectedFaceModal.face_image_url && (
-              <div style={{ width: '220px', height: '220px', margin: '0 auto 16px auto', borderRadius: '50%', overflow: 'hidden', border: '4px solid #10b981', boxShadow: '0 8px 20px rgba(16,185,129,0.3)' }}>
+              <div style={{ width: '220px', height: '220px', margin: '0 auto 16px auto', borderRadius: '50%', overflow: 'hidden', border: '4px solid #10b981', boxShadow: '0 8px 20px rgba(16,185,129,0.3)', background: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <img 
                   src={getImageUrl(selectedFaceModal.face_image_url)} 
-                  alt="Full Selfie" 
+                  alt=""
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextSibling) {
+                      e.currentTarget.nextSibling.style.display = 'flex';
+                    }
+                  }}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                 />
+                <div style={{ display: 'none', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px', color: '#15803d', fontSize: '12.5px', fontWeight: '700' }}>
+                  <span style={{ fontSize: '32px', marginBottom: '6px' }}>✓</span>
+                  <span>Đã xác thực FaceID</span>
+                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '500', marginTop: '4px' }}>Ảnh cũ lưu tạm đã bị xóa khi server khởi động lại</span>
+                </div>
               </div>
             )}
 

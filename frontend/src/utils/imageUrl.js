@@ -35,6 +35,10 @@ export const getImageUrl = (url) => {
         return 'https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?q=80&w=2000';
     }
 
+    if (url.startsWith('data:')) {
+        return url;
+    }
+
     const baseUrl = getBaseApiUrl();
 
     // Nếu ảnh gắn cứng localhost, thay thế bằng baseUrl (Render trên production)

@@ -48,6 +48,12 @@ const ensureBiometricAndAttendanceSchema = async () => {
       console.log('✅ Đã thêm các cột checkout location vào bảng timekeeping');
     }
 
+    // Nâng cấp cột face_image_url & checkout_face_image_url lên LONGTEXT để lưu ảnh Base64 vĩnh viễn (tránh mất ảnh khi Render redeploy)
+    try {
+      await sequelize.query(`ALTER TABLE timekeeping MODIFY COLUMN face_image_url LONGTEXT NULL`);
+      await sequelize.query(`ALTER TABLE timekeeping MODIFY COLUMN checkout_face_image_url LONGTEXT NULL`);
+    } catch (e) {}
+
     // 3. Bảng company_settings lưu cấu hình vị trí văn phòng & bán kính
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS company_settings (
@@ -1161,21 +1167,8 @@ exports.gpsCheckIn = async (req, res) => {
       }
     }
 
-    // Xử lý lưu ảnh selfie xác thực khuôn mặt từ camera
-    let face_image_url = null;
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const uploadsDir = path.join(__dirname, '../../shared-uploads');
-      if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-      const base64Data = face_image.replace(/^data:image\/\w+;base64,/, "");
-      const filename = `face_${userId}_${Date.now()}.jpg`;
-      const filepath = path.join(uploadsDir, filename);
-      fs.writeFileSync(filepath, base64Data, 'base64');
-      face_image_url = `/uploads/${filename}`;
-    } catch (imgErr) {
-      console.error("Lỗi lưu ảnh selfie khuôn mặt:", imgErr);
-    }
+    // Lưu trực tiếp ảnh Base64 (data:image/...) vào DB để không bị mất khi Render redeploy
+    let face_image_url = face_image.startsWith('data:image') ? face_image : null;
 
     // Cắt ngắn chuỗi an toàn chống lỗi ER_DATA_TOO_LONG (tối đa 245 ký tự)
     const safeAddress = (location_address || 'Vị trí GPS thời gian thực').slice(0, 245);
