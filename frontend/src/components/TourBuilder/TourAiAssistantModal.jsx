@@ -43,6 +43,7 @@ const TourAiAssistantModal = ({
   const [suggestAttempt, setSuggestAttempt] = useState(0);
   const [selectedStyles, setSelectedStyles] = useState([]);
   const [customPrompt, setCustomPrompt] = useState('');
+  const [targetBudgetInput, setTargetBudgetInput] = useState('');
 
   // Nhận diện xem đây có phải là Phòng Thiết Kế Tour Riêng (Custom Tour) theo yêu cầu khách không
   const isCustomTourMode = Boolean(
@@ -251,7 +252,8 @@ const TourAiAssistantModal = ({
         customerTransport: customTourInfo?.transport || null,
         clientPrefs: customTourInfo?.prefs || null,
         tourStyle: selectedStyles.join(', '),
-        customPrompt: customPrompt.trim()
+        customPrompt: customPrompt.trim(),
+        targetBudget: Number(String(targetBudgetInput || '').replace(/\D/g, '')) || 0
       });
 
       if (res.data && res.data.success) {
@@ -305,7 +307,8 @@ const TourAiAssistantModal = ({
         customerTransport: customTourInfo?.transport || null,
         clientPrefs: customTourInfo?.prefs || null,
         tourStyle: selectedStyles.join(', '),
-        customPrompt: customPrompt.trim()
+        customPrompt: customPrompt.trim(),
+        targetBudget: Number(String(targetBudgetInput || '').replace(/\D/g, '')) || 0
       });
 
       if (res.data && res.data.success) {
@@ -898,6 +901,59 @@ const TourAiAssistantModal = ({
                         color: '#0f172a'
                       }}
                     />
+
+                    {/* NGÂN SÁCH MỤC TIÊU / KHÁCH */}
+                    <div style={{ marginTop: '12px' }}>
+                      <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                        💰 Ngân Sách Mục Tiêu / Khách (VNĐ):
+                      </label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          type="text"
+                          value={targetBudgetInput ? Number(targetBudgetInput).toLocaleString('vi-VN') : ''}
+                          onChange={(e) => setTargetBudgetInput(e.target.value.replace(/\D/g, ''))}
+                          placeholder="Để trống = AI tự cân đối"
+                          style={{
+                            width: '190px',
+                            padding: '7px 10px',
+                            borderRadius: '8px',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '13px',
+                            fontWeight: '600',
+                            background: '#ffffff',
+                            color: '#0f172a'
+                          }}
+                        />
+                        {[
+                          { label: 'AI tự cân đối', val: '' },
+                          { label: 'Dưới 3tr', val: '3000000' },
+                          { label: '3 – 5tr', val: '5000000' },
+                          { label: '5 – 8tr', val: '8000000' },
+                          { label: 'Trên 8tr', val: '10000000' }
+                        ].map(preset => {
+                          const isActive = targetBudgetInput === preset.val;
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => setTargetBudgetInput(preset.val)}
+                              style={{
+                                padding: '5px 11px',
+                                borderRadius: '14px',
+                                fontSize: '12px',
+                                fontWeight: isActive ? '700' : '600',
+                                cursor: 'pointer',
+                                border: isActive ? '1px solid #059669' : '1px solid #cbd5e1',
+                                background: isActive ? '#059669' : '#ffffff',
+                                color: isActive ? '#ffffff' : '#334155'
+                              }}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -964,6 +1020,19 @@ const TourAiAssistantModal = ({
                               <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Khách sạn ({suggestResult.estimatedSummary.hotelNights} đêm)</span>
                               <strong style={{ color: '#2563eb', fontSize: '14px' }}>
                                 {Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0).toLocaleString('vi-VN')} đ/phòng
+                              </strong>
+                            </div>
+                          )}
+                          {Number(targetBudgetInput || 0) > 0 && (
+                            <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                              <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Vé + phòng ước tính/khách</span>
+                              <strong style={{
+                                color: (Number(suggestResult.estimatedSummary.totalTicketPerPax || 0) + Math.round(Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0) / 2)) <= Math.round(Number(targetBudgetInput) * 0.65)
+                                  ? '#059669'
+                                  : '#d97706',
+                                fontSize: '14px'
+                              }}>
+                                {(Number(suggestResult.estimatedSummary.totalTicketPerPax || 0) + Math.round(Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0) / 2)).toLocaleString('vi-VN')} / {Number(targetBudgetInput).toLocaleString('vi-VN')} đ
                               </strong>
                             </div>
                           )}

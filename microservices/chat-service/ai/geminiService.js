@@ -1370,7 +1370,8 @@ async function copilotTourDesign({
   customerTransport = null,
   clientPrefs = null,
   tourStyle = '',
-  customPrompt = ''
+  customPrompt = '',
+  targetBudget = 0
 }) {
   const normDest = normalizeVi(destinationName || '');
   const activeDestList = Array.isArray(destinationsList) && destinationsList.length > 0
@@ -1953,25 +1954,46 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       };
     }
 
+    const budgetNum = Number(targetBudget || 0);
+    const nightsCount = Math.max(1, Number(daysCount || 1) - 1);
+    const serviceBudgetCap = budgetNum > 0 ? Math.round(budgetNum * 0.55) : 0;
+
+    let prioritizedPlaces = [...availablePlaces];
+    let prioritizedHotels = [...availableHotels];
+    if (budgetNum > 0) {
+      const maxPerNightPerRoom = Math.max(300000, Math.round((serviceBudgetCap * 2 * 0.65) / nightsCount));
+      prioritizedHotels.sort((a, b) => {
+        const pa = Number(a.base_cost || a.price || 0);
+        const pb = Number(b.base_cost || b.price || 0);
+        const aFit = pa <= maxPerNightPerRoom ? 0 : 1;
+        const bFit = pb <= maxPerNightPerRoom ? 0 : 1;
+        if (aFit !== bFit) return aFit - bFit;
+        return budgetNum <= 4000000 ? pa - pb : Math.abs(pa - maxPerNightPerRoom) - Math.abs(pb - maxPerNightPerRoom);
+      });
+      if (budgetNum <= 3500000) {
+        prioritizedPlaces.sort((a, b) => Number(a.estimated_price || 0) - Number(b.estimated_price || 0));
+      }
+    }
+
     const ai = createGeminiClient();
     let suggestedResult = null;
 
-    if (ai && availablePlaces.length > 0) {
+    if (ai && prioritizedPlaces.length > 0) {
       try {
         const prompt = `Bạn là Chuyên gia Thiết kế Lịch trình Tour Du lịch chuyên nghiệp tại TravelVN.
 Nhiệm vụ của bạn là xây dựng lịch trình tour ${daysCount} ngày (Phương án ${attempt + 1}):
 - Nơi khởi hành (đón & trả khách): ${depDest ? depDest.destination_name : 'Tại địa phương'}
 - Tuyến điểm du lịch: [${activeDestList.map(d => d.destination_name).join(' ➔ ')}]
-- Cung đường tổng thể: ${routeLabel}${tourStyle ? `\n- Phong cách / Chủ đề tour ưu tiên: ${tourStyle}` : ''}${customPrompt ? `\n- YÊU CẦU TÙY CHỈNH TỪ NHÂN VIÊN THIẾT KẾ (BẮT BUỘC TUÂN THỦ): ${customPrompt}` : ''}
+- Cung đường tổng thể: ${routeLabel}${tourStyle ? `\n- Phong cách / Chủ đề tour ưu tiên: ${tourStyle}` : ''}${budgetNum > 0 ? `\n- NGÂN SÁCH MỤC TIÊU BÁN TOUR: ~${budgetNum.toLocaleString('vi-VN')} VNĐ/khách (Phần vé tham quan + khách sạn chia đôi phòng nên giữ <= ~${serviceBudgetCap.toLocaleString('vi-VN')} VNĐ/khách để còn chi phí xe, ăn uống, HDV và lợi nhuận)` : ''}${customPrompt ? `\n- YÊU CẦU TÙY CHỈNH TỪ NHÂN VIÊN THIẾT KẾ (BẮT BUỘC TUÂN THỦ): ${customPrompt}` : ''}
 
 PHÂN BỔ TUYẾN ĐƯỜNG CÁC NGÀY:
 ${daysPlan.map(dp => `Ngày ${dp.dayIndex} (${dp.routeTitle}): ${dp.isFirstDayOfTour && dp.depDest ? `Đón khách tại ${dp.depDest.destination_name}, di chuyển đến ${dp.destName} & tham quan buổi chiều` : (dp.isLastDayOfTour && dp.depDest ? `Tham quan mua sắm tại ${dp.destName}, khởi hành về lại ${dp.depDest.destination_name}` : (dp.isTransferDay ? `Di chuyển từ ${dp.prevDest.destination_name} sang ${dp.destName} & khám phá ${dp.destName}` : `Khám phá trọn vẹn tại ${dp.destName}`))}`).join('\n')}
 
 DANH SÁCH ĐIỂM THAM QUAN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
-${JSON.stringify(availablePlaces.slice(0, 50).map(p => ({ place_id: p.place_id, destination_id: p.destination_id, name: p.auto_text || p.place_name, price: p.estimated_price })), null, 2)}
+${JSON.stringify(prioritizedPlaces.slice(0, 50).map(p => ({ place_id: p.place_id, destination_id: p.destination_id, name: p.auto_text || p.place_name, price: p.estimated_price })), null, 2)}
 
 DANH SÁCH KHÁCH SẠN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
-${JSON.stringify(availableHotels.slice(0, 20).map(h => ({ service_id: h.service_id, destination_id: h.destination_id, name: h.service_name, price: h.base_cost })), null, 2)}
+${JSON.stringify(prioritizedHotels.slice(0, 20).map(h => ({ service_id: h.service_id, destination_id: h.destination_id, name: h.service_name, price: h.base_cost })), null, 2)}
 
 NGUYÊN TẮC THIẾT KẾ:
 1. Ngày 1: Hoạt động đầu tiên là đón khách tại ${depDest ? depDest.destination_name : 'điểm hẹn'}, di chuyển đến điểm du lịch đầu tiên. Buổi chiều bố trí 1 - 2 điểm tham quan nhẹ nhàng trong đất liền, buổi tối khám phá ẩm thực và chợ đêm.
@@ -2163,9 +2185,9 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
       };
 
       daysPlan.forEach((dp) => {
-        const destHotels = (availableHotels || []).filter(h => !dp.destId || String(h.destination_id) === String(dp.destId));
-        const hotelPool = destHotels.length > 0 ? destHotels : availableHotels;
-        const hotelIndex = hotelPool.length > 0 ? (offset % hotelPool.length) : 0;
+        const destHotels = prioritizedHotels.filter(h => !dp.destId || String(h.destination_id) === String(dp.destId));
+        const hotelPool = destHotels.length > 0 ? destHotels : prioritizedHotels;
+        const hotelIndex = budgetNum > 0 ? 0 : (hotelPool.length > 0 ? (offset % hotelPool.length) : 0);
         const chosenHotelObj = hotelPool[hotelIndex] || null;
         const chosenHotel = chosenHotelObj ? {
           service_id: chosenHotelObj.service_id,

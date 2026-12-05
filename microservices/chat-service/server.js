@@ -503,7 +503,8 @@ app.post('/api/chat/ai/tour-copilot', async (req, res) => {
       customerTransport,
       clientPrefs,
       tourStyle,
-      customPrompt
+      customPrompt,
+      targetBudget
     } = req.body || {};
     const result = await copilotTourDesign({
       action: action || 'audit',
@@ -523,7 +524,8 @@ app.post('/api/chat/ai/tour-copilot', async (req, res) => {
       customerTransport: customerTransport || null,
       clientPrefs: clientPrefs || null,
       tourStyle: tourStyle || '',
-      customPrompt: customPrompt || ''
+      customPrompt: customPrompt || '',
+      targetBudget: Number(targetBudget || 0)
     });
     res.json({
       success: true,
