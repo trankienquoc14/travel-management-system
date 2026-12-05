@@ -2010,7 +2010,8 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       if (aiCustom) {
         try {
           const customPromptText = `Bạn là Chuyên gia Thiết kế Lịch trình Tour Riêng cao cấp tại TravelVN.
-Hãy hoàn thiện lời văn, gắn khung giờ cụ thể (HH:mm - ...) cho lịch trình khung dưới đây mà TUYỆT ĐỐI GIỮ NGUYÊN toàn bộ place_id, price và accommodation của từng ngày:
+Hãy hoàn thiện lời văn, gắn khung giờ cụ thể (HH:mm - ...) cho lịch trình khung dưới đây mà TUYỆT ĐỐI GIỮ NGUYÊN toàn bộ place_id, price và accommodation của từng ngày.
+QUY TẮC BẮT BUỘC: Các hoạt động trong từng ngày PHẢI xếp theo thứ tự thời gian tăng dần từ sáng → trưa → chiều → tối (VD: 06:00 → 08:30 → 12:00 → 14:30 → 18:30 → 20:00), tuyệt đối không xếp giờ buổi chiều đứng trước buổi sáng.
 - Tuyến tour: ${routeLabel} (${daysCount} ngày)
 - Điểm đón & Giờ đón khách thật: ${pickupLocationText} lúc ${depTimeText}
 - Cơ cấu đoàn khách: ${paxInfo || 'Theo hồ sơ'}${custNoteText ? `\n- Ghi chú đặc biệt của khách: ${custNoteText}` : ''}${tourStyle ? `\n- Nhịp độ ưu tiên: ${tourStyle}` : ''}${customPrompt ? `\n- Yêu cầu tinh chỉnh từ nhân viên: ${customPrompt}` : ''}
@@ -2040,19 +2041,32 @@ Trả về duy nhất JSON hợp lệ:
           });
           const rawJson = (geminiCustomRes.text || '').replace(/```json/g, '').replace(/```/g, '').trim();
           const parsedCustom = JSON.parse(rawJson);
+          const sortActsByTime = (list) => {
+            const getMins = (a, origIdx) => {
+              const m = String(a?.name || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?/);
+              if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
+              return 10000 + origIdx;
+            };
+            return list
+              .map((a, idx) => ({ a, idx, mins: getMins(a, idx) }))
+              .sort((x, y) => (x.mins !== y.mins ? x.mins - y.mins : x.idx - y.idx))
+              .map(x => x.a);
+          };
+
           if (parsedCustom && Array.isArray(parsedCustom.suggestedDays) && parsedCustom.suggestedDays.length === suggestedDays.length) {
             finalCustomDays = suggestedDays.map((baseDay, idx) => {
               const aiDay = parsedCustom.suggestedDays[idx] || {};
               const aiActs = Array.isArray(aiDay.activities) && aiDay.activities.length > 0 ? aiDay.activities : baseDay.activities;
+              const mappedActs = aiActs.map(a => ({
+                type: a.type || 'Tham quan',
+                name: a.name || '',
+                place_id: a.place_id || null,
+                price: Number(a.price || 0)
+              }));
               return {
                 ...baseDay,
                 route_title: aiDay.route_title || baseDay.route_title,
-                activities: aiActs.map(a => ({
-                  type: a.type || 'Tham quan',
-                  name: a.name || '',
-                  place_id: a.place_id || null,
-                  price: Number(a.price || 0)
-                })),
+                activities: sortActsByTime(mappedActs),
                 accommodation: baseDay.accommodation
               };
             });
@@ -2157,7 +2171,7 @@ NGUYÊN TẮC THIẾT KẾ:
 5. TUYỆT ĐỐI KHÔNG TRÙNG LẶP: Mỗi điểm tham quan trong danh sách CHỈ ĐƯỢC XUẤT HIỆN DUY NHẤT 1 LẦN trong toàn bộ tour. Không được phép lặp lại điểm đã tham quan ở ngày trước.
 6. PHÂN BIỆT ẨM THỰC & THAM QUAN: Các quán ăn, quán hải sản, nem nướng, lẩu bò, quán ăn đặc sản PHẢI XẾP VÀO hoạt động 'Ăn trưa' hoặc 'Ăn tối', TUYỆT ĐỐI KHÔNG gán type là 'Tham quan' ban ngày.
 7. CHỢ ĐÊM & PHỐ ĐI BỘ: Chỉ được xếp vào hoạt động buổi tối (sau 18h00), TUYỆT ĐỐI KHÔNG xếp đi Chợ Đêm vào buổi sáng hoặc trước giờ ăn trưa.
-8. KHUNG GIỜ CỤ THỂ & VĂN PHONG BÁN TOUR: Mỗi hoạt động trong trường "name" PHẢI bắt đầu bằng khung giờ hợp lý (VD: "06:00 - Đón khách...", "08:30 - Tham quan...", "12:00 - Dùng bữa trưa..."). Trường "tourDescription" viết hấp dẫn, súc tích chuẩn bán tour công khai (2-3 câu).
+8. KHUNG GIỜ CỤ THỂ & THỨ TỰ THỜI GIAN TĂNG DẦN: Mỗi hoạt động trong trường "name" PHẢI bắt đầu bằng khung giờ hợp lý tăng dần từ sáng → trưa → chiều → tối (VD: "06:00 - Đón khách...", "08:30 - Tham quan...", "12:00 - Dùng bữa trưa...", "14:30 - ...", "18:30 - ...", "20:00 - ..."). Tuyệt đối KHÔNG xếp giờ buổi chiều đứng trước buổi sáng. Trường "tourDescription" viết hấp dẫn, súc tích chuẩn bán tour công khai (2-3 câu).
 
 Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
 {
@@ -2196,11 +2210,11 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         const text = (geminiRes.text || '').replace(/```json/g, '').replace(/```/g, '').trim();
         const parsed = JSON.parse(text);
 
-        // Deduplication filter on Gemini response
+        // Deduplication filter + chronological sorting on Gemini response
         if (parsed && Array.isArray(parsed.suggestedDays)) {
           const seenPlaces = new Set();
           parsed.suggestedDays.forEach(day => {
-            day.activities = (day.activities || []).filter(act => {
+            const filtered = (day.activities || []).filter(act => {
               if (act.type === 'Tham quan') {
                 const key = act.place_id ? `id_${act.place_id}` : `name_${normalizeVi(act.name)}`;
                 if (seenPlaces.has(key)) return false;
@@ -2208,6 +2222,14 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
               }
               return true;
             });
+            day.activities = filtered
+              .map((a, idx) => {
+                const m = String(a?.name || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?/);
+                const mins = m ? Number(m[1]) * 60 + Number(m[2] || 0) : 10000 + idx;
+                return { a, idx, mins };
+              })
+              .sort((x, y) => (x.mins !== y.mins ? x.mins - y.mins : x.idx - y.idx))
+              .map(x => x.a);
           });
           suggestedResult = parsed;
         }
