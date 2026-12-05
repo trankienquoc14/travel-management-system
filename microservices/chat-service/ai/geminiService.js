@@ -1368,7 +1368,9 @@ async function copilotTourDesign({
   customerPlaces = [],
   customerHotel = null,
   customerTransport = null,
-  clientPrefs = null
+  clientPrefs = null,
+  tourStyle = '',
+  customPrompt = ''
 }) {
   const normDest = normalizeVi(destinationName || '');
   const activeDestList = Array.isArray(destinationsList) && destinationsList.length > 0
@@ -1960,7 +1962,7 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 Nhiệm vụ của bạn là xây dựng lịch trình tour ${daysCount} ngày (Phương án ${attempt + 1}):
 - Nơi khởi hành (đón & trả khách): ${depDest ? depDest.destination_name : 'Tại địa phương'}
 - Tuyến điểm du lịch: [${activeDestList.map(d => d.destination_name).join(' ➔ ')}]
-- Cung đường tổng thể: ${routeLabel}
+- Cung đường tổng thể: ${routeLabel}${tourStyle ? `\n- Phong cách / Chủ đề tour ưu tiên: ${tourStyle}` : ''}${customPrompt ? `\n- YÊU CẦU TÙY CHỈNH TỪ NHÂN VIÊN THIẾT KẾ (BẮT BUỘC TUÂN THỦ): ${customPrompt}` : ''}
 
 PHÂN BỔ TUYẾN ĐƯỜNG CÁC NGÀY:
 ${daysPlan.map(dp => `Ngày ${dp.dayIndex} (${dp.routeTitle}): ${dp.isFirstDayOfTour && dp.depDest ? `Đón khách tại ${dp.depDest.destination_name}, di chuyển đến ${dp.destName} & tham quan buổi chiều` : (dp.isLastDayOfTour && dp.depDest ? `Tham quan mua sắm tại ${dp.destName}, khởi hành về lại ${dp.depDest.destination_name}` : (dp.isTransferDay ? `Di chuyển từ ${dp.prevDest.destination_name} sang ${dp.destName} & khám phá ${dp.destName}` : `Khám phá trọn vẹn tại ${dp.destName}`))}`).join('\n')}
@@ -1979,11 +1981,13 @@ NGUYÊN TẮC THIẾT KẾ:
 5. TUYỆT ĐỐI KHÔNG TRÙNG LẶP: Mỗi điểm tham quan trong danh sách CHỈ ĐƯỢC XUẤT HIỆN DUY NHẤT 1 LẦN trong toàn bộ tour. Không được phép lặp lại điểm đã tham quan ở ngày trước.
 6. PHÂN BIỆT ẨM THỰC & THAM QUAN: Các quán ăn, quán hải sản, nem nướng, lẩu bò, quán ăn đặc sản PHẢI XẾP VÀO hoạt động 'Ăn trưa' hoặc 'Ăn tối', TUYỆT ĐỐI KHÔNG gán type là 'Tham quan' ban ngày.
 7. CHỢ ĐÊM & PHỐ ĐI BỘ: Chỉ được xếp vào hoạt động buổi tối (sau 18h00), TUYỆT ĐỐI KHÔNG xếp đi Chợ Đêm vào buổi sáng hoặc trước giờ ăn trưa.
+8. KHUNG GIỜ CỤ THỂ & VĂN PHONG BÁN TOUR: Mỗi hoạt động trong trường "name" PHẢI bắt đầu bằng khung giờ hợp lý (VD: "06:00 - Đón khách...", "08:30 - Tham quan...", "12:00 - Dùng bữa trưa..."). Trường "tourDescription" viết hấp dẫn, súc tích chuẩn bán tour công khai (2-3 câu).
 
 Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
 {
   "tourName": "Tên tour gợi ý (ví dụ: Tour Khám Phá Đà Lạt - Nha Trang 4N3Đ)",
   "tourDescription": "Mô tả điểm nhấn chuyến đi...",
+  "highlights": ["Điểm nhấn 1", "Điểm nhấn 2", "Điểm nhấn 3"],
   "suggestedDays": [
     {
       "dayIndex": 1,
@@ -1991,12 +1995,12 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
       "end_destination_id": 2,
       "route_title": "Tiêu đề ngày",
       "activities": [
-        { "type": "Di chuyển", "name": "Đón khách và khởi hành..." },
-        { "type": "Ăn sáng", "name": "Dừng chân dùng điểm tâm sáng" },
-        { "type": "Ăn trưa", "name": "Dùng bữa trưa tại nhà hàng địa phương" },
-        { "type": "Tham quan", "name": "Tên điểm từ danh sách", "place_id": 1, "price": 30000 },
-        { "type": "Ăn tối", "name": "Thưởng thức ẩm thực địa phương" },
-        { "type": "Nghỉ ngơi", "name": "Khám phá chợ đêm và về khách sạn nghỉ ngơi" }
+        { "type": "Di chuyển", "name": "06:00 - Đón khách và khởi hành..." },
+        { "type": "Ăn sáng", "name": "07:30 - Dừng chân dùng điểm tâm sáng" },
+        { "type": "Ăn trưa", "name": "12:00 - Dùng bữa trưa tại nhà hàng địa phương" },
+        { "type": "Tham quan", "name": "14:30 - Tên điểm từ danh sách", "place_id": 1, "price": 30000 },
+        { "type": "Ăn tối", "name": "18:30 - Thưởng thức ẩm thực địa phương" },
+        { "type": "Nghỉ ngơi", "name": "20:00 - Khám phá chợ đêm và về khách sạn nghỉ ngơi" }
       ],
       "accommodation": {
         "service_id": 123,
@@ -2332,10 +2336,32 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
       };
     });
 
+    // Tính toán tạm tính chi phí dịch vụ (vé tham quan + phòng khách sạn)
+    let totalTicketPerPax = 0;
+    let totalPlacesCount = 0;
+    let totalHotelRoomCost = 0;
+    let hotelNights = 0;
+    (suggestedResult.suggestedDays || []).forEach(d => {
+      (d.activities || []).forEach(a => {
+        if (a.type === 'Tham quan') totalPlacesCount += 1;
+        if (Number(a.price || 0) > 0) totalTicketPerPax += Number(a.price);
+      });
+      if (d.accommodation && Number(d.accommodation.price || 0) > 0) {
+        totalHotelRoomCost += Number(d.accommodation.price);
+        hotelNights += 1;
+      }
+    });
+
     return {
       action: 'suggest',
       ...suggestedResult,
-      dayDistances
+      dayDistances,
+      estimatedSummary: {
+        totalTicketPerPax,
+        totalPlacesCount,
+        totalHotelRoomCost,
+        hotelNights
+      }
     };
   }
 

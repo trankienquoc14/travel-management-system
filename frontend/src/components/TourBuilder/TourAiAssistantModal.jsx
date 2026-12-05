@@ -40,6 +40,8 @@ const TourAiAssistantModal = ({
   const [daysCountInput, setDaysCountInput] = useState(days.length || 3);
   const [applySuccess, setApplySuccess] = useState(false);
   const [suggestAttempt, setSuggestAttempt] = useState(0);
+  const [selectedStyles, setSelectedStyles] = useState([]);
+  const [customPrompt, setCustomPrompt] = useState('');
 
   // Nhận diện xem đây có phải là Phòng Thiết Kế Tour Riêng (Custom Tour) theo yêu cầu khách không
   const isCustomTourMode = Boolean(
@@ -246,7 +248,9 @@ const TourAiAssistantModal = ({
         customerPlaces: customTourInfo?.places || [],
         customerHotel: customTourInfo?.hotel || null,
         customerTransport: customTourInfo?.transport || null,
-        clientPrefs: customTourInfo?.prefs || null
+        clientPrefs: customTourInfo?.prefs || null,
+        tourStyle: selectedStyles.join(', '),
+        customPrompt: customPrompt.trim()
       });
 
       if (res.data && res.data.success) {
@@ -298,7 +302,9 @@ const TourAiAssistantModal = ({
         customerPlaces: customTourInfo?.places || [],
         customerHotel: customTourInfo?.hotel || null,
         customerTransport: customTourInfo?.transport || null,
-        clientPrefs: customTourInfo?.prefs || null
+        clientPrefs: customTourInfo?.prefs || null,
+        tourStyle: selectedStyles.join(', '),
+        customPrompt: customPrompt.trim()
       });
 
       if (res.data && res.data.success) {
@@ -806,6 +812,74 @@ const TourAiAssistantModal = ({
                     )}
                   </span>
                 </div>
+
+                {/* ĐỊNH HƯỚNG PHONG CÁCH & YÊU CẦU TÙY CHỈNH CHO AI (TOUR CỐ ĐỊNH) */}
+                {!isCustomTourMode && (
+                  <div style={{
+                    marginTop: '12px',
+                    paddingTop: '12px',
+                    borderTop: '1px dashed #cbd5e1'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>
+                        🎯 Định Hướng Phong Cách & Yêu Cầu Cho AI (Tùy chọn):
+                      </label>
+                      {selectedStyles.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStyles([])}
+                          style={{ background: 'none', border: 'none', fontSize: '11.5px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                        >
+                          Bỏ chọn phong cách
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                      {['Nghỉ dưỡng', 'Khám phá', 'Gia đình', 'Tâm linh', 'Team Building', 'Tiết kiệm', 'Cao cấp'].map(style => {
+                        const active = selectedStyles.includes(style);
+                        return (
+                          <button
+                            key={style}
+                            type="button"
+                            onClick={() => setSelectedStyles(prev => prev.includes(style) ? prev.filter(s => s !== style) : [...prev, style])}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: '16px',
+                              fontSize: '12px',
+                              fontWeight: active ? '700' : '600',
+                              cursor: 'pointer',
+                              border: active ? '1px solid #4f46e5' : '1px solid #cbd5e1',
+                              background: active ? '#4f46e5' : '#ffffff',
+                              color: active ? '#ffffff' : '#334155',
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            {active ? '✓ ' : ''}{style}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      type="text"
+                      value={customPrompt}
+                      onChange={(e) => setCustomPrompt(e.target.value)}
+                      placeholder={suggestResult
+                        ? 'Nhập góp ý để tinh chỉnh khi bấm "Đổi Phương Án Khác" (VD: Ngày 2 nhẹ nhàng hơn, chừa buổi tối tự do)...'
+                        : 'VD: Ưu tiên điểm check-in nhẹ nhàng cho người lớn tuổi, có buổi tối tự do dạo phố...'
+                      }
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '9px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '13px',
+                        background: '#ffffff',
+                        color: '#0f172a'
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* TRẠNG THÁI LOADING */}
@@ -831,6 +905,53 @@ const TourAiAssistantModal = ({
               {/* HIỂN THỊ KẾT QUẢ GỢI Ý */}
               {!loading && suggestResult && suggestResult.suggestedDays && (
                 <div>
+                  {/* TẠM TÍNH CHI PHÍ & ĐIỂM NHẤN TOUR AI GỢI Ý */}
+                  {!isCustomTourMode && (suggestResult.estimatedSummary || suggestResult.highlights?.length > 0) && (
+                    <div style={{
+                      background: 'linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)',
+                      border: '1px solid #bbf7d0',
+                      borderRadius: '12px',
+                      padding: '12px 16px',
+                      marginBottom: '14px',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '12px'
+                    }}>
+                      {suggestResult.highlights?.length > 0 && (
+                        <div style={{ flex: '1 1 280px', fontSize: '12.5px', color: '#1e293b' }}>
+                          <strong style={{ color: '#047857', display: 'block', marginBottom: '4px' }}>✨ Điểm nhấn tour gợi ý:</strong>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {suggestResult.highlights.map((hl, i) => (
+                              <span key={i} style={{ background: '#ffffff', border: '1px solid #cbd5e1', padding: '2px 8px', borderRadius: '12px', fontSize: '12px' }}>
+                                • {hl}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {suggestResult.estimatedSummary && (
+                        <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '12.5px' }}>
+                          <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                            <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Vé tham quan ({suggestResult.estimatedSummary.totalPlacesCount} điểm)</span>
+                            <strong style={{ color: '#059669', fontSize: '14px' }}>
+                              {Number(suggestResult.estimatedSummary.totalTicketPerPax || 0).toLocaleString('vi-VN')} đ/khách
+                            </strong>
+                          </div>
+                          {suggestResult.estimatedSummary.hotelNights > 0 && (
+                            <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                              <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Khách sạn ({suggestResult.estimatedSummary.hotelNights} đêm)</span>
+                              <strong style={{ color: '#2563eb', fontSize: '14px' }}>
+                                {Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0).toLocaleString('vi-VN')} đ/phòng
+                              </strong>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div style={{
                     display: 'flex',
                     justifyContent: 'space-between',
