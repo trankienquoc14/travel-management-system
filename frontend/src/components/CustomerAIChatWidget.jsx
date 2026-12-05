@@ -219,7 +219,12 @@ const CustomerAIChatWidget = () => {
   const renderFormattedText = (content) => {
     if (!content) return null;
 
-    const lines = content.split('\n');
+    const cleanedContent = String(content)
+      .replace(/\$\\?(?:rightarrow|to)\$/gi, '→')
+      .replace(/\\(?:rightarrow|to)\b/gi, '→')
+      .replace(/\$\\?(?:approx)\$/gi, '≈');
+
+    const lines = cleanedContent.split('\n');
 
     return (
       <div style={{ lineHeight: '1.6', fontSize: '13.5px' }}>
@@ -312,7 +317,7 @@ const CustomerAIChatWidget = () => {
   };
 
   const renderBoldAndCode = (str) => {
-    // Render in đậm **bold**
+    // Render in đậm **bold** (xóa dấu ** thừa nếu AI quên đóng cặp)
     const boldParts = str.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
     return boldParts.map((b, j) => {
       if (b.startsWith('**') && b.endsWith('**')) {
@@ -325,7 +330,7 @@ const CustomerAIChatWidget = () => {
           </code>
         );
       }
-      return b;
+      return b.includes('**') ? b.replace(/\*\*/g, '') : b;
     });
   };
 

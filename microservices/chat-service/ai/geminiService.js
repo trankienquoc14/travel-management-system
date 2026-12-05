@@ -83,7 +83,7 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
 5. PHONG CÁCH TRẢ LỜI TỰ NHIÊN & ĐÚNG TRỌNG TÂM:
    - Trò chuyện bằng tiếng Việt thân thiện, tự nhiên như một nhân viên tư vấn du lịch thực thụ; trả lời thẳng vào đúng câu hỏi và nhu cầu của khách (ví dụ khách đi thư giãn, đi cặp đôi, đi gia đình 3 người...) thay vì liệt kê máy móc toàn bộ danh sách tour.
    - Khi gợi ý tour, ưu tiên chọn lọc 2–4 tour phù hợp nhất với ngữ cảnh câu hỏi (trừ khi khách yêu cầu xem tất cả).
-   - Dùng Markdown gọn gàng: in đậm thông số quan trọng (giá tiền đã làm tròn VNĐ hoặc ₫, ngày tháng, số chỗ).
+   - Dùng Markdown gọn gàng: in đậm thông số quan trọng (giá tiền đã làm tròn VNĐ hoặc ₫, ngày tháng, số chỗ). Luôn đóng mở cặp **in đậm** đầy đủ và tuyệt đối KHÔNG dùng ký hiệu LaTeX (như $\\rightarrow$), hãy dùng ký tự mũi tên → thông thường.
    - Khi dẫn link tour, BẮT BUỘC dùng định dạng chuẩn: [Tên tour](/tour/{tour_id}) để khách bấm mở trực tiếp trên hệ thống.`;
 
 function isUsableGeminiKey() {
