@@ -596,24 +596,16 @@ async function sendBookingConfirmationEmail(bookingId) {
       </html>
     `;
 
-    const transporter = await getTransporter();
-    const mailOptions = {
-      from: process.env.EMAIL_FROM || '"TravelERP Du Lịch" <doantram0901@gmail.com>',
+    const sendRes = await dispatchEmail({
       to: recipientEmail,
       subject: `[TravelERP] 🎉 Xác nhận đặt tour thành công #${booking.booking_id} - ${booking.tour_name}`,
       text: `Kính chào ${recipientName},\n\nĐơn đặt tour #${booking.booking_id} (${booking.tour_name}) của bạn đã được ghi nhận thành công!\nTổng tiền: ${formatVND(totalAmount)}\nKhởi hành: ${formatDateVN(booking.departure_date)} từ ${departurePlace}.\n\nCảm ơn bạn đã lựa chọn TravelERP!`,
       html: htmlContent
-    };
+    });
 
-    const info = await transporter.sendMail(mailOptions);
-    const previewUrl = nodemailer.getTestMessageUrl(info);
+    console.log(`✅ [EmailService] Đã gửi email xác nhận đặt tour #${booking.booking_id} tới <${recipientEmail}> qua ${sendRes.method} (MsgID: ${sendRes.messageId})`);
 
-    console.log(`✅ [EmailService] Đã gửi email xác nhận đặt tour #${booking.booking_id} tới <${recipientEmail}> (MsgID: ${info.messageId})`);
-    if (previewUrl) {
-      console.log(`🔗 [EmailService] Xem trước Email (Ethereal Preview): ${previewUrl}`);
-    }
-
-    return { success: true, messageId: info.messageId, previewUrl, recipient: recipientEmail };
+    return { success: true, messageId: sendRes.messageId, method: sendRes.method, recipient: recipientEmail };
   } catch (error) {
     console.error(`❌ [EmailService] Lỗi khi gửi email xác nhận đặt tour #${bookingId}:`, error);
     return { success: false, error: error.message };
@@ -734,23 +726,15 @@ async function sendPaymentSuccessEmail(bookingId) {
       </html>
     `;
 
-    const transporter = await getTransporter();
-    const mailOptions = {
-      from: process.env.EMAIL_FROM || '"TravelERP Du Lịch" <doantram0901@gmail.com>',
+    const sendRes = await dispatchEmail({
       to: recipientEmail,
       subject: `[TravelERP] ✅ Xác nhận thanh toán & Vé điện tử #${booking.booking_id} - ${booking.tour_name}`,
       text: `Kính chào ${recipientName},\n\nĐơn hàng #${booking.booking_id} (${booking.tour_name}) đã được thanh toán thành công!\nSố tiền: ${formatVND(totalAmount)}\nKhởi hành: ${formatDateVN(booking.departure_date)}.\n\nChúc bạn có một chuyến đi tuyệt vời!`,
       html: htmlContent
-    };
+    });
+    console.log(`✅ [EmailService] Đã gửi email xác nhận thanh toán #${booking.booking_id} tới <${recipientEmail}> qua ${sendRes.method} (MsgID: ${sendRes.messageId})`);
 
-    const info = await transporter.sendMail(mailOptions);
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    console.log(`✅ [EmailService] Đã gửi email xác nhận thanh toán #${booking.booking_id} tới <${recipientEmail}> (MsgID: ${info.messageId})`);
-    if (previewUrl) {
-      console.log(`🔗 [EmailService] Xem trước Email (Ethereal Preview): ${previewUrl}`);
-    }
-
-    return { success: true, messageId: info.messageId, previewUrl, recipient: recipientEmail };
+    return { success: true, messageId: sendRes.messageId, method: sendRes.method, recipient: recipientEmail };
   } catch (error) {
     console.error(`❌ [EmailService] Lỗi khi gửi email thanh toán #${bookingId}:`, error);
     return { success: false, error: error.message };
