@@ -101,6 +101,8 @@ const PLACE_COORDINATES = {
   'bien nha trang': { lat: 12.2450, lng: 109.1960, city: 'Nha Trang' },
   'cho dam': { lat: 12.2533, lng: 109.1917, city: 'Nha Trang' },
   'thap tram huong': { lat: 12.2389, lng: 109.1962, city: 'Nha Trang' },
+  'bai dai nha trang': { lat: 12.0600, lng: 109.1900, city: 'Nha Trang' },
+  'bai dai cam ranh': { lat: 12.0600, lng: 109.1900, city: 'Nha Trang' },
 
   // === ĐÀ LẠT (LÂM ĐỒNG) ===
   'dinh langbiang': { lat: 12.0465, lng: 108.4385, city: 'Đà Lạt' },
@@ -236,7 +238,8 @@ const DYNAMIC_PLACES_CACHE = new Map();
  */
 function getPlaceCoordinates(placeName, destinationHint = '') {
   if (!placeName) return null;
-  const rawNorm = normalizeVi(placeName).trim().toLowerCase();
+  const cleanedInput = String(placeName).replace(/^\s*\d{1,2}\s*[:hH]\s*\d{0,2}(?:\s*[-–]\s*\d{1,2}\s*[:hH]\s*\d{0,2})?\s*[-–:]\s*/, '');
+  const rawNorm = normalizeVi(cleanedInput).trim().toLowerCase();
   const destNorm = normalizeVi(destinationHint || '').trim().toLowerCase();
 
   // 1. Kiểm tra cache động trước
@@ -245,9 +248,26 @@ function getPlaceCoordinates(placeName, destinationHint = '') {
     return DYNAMIC_PLACES_CACHE.get(cacheKey);
   }
 
-  // 2. So khớp trực tiếp hoặc gần đúng trong từ điển PLACE_COORDINATES
-  for (const [key, coord] of Object.entries(PLACE_COORDINATES)) {
-    if (rawNorm === key || rawNorm.includes(key) || key.includes(rawNorm)) {
+  // 2. So khớp trực tiếp hoặc gần đúng trong từ điển PLACE_COORDINATES (ưu tiên cùng thành phố với destinationHint)
+  const entries = Object.entries(PLACE_COORDINATES);
+  const cityMatchesHint = (coord) => {
+    if (!destNorm) return true;
+    const cNorm = normalizeVi(coord.city || '').toLowerCase();
+    return cNorm.includes(destNorm) || destNorm.includes(cNorm);
+  };
+
+  if (destNorm) {
+    for (const [key, coord] of entries) {
+      if (cityMatchesHint(coord) && (rawNorm === key || rawNorm.includes(key) || key.includes(rawNorm))) {
+        const res = { lat: coord.lat, lng: coord.lng, source: 'dictionary', matchedName: key };
+        DYNAMIC_PLACES_CACHE.set(cacheKey, res);
+        return res;
+      }
+    }
+  }
+
+  for (const [key, coord] of entries) {
+    if (rawNorm === key || rawNorm.includes(key) || (!destNorm && key.includes(rawNorm))) {
       const res = { lat: coord.lat, lng: coord.lng, source: 'dictionary', matchedName: key };
       DYNAMIC_PLACES_CACHE.set(cacheKey, res);
       return res;
