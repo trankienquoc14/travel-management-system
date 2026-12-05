@@ -519,50 +519,81 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                             <button onClick={() => setIsModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>✕</button>
                         </div>
                         
-                        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', gap: '12px' }}>
-                            <input 
-                                type="text" 
-                                placeholder="🔍 Tìm tên tour, mã tour, ngày khởi hành..." 
-                                value={searchTerm}
-                                onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                                style={{ flex: 2, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            />
-                            <select 
-                                value={filterMonth} 
-                                onChange={e => { setFilterMonth(e.target.value); setCurrentPage(1); }}
-                                style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            >
-                                <option value="UPCOMING">Tháng này & sắp đến</option>
-                                <option value="ALL">Tháng: Tất cả</option>
-                                {[...Array(12).keys()].map(i => <option key={i+1} value={i+1}>Tháng {i+1}</option>)}
-                            </select>
-                            <select 
-                                value={filterStatus} 
-                                onChange={e => { setFilterStatus(e.target.value); setCurrentPage(1); }}
-                                style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            >
-                                <option value="ALL">Trạng thái bán: Tất cả</option>
-                                <option value="Open">Đang mở bán</option>
-                                <option value="Closed">Đã đóng booking</option>
-                            </select>
-                            <select 
-                                value={filterTourType} 
-                                onChange={e => { setFilterTourType(e.target.value); setCurrentPage(1); }}
-                                style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            >
-                                <option value="ALL">Loại tour: Tất cả</option>
-                                <option value="FIXED">Tour Cố Định</option>
-                                <option value="CUSTOM">Tour Riêng</option>
-                            </select>
-                            <select 
-                                value={filterRequestStatus} 
-                                onChange={e => { setFilterRequestStatus(e.target.value); setCurrentPage(1); }}
-                                style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            >
-                                <option value="CHUA_TAO">Trạng thái YC: Chưa tạo</option>
-                                <option value="DA_TAO">Trạng thái YC: Đã tạo</option>
-                                <option value="ALL">Trạng thái YC: Tất cả</option>
-                            </select>
+                        <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px', background: '#f8fafc' }}>
+                            {/* Phân loại Tour nổi bật dạng Segmented Tabs */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                    Loại tour:
+                                </span>
+                                <div style={{ display: 'inline-flex', gap: '6px', background: '#e2e8f0', padding: '4px', borderRadius: '10px', flexWrap: 'wrap' }}>
+                                    {[
+                                        { key: 'ALL', label: '📋 Tất cả tour', activeBg: '#0f172a', activeColor: '#ffffff' },
+                                        { key: 'FIXED', label: '🚌 Tour Cố Định', activeBg: '#0284c7', activeColor: '#ffffff' },
+                                        { key: 'CUSTOM', label: '✨ Tour Riêng', activeBg: '#7e22ce', activeColor: '#ffffff' }
+                                    ].map(tab => {
+                                        const isActive = filterTourType === tab.key;
+                                        return (
+                                            <button
+                                                key={tab.key}
+                                                type="button"
+                                                onClick={() => { setFilterTourType(tab.key); setCurrentPage(1); }}
+                                                style={{
+                                                    padding: '6px 14px',
+                                                    borderRadius: '7px',
+                                                    border: 'none',
+                                                    fontSize: '13px',
+                                                    fontWeight: isActive ? '700' : '600',
+                                                    cursor: 'pointer',
+                                                    transition: 'all 0.15s ease',
+                                                    background: isActive ? tab.activeBg : 'transparent',
+                                                    color: isActive ? tab.activeColor : '#475569',
+                                                    boxShadow: isActive ? '0 2px 4px rgba(15, 23, 42, 0.15)' : 'none'
+                                                }}
+                                            >
+                                                {tab.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Thanh tìm kiếm & bộ lọc phụ */}
+                            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                <input 
+                                    type="text" 
+                                    placeholder="🔍 Tìm tên tour, mã tour, ngày khởi hành..." 
+                                    value={searchTerm}
+                                    onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                                    style={{ flex: '2 1 220px', minWidth: 0, boxSizing: 'border-box', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                                />
+                                <select 
+                                    value={filterMonth} 
+                                    onChange={e => { setFilterMonth(e.target.value); setCurrentPage(1); }}
+                                    style={{ flex: '1 1 150px', minWidth: 0, boxSizing: 'border-box', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                                >
+                                    <option value="UPCOMING">Tháng này & sắp đến</option>
+                                    <option value="ALL">Tháng: Tất cả</option>
+                                    {[...Array(12).keys()].map(i => <option key={i+1} value={i+1}>Tháng {i+1}</option>)}
+                                </select>
+                                <select 
+                                    value={filterStatus} 
+                                    onChange={e => { setFilterStatus(e.target.value); setCurrentPage(1); }}
+                                    style={{ flex: '1 1 150px', minWidth: 0, boxSizing: 'border-box', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                                >
+                                    <option value="ALL">Trạng thái bán: Tất cả</option>
+                                    <option value="Open">Đang mở bán</option>
+                                    <option value="Closed">Đã đóng booking</option>
+                                </select>
+                                <select 
+                                    value={filterRequestStatus} 
+                                    onChange={e => { setFilterRequestStatus(e.target.value); setCurrentPage(1); }}
+                                    style={{ flex: '1 1 160px', minWidth: 0, boxSizing: 'border-box', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                                >
+                                    <option value="CHUA_TAO">Trạng thái YC: Chưa tạo</option>
+                                    <option value="DA_TAO">Trạng thái YC: Đã tạo</option>
+                                    <option value="ALL">Trạng thái YC: Tất cả</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div style={{ padding: '0', overflowY: 'auto', flex: 1 }}>
