@@ -16,12 +16,12 @@ const { analyzeDayLegs, getPlaceCoordinates, calculateRouteDistance, sortPlacesB
 
 const CANDIDATE_MODELS = [
   process.env.GEMINI_MODEL,
+  'gemini-2.5-flash',
   'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro'
+  'gemini-2.0-flash-lite'
 ].filter(Boolean);
-const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-2.0-flash';
-const GEMINI_TIMEOUT_MS = 45000;
+const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-2.5-flash';
+const GEMINI_TIMEOUT_MS = 25000;
 const MAX_TOOL_ROUNDS = 4;
 
 const SYSTEM_INSTRUCTION = `Bạn là Trợ lý AI Du lịch Thông minh chính thức của Hệ thống Quản trị & Đặt tour TravelVN ERP.
@@ -78,9 +78,10 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Từ chối lịch thiệp các câu hỏi không liên quan đến du lịch (code, toán học, chính trị, y tế...).
    - Nếu khách cần xử lý khiếu nại hoặc trường hợp đặc biệt, chủ động đề xuất khách bấm nút "Liên hệ nhân viên" để kết nối nhân viên tư vấn trực tiếp.
 
-5. ĐỊNH DẠNG TRÌNH BÀY:
-   - Trả lời bằng tiếng Việt lịch sự, thân thiện, súc tích, chuyên nghiệp.
-   - Dùng Markdown rõ ràng: in đậm thông số quan trọng (giá tiền có đơn vị VNĐ hoặc ₫, ngày tháng, số chỗ).
+5. PHONG CÁCH TRẢ LỜI TỰ NHIÊN & ĐÚNG TRỌNG TÂM:
+   - Trò chuyện bằng tiếng Việt thân thiện, tự nhiên như một nhân viên tư vấn du lịch thực thụ; trả lời thẳng vào đúng câu hỏi và nhu cầu của khách (ví dụ khách đi thư giãn, đi cặp đôi, đi gia đình 3 người...) thay vì liệt kê máy móc toàn bộ danh sách tour.
+   - Khi gợi ý tour, ưu tiên chọn lọc 2–4 tour phù hợp nhất với ngữ cảnh câu hỏi (trừ khi khách yêu cầu xem tất cả).
+   - Dùng Markdown gọn gàng: in đậm thông số quan trọng (giá tiền đã làm tròn VNĐ hoặc ₫, ngày tháng, số chỗ).
    - Khi dẫn link tour, BẮT BUỘC dùng định dạng chuẩn: [Tên tour](/tour/{tour_id}) để khách bấm mở trực tiếp trên hệ thống.`;
 
 function isUsableGeminiKey() {
@@ -116,7 +117,7 @@ function detectOutOfScopeQuery(normQ) {
   if (travelSignals) return false;
 
   const offTopicSignals =
-    /(code|python|javascript|java |react|sql|thuat toan|giai phuong trinh|toan hoc|vat ly|hoa hoc|chinh tri|bau cu|chung khoan|crypto|bitcoin|benh|thuoc|chan doan|viet bai luan|lam tho|bong da|xo so|thoi tiet)/.test(
+    /(code|python|javascript|java |react|sql|thuat toan|giai phuong trinh|toan hoc|vat ly|hoa hoc|chinh tri|bau cu|chung khoan|crypto|bitcoin|benh|thuoc|chan doan|viet bai luan|lam tho|bong da|xo so)/.test(
       normQ
     );
   return offTopicSignals;
@@ -806,11 +807,13 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
   const parsed = parseCustomerTourQuery(question, normQ, conversationHistory);
 
   const formatTourList = (tours) => {
-    return tours
+    const visibleTours = tours.slice(0, 4);
+    const listText = visibleTours
       .map((t, i) => {
+        const roundedPrice = Math.round(Number(t.base_price_vnd || 0)).toLocaleString('vi-VN');
         let line = `### ${i + 1}. [${t.tour_name}](${t.detail_path})\n`;
         line += `• 📍 **Điểm đến:** ${t.destination} | ⏱️ **Thời lượng:** ${t.duration_days} ngày\n`;
-        line += `• 💰 **Giá trọn gói:** **${Number(t.base_price_vnd).toLocaleString('vi-VN')} ₫**/khách\n`;
+        line += `• 💰 **Giá trọn gói:** **${roundedPrice} ₫**/khách\n`;
         const nearestSlots = t.next_departure_slots || t.total_available_slots;
         if (t.next_departure_date && nearestSlots > 0) {
           line += `• 📅 **Khởi hành gần nhất:** **${t.next_departure_date}** (Còn ${nearestSlots} chỗ mở bán)\n`;
@@ -823,6 +826,10 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         return line;
       })
       .join('\n');
+    if (tours.length > 4) {
+      return `${listText}\n*(Còn ${tours.length - 4} tour khác phù hợp — bạn có thể cho biết thêm **điểm đến yêu thích** hoặc **ngân sách dự kiến** để mình lọc sát hơn nhé!)*\n`;
+    }
+    return listText;
   };
 
   // 2.1 Customer specifies budget, distance (far/near), specific duration, region, or cheap preference:
@@ -1066,7 +1073,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
   };
 }
 
-async function callGeminiWithRetry(ai, params, maxRetries = 2) {
+async function callGeminiWithRetry(ai, params, maxRetries = 1) {
   let lastErr = null;
   const modelsToTry = [params.model, ...CANDIDATE_MODELS.filter((m) => m !== params.model)];
   for (const modelName of modelsToTry) {
@@ -1096,7 +1103,7 @@ async function callGeminiWithRetry(ai, params, maxRetries = 2) {
   throw lastErr;
 }
 
-async function callGeminiStreamWithRetry(ai, params, maxRetries = 2) {
+async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
   let lastErr = null;
   const modelsToTry = [params.model, ...CANDIDATE_MODELS.filter((m) => m !== params.model)];
   for (const modelName of modelsToTry) {
@@ -1159,7 +1166,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           contents,
           config: {
             systemInstruction: SYSTEM_INSTRUCTION,
-            temperature: 0.3,
+            temperature: 0.55,
             tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }]
           }
         });
