@@ -247,6 +247,15 @@ export const calculateTourTotalAmount = (req) => {
             : (rawItin || {});
     } catch(e){}
 
+    let parsedBreakdown = {};
+    try {
+        if (req.price_breakdown) {
+            parsedBreakdown = typeof req.price_breakdown === 'string'
+                ? JSON.parse(req.price_breakdown)
+                : req.price_breakdown;
+        }
+    } catch(e){}
+
     const costConfig = parsedItinerary?.costConfig || {};
 
     const pA = prefs?.participantBreakdown?.adults || req.people_count || costConfig.minimumPax || 1;
@@ -254,11 +263,14 @@ export const calculateTourTotalAmount = (req) => {
     const pT = prefs?.participantBreakdown?.toddlers || 0;
     const pI = prefs?.participantBreakdown?.infants || 0;
 
-    const sC = costConfig.ageMultiplier?.child || { percent: 75, fixed_surcharge: 0 };
-    const sT = costConfig.ageMultiplier?.toddler || { percent: 50, fixed_surcharge: 0 };
-    const sI = costConfig.ageMultiplier?.infant || { percent: 0, fixed_surcharge: 0 };
+    const sC = costConfig.ageMultiplier?.child || (parsedBreakdown?.childPolicy?.child ? { percent: parsedBreakdown.childPolicy.child.percent, fixed_surcharge: parsedBreakdown.childPolicy.child.surcharge } : { percent: 75, fixed_surcharge: 0 });
+    const sT = costConfig.ageMultiplier?.toddler || (parsedBreakdown?.childPolicy?.toddler ? { percent: parsedBreakdown.childPolicy.toddler.percent, fixed_surcharge: parsedBreakdown.childPolicy.toddler.surcharge } : { percent: 50, fixed_surcharge: 0 });
+    const sI = costConfig.ageMultiplier?.infant || (parsedBreakdown?.childPolicy?.infant ? { percent: parsedBreakdown.childPolicy.infant.percent, fixed_surcharge: parsedBreakdown.childPolicy.infant.surcharge } : { percent: 0, fixed_surcharge: 0 });
 
-    const prA = Number(req.quoted_price || req.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || req.budget || 0);
+    const breakdownAdult = Number(parsedBreakdown?.adult || 0);
+    const prA = breakdownAdult > 0
+        ? breakdownAdult
+        : Number(req.quoted_price || req.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || req.budget || 0);
     const prC = (prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0);
     const prT = (prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0);
     const prI = (prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0);
@@ -1463,7 +1475,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 policyType
             };
             const payload = {
-                quote_price: grandTotalPrice,
+                quote_price: suggestedPrice,
                 base_cost: totalCost,
                 markup_percent: Number(tempMarkup),
                 note: consultationNote,
@@ -1510,7 +1522,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 policyType
             };
             const payload = {
-                quote_price: grandTotalPrice,
+                quote_price: suggestedPrice,
                 base_cost: totalCost,
                 markup_percent: Number(tempMarkup),
                 note: consultationNote,
@@ -1582,7 +1594,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 policyType
             };
             const payload = {
-                quote_price: grandTotalPrice,
+                quote_price: suggestedPrice,
                 base_cost: totalCost,
                 markup_percent: Number(tempMarkup),
                 note: consultationNote,
@@ -4630,6 +4642,15 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                             : rawItin;
                     } catch(e){}
 
+                    let parsedBreakdown = {};
+                    try {
+                        if (viewingDesignReq.price_breakdown) {
+                            parsedBreakdown = typeof viewingDesignReq.price_breakdown === 'string'
+                                ? JSON.parse(viewingDesignReq.price_breakdown)
+                                : viewingDesignReq.price_breakdown;
+                        }
+                    } catch(e){}
+
                     const days = parsedItinerary?.days || [];
                     const costConfig = parsedItinerary?.costConfig || {};
                     const totalDays = days.length || Math.max(1, Math.round((new Date(viewingDesignReq.return_date || Date.now()) - new Date(viewingDesignReq.departure_date || Date.now())) / (1000 * 60 * 60 * 24)) + 1);
@@ -4639,11 +4660,14 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                     const pT = prefs.participantBreakdown?.toddlers || 0;
                     const pI = prefs.participantBreakdown?.infants || 0;
 
-                    const sC = costConfig.ageMultiplier?.child || { percent: 75, fixed_surcharge: 0 };
-                    const sT = costConfig.ageMultiplier?.toddler || { percent: 50, fixed_surcharge: 0 };
-                    const sI = costConfig.ageMultiplier?.infant || { percent: 0, fixed_surcharge: 0 };
+                    const sC = costConfig.ageMultiplier?.child || (parsedBreakdown?.childPolicy?.child ? { percent: parsedBreakdown.childPolicy.child.percent, fixed_surcharge: parsedBreakdown.childPolicy.child.surcharge } : { percent: 75, fixed_surcharge: 0 });
+                    const sT = costConfig.ageMultiplier?.toddler || (parsedBreakdown?.childPolicy?.toddler ? { percent: parsedBreakdown.childPolicy.toddler.percent, fixed_surcharge: parsedBreakdown.childPolicy.toddler.surcharge } : { percent: 50, fixed_surcharge: 0 });
+                    const sI = costConfig.ageMultiplier?.infant || (parsedBreakdown?.childPolicy?.infant ? { percent: parsedBreakdown.childPolicy.infant.percent, fixed_surcharge: parsedBreakdown.childPolicy.infant.surcharge } : { percent: 0, fixed_surcharge: 0 });
 
-                    const prA = Number(viewingDesignReq.quoted_price || viewingDesignReq.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || 0);
+                    const breakdownAdult = Number(parsedBreakdown?.adult || 0);
+                    const prA = breakdownAdult > 0
+                        ? breakdownAdult
+                        : Number(viewingDesignReq.quoted_price || viewingDesignReq.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || 0);
                     const prC = (prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0);
                     const prT = (prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0);
                     const prI = (prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0);
