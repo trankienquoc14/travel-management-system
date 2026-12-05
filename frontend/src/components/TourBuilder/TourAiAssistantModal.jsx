@@ -1458,8 +1458,12 @@ const TourAiAssistantModal = ({
                         {auditResult.summary}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
-                      {auditResult.aiReview}
+                    <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: '1.6', whiteSpace: 'pre-line' }}>
+                      {String(auditResult.aiReview || '').split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                        part.startsWith('**') && part.endsWith('**')
+                          ? <strong key={idx} style={{ color: '#0f172a' }}>{part.slice(2, -2)}</strong>
+                          : part.replace(/\*\*/g, '')
+                      )}
                     </p>
                   </div>
 

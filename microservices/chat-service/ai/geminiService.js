@@ -1422,12 +1422,19 @@ async function copilotTourDesign({
     days.forEach((day, index) => {
       const dNum = day.dayIndex || (index + 1);
       const acts = Array.isArray(day.activities) ? day.activities : [];
+      let tourDayStartDest = day.start_destination_id;
       let tourDayEndDest = day.end_destination_id;
       let sightseeingCount = 0;
 
       // Phân tích ma trận khoảng cách & thời gian di chuyển các chặng trong ngày
-      const dayDestObj = activeDestList.find(d => String(d.destination_id) === String(tourDayEndDest)) || activeDestList[0];
-      const legAnalysis = analyzeDayLegs(acts, dayDestObj?.destination_name || routeLabel, depDest?.destination_name || '');
+      const isReturnToDep = depDest && tourDayEndDest && String(tourDayEndDest) === String(depDest.destination_id);
+      const endDestObj = activeDestList.find(d => String(d.destination_id) === String(tourDayEndDest));
+      const startDestObj = activeDestList.find(d => String(d.destination_id) === String(tourDayStartDest));
+      const dayDestObj = (isReturnToDep ? (startDestObj || activeDestList[activeDestList.length - 1]) : (endDestObj || startDestObj)) || activeDestList[0];
+      const legFromName = (!isReturnToDep && startDestObj && endDestObj && String(startDestObj.destination_id) !== String(endDestObj.destination_id))
+        ? startDestObj.destination_name
+        : (depDest?.destination_name || '');
+      const legAnalysis = analyzeDayLegs(acts, dayDestObj?.destination_name || routeLabel, legFromName);
       dayDistanceMetrics.push({
         dayIndex: dNum,
         totalKm: legAnalysis.totalKm,
@@ -1459,8 +1466,11 @@ async function copilotTourDesign({
         if (act.place_id && availablePlaces.length > 0) {
           const matchedPlace = availablePlaces.find(p => String(p.place_id) === String(act.place_id));
           if (matchedPlace && matchedPlace.destination_id) {
-            // Nếu ngày này có end_destination_id và không khớp
-            if (tourDayEndDest && String(matchedPlace.destination_id) !== String(tourDayEndDest)) {
+            // Hợp lệ nếu điểm tham quan thuộc start_destination_id hoặc end_destination_id của ngày đó
+            const placeDestStr = String(matchedPlace.destination_id);
+            const matchStart = tourDayStartDest && placeDestStr === String(tourDayStartDest);
+            const matchEnd = tourDayEndDest && placeDestStr === String(tourDayEndDest);
+            if ((tourDayStartDest || tourDayEndDest) && !matchStart && !matchEnd) {
               issues.push({
                 dayIndex: dNum,
                 severity: 'error',
