@@ -400,11 +400,7 @@ app.post('/api/chat/upload', upload.single('file'), async (req, res) => {
     );
     const attachmentId = insertRes.insertId;
 
-    const forwardedProto = (req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
-    const protocol = forwardedProto || req.protocol || 'http';
-    const host = (req.headers['x-forwarded-host'] || req.get('host') || 'localhost:5005').split(',')[0].trim();
-    const publicBaseUrl = (process.env.PUBLIC_GATEWAY_URL || `${protocol}://${host}`).replace(/\/+$/, '');
-    const fileUrl = `${publicBaseUrl}/api/chat/files/${attachmentId}`;
+    const fileUrl = `/api/chat/files/${attachmentId}`;
 
     res.json({
       success: true,

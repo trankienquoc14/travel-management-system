@@ -18,6 +18,15 @@ const BACKEND_URL = (
 const SOCKET_SERVER_URL = BACKEND_URL;
 const CHAT_API_URL = `${BACKEND_URL}/api/chat`;
 
+const resolveChatFileUrl = (url) => {
+  if (!url) return '';
+  if (url.startsWith('/')) return `${BACKEND_URL}${url}`;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/api\/chat\/files\//i.test(url)) {
+    return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, BACKEND_URL);
+  }
+  return url;
+};
+
 const CustomerChatWidget = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [conversation, setConversation] = useState(null);
@@ -697,7 +706,7 @@ const CustomerChatWidget = () => {
                     {m.message_type === 'image' && (
                       <div>
                         <img
-                          src={m.file_url}
+                          src={resolveChatFileUrl(m.file_url)}
                           alt="Đính kèm"
                           style={{
                             maxWidth: '220px',
@@ -707,7 +716,7 @@ const CustomerChatWidget = () => {
                             cursor: 'pointer',
                             objectFit: 'cover'
                           }}
-                          onClick={() => setPreviewImage(m.file_url)}
+                          onClick={() => setPreviewImage(resolveChatFileUrl(m.file_url))}
                         />
                         {m.content && m.content !== '📷 Hình ảnh' && (
                           <div style={{ padding: '6px 4px 2px', fontSize: '12px' }}>{m.content}</div>
@@ -748,7 +757,7 @@ const CustomerChatWidget = () => {
                           )}
                         </div>
                         <a
-                          href={m.file_url}
+                          href={resolveChatFileUrl(m.file_url)}
                           download={m.file_name}
                           target="_blank"
                           rel="noreferrer"
@@ -805,7 +814,7 @@ const CustomerChatWidget = () => {
                     {m.message_type === 'audio' && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '160px' }}>
                         <button
-                          onClick={() => togglePlayAudio(m.message_id, m.file_url)}
+                          onClick={() => togglePlayAudio(m.message_id, resolveChatFileUrl(m.file_url))}
                           style={{
                             width: '32px',
                             height: '32px',
