@@ -470,10 +470,12 @@ function getClientRateKey(req) {
 }
 
 app.get('/api/chat/ai/health', (req, res) => {
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  const activeModel = envModel && !/^gemini-(1\.5|2\.0)-/i.test(envModel) ? envModel : 'gemini-3.5-flash-lite';
   res.json({
     success: true,
     geminiConfigured: isUsableGeminiKey(),
-    model: process.env.GEMINI_MODEL || 'gemini-2.0-flash'
+    model: activeModel
   });
 });
 

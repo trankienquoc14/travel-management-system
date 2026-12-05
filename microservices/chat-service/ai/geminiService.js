@@ -14,13 +14,15 @@ const { GEMINI_TOOL_DECLARATIONS, executeErpTool } = require('./erpTools');
 const { processAIQuery: legacyBotQuery } = require('../aiBotEngine');
 const { analyzeDayLegs, getPlaceCoordinates, calculateRouteDistance, sortPlacesByProximity } = require('./placesCoordinates');
 
+const envModel = (process.env.GEMINI_MODEL || '').trim();
+const isDeprecatedEnvModel = /^gemini-(1\.5|2\.0)-/i.test(envModel);
 const CANDIDATE_MODELS = [
-  process.env.GEMINI_MODEL,
+  !isDeprecatedEnvModel ? envModel : null,
+  'gemini-3.5-flash-lite',
   'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite'
+  'gemini-2.5-flash-lite'
 ].filter(Boolean);
-const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-2.5-flash';
+const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT_MS = 25000;
 const MAX_TOOL_ROUNDS = 4;
 
