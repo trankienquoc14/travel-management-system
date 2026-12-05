@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const mysql = require('../node_modules/mysql2/promise');
 const jwt = require('../node_modules/jsonwebtoken');
-const { askAI, askAIStream, isUsableGeminiKey, copilotTourDesign } = require('./ai/geminiService');
+const { askAI, askAIStream, isUsableGeminiKey, copilotTourDesign, probeGeminiHealth } = require('./ai/geminiService');
 const {
   validateQuestion,
   checkRateLimit,
@@ -469,14 +469,18 @@ function getClientRateKey(req) {
   return `${ip}:${sessionId}`;
 }
 
-app.get('/api/chat/ai/health', (req, res) => {
+app.get('/api/chat/ai/health', async (req, res) => {
   const envModel = (process.env.GEMINI_MODEL || '').trim();
   const activeModel = envModel && !/^gemini-(1\.5|2\.0)-/i.test(envModel) ? envModel : 'gemini-3.5-flash-lite';
-  res.json({
+  const payload = {
     success: true,
     geminiConfigured: isUsableGeminiKey(),
     model: activeModel
-  });
+  };
+  if (req.query.probe === '1') {
+    payload.probe = await probeGeminiHealth();
+  }
+  res.json(payload);
 });
 
 app.post('/api/chat/ai/tour-copilot', async (req, res) => {

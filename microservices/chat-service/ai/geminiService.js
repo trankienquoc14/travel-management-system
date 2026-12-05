@@ -19,8 +19,7 @@ const isDeprecatedEnvModel = /^gemini-(1\.5|2\.0)-/i.test(envModel);
 const CANDIDATE_MODELS = [
   !isDeprecatedEnvModel ? envModel : null,
   'gemini-3.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite'
+  'gemini-2.5-flash'
 ].filter(Boolean);
 const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT_MS = 25000;
@@ -1076,6 +1075,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
 }
 
 async function callGeminiWithRetry(ai, params, maxRetries = 1) {
+  let firstErr = null;
   let lastErr = null;
   const modelsToTry = [params.model, ...CANDIDATE_MODELS.filter((m) => m !== params.model)];
   for (const modelName of modelsToTry) {
@@ -1083,8 +1083,10 @@ async function callGeminiWithRetry(ai, params, maxRetries = 1) {
       try {
         return await ai.models.generateContent({ ...params, model: modelName });
       } catch (err) {
+        if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
+        console.warn(`[AI_MODEL_ERR] ${modelName} (attempt ${attempt + 1}):`, msg);
         if (msg.includes('not found') || msg.includes('404')) {
           break;
         }
@@ -1102,10 +1104,11 @@ async function callGeminiWithRetry(ai, params, maxRetries = 1) {
       }
     }
   }
-  throw lastErr;
+  throw firstErr || lastErr;
 }
 
 async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
+  let firstErr = null;
   let lastErr = null;
   const modelsToTry = [params.model, ...CANDIDATE_MODELS.filter((m) => m !== params.model)];
   for (const modelName of modelsToTry) {
@@ -1113,8 +1116,10 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
       try {
         return await ai.models.generateContentStream({ ...params, model: modelName });
       } catch (err) {
+        if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
+        console.warn(`[AI_MODEL_STREAM_ERR] ${modelName} (attempt ${attempt + 1}):`, msg);
         if (msg.includes('not found') || msg.includes('404')) {
           break;
         }
@@ -1132,7 +1137,7 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
       }
     }
   }
-  throw lastErr;
+  throw firstErr || lastErr;
 }
 
 /**
@@ -2331,9 +2336,31 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
   return { success: false, message: 'Invalid action' };
 }
 
+async function probeGeminiHealth() {
+  const ai = createGeminiClient();
+  if (!ai) {
+    return { ok: false, error: 'GEMINI_API_KEY missing or invalid' };
+  }
+  const results = [];
+  for (const m of CANDIDATE_MODELS) {
+    try {
+      const resp = await ai.models.generateContent({
+        model: m,
+        contents: 'Say OK'
+      });
+      results.push({ model: m, ok: true, sample: (resp.text || '').trim().slice(0, 40) });
+      break;
+    } catch (err) {
+      results.push({ model: m, ok: false, error: String(err.message || err).slice(0, 300) });
+    }
+  }
+  return results;
+}
+
 module.exports = {
   askAI,
   askAIStream,
   isUsableGeminiKey,
-  copilotTourDesign
+  copilotTourDesign,
+  probeGeminiHealth
 };
