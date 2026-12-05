@@ -1564,14 +1564,48 @@ async function copilotTourDesign({
       });
     }
 
+    // Đối chiếu khách sạn đã chốt cho Tour Riêng (nếu khách chốt khách sạn cụ thể)
+    const lockedCustHotelName = customerHotel?.name || customerHotel?.service_name || '';
+    const normLockedHotel = normalizeVi(lockedCustHotelName);
+    const isSpecificLockedHotel = Boolean(
+      isCustomTour &&
+      normLockedHotel &&
+      !/(tu tuc|cong ty tu sap xep|theo yeu cau|khong chon|chua chon)/.test(normLockedHotel)
+    );
+    if (isSpecificLockedHotel) {
+      const cleanLockedHotel = normLockedHotel.replace(/\s*\(hoac tuong duong\)\s*/g, '').trim();
+      days.forEach((day, index) => {
+        if (index < days.length - 1 && day.accommodation?.name) {
+          const dayHotelNorm = normalizeVi(day.accommodation.name).replace(/\s*\(hoac tuong duong\)\s*/g, '').trim();
+          const sameId = customerHotel?.service_id && day.accommodation?.service_id && String(customerHotel.service_id) === String(day.accommodation.service_id);
+          const sameName = dayHotelNorm && cleanLockedHotel && (dayHotelNorm.includes(cleanLockedHotel) || cleanLockedHotel.includes(dayHotelNorm));
+          if (!sameId && !sameName) {
+            issues.push({
+              dayIndex: day.dayIndex || (index + 1),
+              severity: 'warning',
+              type: 'customer_hotel_mismatch',
+              title: 'Khách sạn chưa khớp báo giá đã chốt',
+              message: `Ngày ${day.dayIndex || (index + 1)} đang chọn "${day.accommodation.name}", khác với khách sạn đã chốt với khách là "${lockedCustHotelName}".`
+            });
+          }
+        }
+      });
+    }
+
     let aiReviewText = '';
     const ai = createGeminiClient();
     if (ai) {
       try {
+        const customAuditContext = isCustomTour ? [
+          clientPrefs?.pickup_location ? `- Điểm đón & Giờ đón thật của khách: ${clientPrefs.pickup_location}${clientPrefs?.departure_time ? ` (${clientPrefs.departure_time})` : ''}` : '',
+          clientPrefs?.participantBreakdown ? `- Cơ cấu đoàn khách: ${clientPrefs.participantBreakdown.adults || 0} Người lớn, ${clientPrefs.participantBreakdown.children || 0} Trẻ em, ${clientPrefs.participantBreakdown.toddlers || 0} Trẻ nhỏ, ${clientPrefs.participantBreakdown.infants || 0} Em bé` : '',
+          clientPrefs?.note ? `- Ghi chú đặc biệt của khách: ${clientPrefs.note}` : ''
+        ].filter(Boolean).join('\n') : '';
+
         const prompt = `Bạn là Chuyên gia Điều hành & Thẩm định Thiết kế Tour tại TravelVN.
 Hãy đánh giá ngắn gọn lịch trình tour sau đây dành cho nhân viên điều hành tour (tối đa 4 câu):
 - Tuyến tour: ${routeLabel}
-- Số ngày: ${days.length} ngày
+- Số ngày: ${days.length} ngày${customAuditContext ? `\n${customAuditContext}` : ''}
 - Lịch trình các ngày và cự ly di chuyển ước tính:
 ${days.map((d, idx) => {
   const metric = dayDistanceMetrics[idx];
@@ -1582,7 +1616,7 @@ ${days.map((d, idx) => {
   return `Ngày ${d.dayIndex}: ${d.route_title || ''}${distInfo} (Khách sạn: ${d.accommodation?.name || 'Chưa chọn'})\n- Hoạt động: ${(d.activities || []).map(a => a.name).join(', ')}${legDetails}`;
 }).join('\n')}
 
-Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển giữa các điểm tham quan, phân bổ thời gian hợp lý và đưa ra lời khuyên tối ưu cung đường. Văn phong lịch sự, tích cực.`;
+Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển giữa các điểm tham quan, phân bổ thời gian hợp lý${isCustomTour ? ', mức độ phù hợp với cơ cấu đoàn khách & ghi chú riêng' : ''} và đưa ra lời khuyên tối ưu cung đường. Văn phong lịch sự, tích cực.`;
         
         const geminiRes = await callGeminiWithRetry(ai, {
           model: DEFAULT_MODEL,

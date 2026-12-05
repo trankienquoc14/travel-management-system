@@ -181,12 +181,21 @@ const TourAiAssistantModal = ({
     }
   }, [days, destinations, requestData]);
 
-  // Tự động thẩm định khi mở modal
+  // Tự động thẩm định khi mở modal (đợi state tuyến điểm đồng bộ xong ở lượt render kế tiếp)
+  const autoAuditedOpenRef = React.useRef(false);
   useEffect(() => {
-    if (isOpen) {
-      handleRunAudit();
+    if (!isOpen) {
+      autoAuditedOpenRef.current = false;
+      return;
     }
-  }, [isOpen]);
+    if (!autoAuditedOpenRef.current && destinations.length > 0) {
+      autoAuditedOpenRef.current = true;
+      const timer = setTimeout(() => {
+        handleRunAudit();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, destinations.length, departureDestId, selectedDestIds.length]);
 
   // Đối tượng điểm khởi hành
   const activeDepDest = destinations.find(d => String(d.destination_id) === String(departureDestId)) || null;
