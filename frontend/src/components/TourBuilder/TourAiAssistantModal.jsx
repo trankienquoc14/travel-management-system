@@ -604,9 +604,36 @@ const TourAiAssistantModal = ({
                   <strong>🚗 Xe du lịch:</strong> <span style={{ color: '#0369a1', fontWeight: '600' }}>{customTourInfo.transport?.name || 'Theo yêu cầu'}</span>
                 </div>
                 <div>
-                  <strong>📍 Nơi đón:</strong> <span style={{ color: '#0369a1', fontWeight: '600' }}>{customTourInfo.departureLocation || 'Tại điểm hẹn'}</span>
+                  <strong>📍 Nơi đón:</strong> <span style={{ color: '#0369a1', fontWeight: '600' }}>{customTourInfo.departureLocation || 'Tại điểm hẹn'}{customTourInfo.prefs?.departure_time ? ` (${customTourInfo.prefs.departure_time})` : ''}</span>
                 </div>
+                {customTourInfo.prefs?.participantBreakdown && (
+                  <div>
+                    <strong>👥 Đoàn khách:</strong>{' '}
+                    <span style={{ color: '#0369a1', fontWeight: '600' }}>
+                      {[
+                        customTourInfo.prefs.participantBreakdown.adults ? `${customTourInfo.prefs.participantBreakdown.adults} NL` : '',
+                        customTourInfo.prefs.participantBreakdown.children ? `${customTourInfo.prefs.participantBreakdown.children} TE` : '',
+                        customTourInfo.prefs.participantBreakdown.toddlers ? `${customTourInfo.prefs.participantBreakdown.toddlers} TN` : '',
+                        customTourInfo.prefs.participantBreakdown.infants ? `${customTourInfo.prefs.participantBreakdown.infants} EB` : ''
+                      ].filter(Boolean).join(', ') || 'Theo hồ sơ'}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {customTourInfo.prefs?.note && (
+                <div style={{
+                  background: '#ffffff',
+                  border: '1px solid #bae6fd',
+                  borderRadius: '8px',
+                  padding: '7px 10px',
+                  fontSize: '12.5px',
+                  color: '#0f172a',
+                  marginBottom: '10px'
+                }}>
+                  <strong>📝 Ghi chú từ khách:</strong> {customTourInfo.prefs.note}
+                </div>
+              )}
 
               {customTourInfo.places.length > 0 && (
                 <div>
@@ -987,6 +1014,59 @@ const TourAiAssistantModal = ({
                     </div>
                   </div>
                 )}
+
+                {/* NHỊP ĐỘ & TINH CHỈNH RIÊNG CHO TOUR THIẾT KẾ RIÊNG */}
+                {isCustomTourMode && (
+                  <div style={{
+                    marginTop: '12px',
+                    paddingTop: '12px',
+                    borderTop: '1px dashed #93c5fd'
+                  }}>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#1e3a8a', marginBottom: '8px' }}>
+                      🎯 Nhịp Độ & Yêu Cầu Tinh Chỉnh Cho AI (Giữ nguyên dịch vụ khách đã chốt):
+                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                      {['Nhẹ nhàng (Gia đình / Trẻ nhỏ)', 'Cân bằng', 'Khám phá nhiều điểm', 'Ưu tiên nghỉ dưỡng'].map(style => {
+                        const active = selectedStyles.includes(style);
+                        return (
+                          <button
+                            key={style}
+                            type="button"
+                            onClick={() => setSelectedStyles(prev => prev.includes(style) ? prev.filter(s => s !== style) : [...prev, style])}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: '16px',
+                              fontSize: '12px',
+                              fontWeight: active ? '700' : '600',
+                              cursor: 'pointer',
+                              border: active ? '1px solid #0284c7' : '1px solid #cbd5e1',
+                              background: active ? '#0284c7' : '#ffffff',
+                              color: active ? '#ffffff' : '#334155'
+                            }}
+                          >
+                            {active ? '✓ ' : ''}{style}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      type="text"
+                      value={customPrompt}
+                      onChange={(e) => setCustomPrompt(e.target.value)}
+                      placeholder="VD: Ngày 1 đón muộn nên xếp nhẹ nhàng, chừa tối ngày 2 cho đoàn tự do..."
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '9px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '13px',
+                        background: '#ffffff',
+                        color: '#0f172a'
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* TRẠNG THÁI LOADING */}
@@ -1013,7 +1093,7 @@ const TourAiAssistantModal = ({
               {!loading && suggestResult && suggestResult.suggestedDays && (
                 <div>
                   {/* TẠM TÍNH CHI PHÍ & ĐIỂM NHẤN TOUR AI GỢI Ý */}
-                  {!isCustomTourMode && (suggestResult.estimatedSummary || suggestResult.highlights?.length > 0) && (
+                  {(suggestResult.highlights?.length > 0 || (!isCustomTourMode && suggestResult.estimatedSummary)) && (
                     <div style={{
                       background: 'linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)',
                       border: '1px solid #bbf7d0',
@@ -1038,7 +1118,7 @@ const TourAiAssistantModal = ({
                           </div>
                         </div>
                       )}
-                      {suggestResult.estimatedSummary && (
+                      {!isCustomTourMode && suggestResult.estimatedSummary && (
                         <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '12.5px' }}>
                           <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                             <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Vé tham quan ({suggestResult.estimatedSummary.totalPlacesCount} điểm)</span>

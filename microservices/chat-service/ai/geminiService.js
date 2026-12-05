@@ -1945,7 +1945,10 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
       // Tính toán cự ly & thời gian di chuyển ước tính cho các ngày gợi ý
       const dayDistances = suggestedDays.map(d => {
-        const dest = activeDestList.find(x => String(x.destination_id) === String(d.end_destination_id)) || activeDestList[0];
+        const isRet = depDest && d.end_destination_id && String(d.end_destination_id) === String(depDest.destination_id);
+        const dest = (isRet
+          ? activeDestList.find(x => String(x.destination_id) === String(d.start_destination_id))
+          : activeDestList.find(x => String(x.destination_id) === String(d.end_destination_id))) || activeDestList[0];
         const legAnalysis = analyzeDayLegs(d.activities, dest?.destination_name || routeLabel, depDest?.destination_name || '');
         return {
           dayIndex: d.dayIndex,
@@ -1956,13 +1959,96 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
         };
       });
 
+      // Nâng cấp văn phong, khung giờ thực tế theo giờ đón & lưu ý đoàn bằng Gemini AI (giữ nguyên 100% địa điểm & khách sạn đã khóa)
+      const pickupLocationText = clientPrefs?.pickup_location || (depDest ? depDest.destination_name : 'Điểm hẹn');
+      const depTimeText = clientPrefs?.departure_time || '06:00';
+      const custNoteText = clientPrefs?.note || '';
+      const paxInfo = clientPrefs?.participantBreakdown
+        ? `${clientPrefs.participantBreakdown.adults || 0} Người lớn, ${clientPrefs.participantBreakdown.children || 0} Trẻ em, ${clientPrefs.participantBreakdown.toddlers || 0} Trẻ nhỏ, ${clientPrefs.participantBreakdown.infants || 0} Em bé`
+        : '';
+
+      let customTourName = `Tour Riêng: ${routeLabel} ${daysCount}N${Math.max(1, daysCount - 1)}Đ`;
+      let customTourDesc = `Hành trình du lịch thiết kế riêng cho Quý khách theo đúng các điểm tham quan và dịch vụ đã chốt báo giá. Cung đường di chuyển được AI sắp xếp tối ưu, thuận tiện nhất.`;
+      let customHighlights = cleanCustomerPlaces.slice(0, 4).map(p => p.name);
+      let finalCustomDays = suggestedDays;
+
+      const aiCustom = createGeminiClient();
+      if (aiCustom) {
+        try {
+          const customPromptText = `Bạn là Chuyên gia Thiết kế Lịch trình Tour Riêng cao cấp tại TravelVN.
+Hãy hoàn thiện lời văn, gắn khung giờ cụ thể (HH:mm - ...) cho lịch trình khung dưới đây mà TUYỆT ĐỐI GIỮ NGUYÊN toàn bộ place_id, price và accommodation của từng ngày:
+- Tuyến tour: ${routeLabel} (${daysCount} ngày)
+- Điểm đón & Giờ đón khách thật: ${pickupLocationText} lúc ${depTimeText}
+- Cơ cấu đoàn khách: ${paxInfo || 'Theo hồ sơ'}${custNoteText ? `\n- Ghi chú đặc biệt của khách: ${custNoteText}` : ''}${tourStyle ? `\n- Nhịp độ ưu tiên: ${tourStyle}` : ''}${customPrompt ? `\n- Yêu cầu tinh chỉnh từ nhân viên: ${customPrompt}` : ''}
+
+KHUNG LỊCH TRÌNH ĐÃ SẮP XẾP CỰ LY (BẮT BUỘC GIỮ ĐỦ CÁC ĐIỂM ĐÃ CHỐT):
+${JSON.stringify(suggestedDays.map(d => ({ dayIndex: d.dayIndex, start_destination_id: d.start_destination_id, end_destination_id: d.end_destination_id, route_title: d.route_title, activities: d.activities })), null, 2)}
+
+Trả về duy nhất JSON hợp lệ:
+{
+  "tourName": "Tên tour thiết kế riêng hấp dẫn",
+  "tourDescription": "Mô tả 2-3 câu cá nhân hóa theo đoàn khách",
+  "highlights": ["Điểm nhấn 1", "Điểm nhấn 2", "Điểm nhấn 3"],
+  "suggestedDays": [
+    {
+      "dayIndex": 1,
+      "route_title": "Tiêu đề ngày",
+      "activities": [
+        { "type": "...", "name": "HH:mm - Mô tả tự nhiên...", "place_id": null, "price": 0 }
+      ]
+    }
+  ]
+}`;
+          const geminiCustomRes = await callGeminiWithRetry(aiCustom, {
+            model: DEFAULT_MODEL,
+            contents: [{ role: 'user', parts: [{ text: customPromptText }] }],
+            config: { temperature: 0.45 }
+          });
+          const rawJson = (geminiCustomRes.text || '').replace(/```json/g, '').replace(/```/g, '').trim();
+          const parsedCustom = JSON.parse(rawJson);
+          if (parsedCustom && Array.isArray(parsedCustom.suggestedDays) && parsedCustom.suggestedDays.length === suggestedDays.length) {
+            finalCustomDays = suggestedDays.map((baseDay, idx) => {
+              const aiDay = parsedCustom.suggestedDays[idx] || {};
+              const aiActs = Array.isArray(aiDay.activities) && aiDay.activities.length > 0 ? aiDay.activities : baseDay.activities;
+              return {
+                ...baseDay,
+                route_title: aiDay.route_title || baseDay.route_title,
+                activities: aiActs.map(a => ({
+                  type: a.type || 'Tham quan',
+                  name: a.name || '',
+                  place_id: a.place_id || null,
+                  price: Number(a.price || 0)
+                })),
+                accommodation: baseDay.accommodation
+              };
+            });
+            if (parsedCustom.tourName) customTourName = parsedCustom.tourName;
+            if (parsedCustom.tourDescription) customTourDesc = parsedCustom.tourDescription;
+            if (Array.isArray(parsedCustom.highlights) && parsedCustom.highlights.length > 0) customHighlights = parsedCustom.highlights;
+          }
+        } catch (aiCustomErr) {
+          console.warn('Gemini custom tour polish fallback:', aiCustomErr.message);
+        }
+      }
+
       return {
         action: 'suggest',
         isCustomTour: true,
-        tourName: `Tour Riêng: ${routeLabel} ${daysCount}N${Math.max(1, daysCount - 1)}Đ`,
-        tourDescription: `Hành trình du lịch thiết kế riêng cho Quý khách theo đúng các điểm tham quan và dịch vụ đã chốt báo giá. Cung đường di chuyển được AI sắp xếp tối ưu, thuận tiện nhất.`,
-        suggestedDays,
+        tourName: customTourName,
+        tourDescription: customTourDesc,
+        highlights: customHighlights,
+        suggestedDays: finalCustomDays,
         dayDistances
+      };
+    }
+
+    // Nếu là Tour Riêng nhưng khách chưa chọn sẵn điểm tham quan (để công ty tự xếp) -> khóa lại khách sạn đã chốt nếu có
+    let customLockedHotelOverride = null;
+    if (isCustomTour && customerHotel && (customerHotel.name || customerHotel.service_name)) {
+      customLockedHotelOverride = {
+        service_id: customerHotel.service_id || customerHotel.id || null,
+        name: `${customerHotel.name || customerHotel.service_name} (hoặc tương đương)`,
+        price: Number(customerHotel.price || customerHotel.base_cost || 0)
       };
     }
 
@@ -2392,6 +2478,13 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         legs: legAnalysis.legs
       };
     });
+
+    if (customLockedHotelOverride && Array.isArray(suggestedResult?.suggestedDays)) {
+      suggestedResult.suggestedDays = suggestedResult.suggestedDays.map((d, idx) => ({
+        ...d,
+        accommodation: (daysCount > 1 && idx === suggestedResult.suggestedDays.length - 1) ? null : customLockedHotelOverride
+      }));
+    }
 
     // Chọn phương tiện phù hợp (ưu tiên theo AI chọn hoặc phần tử đầu tiên khớp ngân sách)
     let chosenTransport = null;
