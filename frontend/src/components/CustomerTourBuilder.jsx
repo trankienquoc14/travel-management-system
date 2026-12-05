@@ -25,6 +25,8 @@ const CustomerTourBuilder = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const aiDraftAppliedRef = useRef(false);
+    const isSubmittingRef = useRef(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [user, setUser] = useState(null);
     const roleId = Number(localStorage.getItem('roleId')) || JSON.parse(localStorage.getItem('user'))?.role_id;
 
@@ -886,6 +888,7 @@ const CustomerTourBuilder = () => {
     };
 
     const handleSubmit = async () => {
+        if (isSubmittingRef.current) return;
         try {
             const token = localStorage.getItem('token');
             if (!token) {
@@ -988,6 +991,9 @@ const CustomerTourBuilder = () => {
                 }
             };
 
+            isSubmittingRef.current = true;
+            setIsSubmitting(true);
+
             const res = await axios.post('http://localhost:5000/api/custom-tours/request', payload, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -997,6 +1003,9 @@ const CustomerTourBuilder = () => {
         } catch (error) {
             console.error('Lỗi khi gửi yêu cầu tour:', error);
             alert(error.response?.data?.message || error.message || "Không thể gửi yêu cầu");
+        } finally {
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
         }
     };
 
@@ -1881,7 +1890,14 @@ const CustomerTourBuilder = () => {
                         {currentStep < totalSteps ? (
                             <button className="btn-next-modern" onClick={nextStep}>Tiếp tục <FiChevronRight /></button>
                         ) : (
-                            <button className="btn-submit-modern" onClick={handleSubmit}>Hoàn Tất & Gửi Yêu Cầu</button>
+                            <button
+                                className="btn-submit-modern"
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                style={isSubmitting ? { opacity: 0.7, cursor: 'not-allowed' } : undefined}
+                            >
+                                {isSubmitting ? 'Đang gửi yêu cầu...' : 'Hoàn Tất & Gửi Yêu Cầu'}
+                            </button>
                         )}
                     </div>
                 </div>
