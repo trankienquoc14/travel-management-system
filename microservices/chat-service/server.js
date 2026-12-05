@@ -36,22 +36,27 @@ if (!fs.existsSync(uploadsDir)) {
 }
 app.use('/uploads/chat', express.static(uploadsDir));
 
-// Cấu hình Multer upload
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadsDir);
-  },
-  filename: function (req, file, cb) {
-    const ext = path.extname(file.originalname);
-    const baseName = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, `${baseName}_${uniqueSuffix}${ext || ''}`);
-  }
-});
+// Cấu hình Multer upload (lưu buffer vào MySQL để không mất file khi deploy/restart trên cloud)
 const upload = multer({
-  storage: storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 } // 25MB max
 });
+
+let attachmentsTableReady = false;
+async function ensureAttachmentsTable() {
+  if (attachmentsTableReady) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS chat_attachments (
+      attachment_id INT AUTO_INCREMENT PRIMARY KEY,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(150) NOT NULL,
+      file_size INT NOT NULL,
+      file_data LONGBLOB NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  attachmentsTableReady = true;
+}
 
 // Database pool
 const pool = mysql.createPool({
@@ -363,15 +368,17 @@ app.post('/api/chat/conversations/:id/read', async (req, res) => {
   }
 });
 
-// 5. Upload tệp đa phương tiện (Ảnh, File tài liệu, File ghi âm voice)
-app.post('/api/chat/upload', upload.single('file'), (req, res) => {
+// 5. Upload tệp đa phương tiện (Ảnh, File tài liệu, File ghi âm voice) - Lưu DB bền vững
+app.post('/api/chat/upload', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'Vui lòng chọn tệp để tải lên' });
     }
 
-    const mime = req.file.mimetype || '';
-    const originalName = req.file.originalname || '';
+    await ensureAttachmentsTable();
+
+    const mime = req.file.mimetype || 'application/octet-stream';
+    const originalName = Buffer.from(req.file.originalname || 'file', 'latin1').toString('utf8');
     let messageType = 'file';
 
     if (mime.startsWith('image/')) {
@@ -387,19 +394,51 @@ app.post('/api/chat/upload', upload.single('file'), (req, res) => {
       messageType = 'audio';
     }
 
-    // URL file phục vụ qua cổng gateway 5000 (hoặc port 5005)
-    const fileUrl = `http://localhost:5000/uploads/chat/${req.file.filename}`;
+    const [insertRes] = await pool.query(
+      'INSERT INTO chat_attachments (file_name, mime_type, file_size, file_data) VALUES (?, ?, ?, ?)',
+      [originalName, mime, req.file.size, req.file.buffer]
+    );
+    const attachmentId = insertRes.insertId;
+
+    const forwardedProto = (req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const protocol = forwardedProto || req.protocol || 'http';
+    const host = (req.headers['x-forwarded-host'] || req.get('host') || 'localhost:5005').split(',')[0].trim();
+    const publicBaseUrl = (process.env.PUBLIC_GATEWAY_URL || `${protocol}://${host}`).replace(/\/+$/, '');
+    const fileUrl = `${publicBaseUrl}/api/chat/files/${attachmentId}`;
 
     res.json({
       success: true,
       fileUrl,
-      fileName: req.file.originalname,
+      fileName: originalName,
       fileSize: req.file.size,
       messageType
     });
   } catch (error) {
     console.error('Error uploading file:', error);
     res.status(500).json({ success: false, message: 'Lỗi upload tệp', error: error.message });
+  }
+});
+
+// 5.1 Phục vụ tải/xem tệp đính kèm từ DB
+app.get('/api/chat/files/:id', async (req, res) => {
+  try {
+    await ensureAttachmentsTable();
+    const [rows] = await pool.query(
+      'SELECT file_name, mime_type, file_size, file_data FROM chat_attachments WHERE attachment_id = ?',
+      [req.params.id]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tệp đính kèm' });
+    }
+    const file = rows[0];
+    res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
+    res.setHeader('Content-Length', file.file_size || Buffer.byteLength(file.file_data));
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.file_name || 'attachment')}`);
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.send(file.file_data);
+  } catch (error) {
+    console.error('Error serving chat file:', error);
+    res.status(500).json({ success: false, message: 'Lỗi tải tệp đính kèm' });
   }
 });
 
