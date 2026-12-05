@@ -44,6 +44,10 @@ const GEMINI_TOOL_DECLARATIONS = [
         region: {
           type: Type.STRING,
           description: 'Vùng miền: north (miền Bắc), central (miền Trung), highland (Tây Nguyên), south (miền Nam/miền Tây), beach (biển/đảo).'
+        },
+        onlyPromo: {
+          type: Type.BOOLEAN,
+          description: 'Đặt true khi khách hỏi về tour đang giảm giá, ưu đãi, khuyến mãi (hệ thống tự động giảm 10% cho đợt khởi hành mở bán còn chỗ cách hôm nay 30-45 ngày).'
         }
       }
     }
@@ -159,9 +163,13 @@ function expandDestinationKeywords(rawQuery) {
 }
 
 async function searchTours(pool, args = {}) {
-  const { destination, keyword, maxPrice, minPrice, minDays, maxDays, region, isFar, isNear, isCheapSort } = args;
+  const { destination, keyword, maxPrice, minPrice, minDays, maxDays, region, isFar, isNear, isCheapSort, onlyPromo } = args;
   const where = [`t.status = 'Active'`, `(t.is_custom IS NULL OR t.is_custom = 0)`];
   const params = [];
+
+  if (onlyPromo) {
+    where.push(`EXISTS (SELECT 1 FROM departures dp WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0 AND DATEDIFF(dp.departure_date, CURDATE()) BETWEEN 30 AND 45)`);
+  }
 
   if (destination && String(destination).trim()) {
     const terms = expandDestinationKeywords(destination);
@@ -243,7 +251,20 @@ async function searchTours(pool, args = {}) {
         ORDER BY d.departure_date ASC
         LIMIT 1
       ) AS next_departure_slots,
-      COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots
+      COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM departures dp
+        WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
+          AND DATEDIFF(dp.departure_date, CURDATE()) BETWEEN 30 AND 45
+      ) THEN 10 ELSE 0 END AS promo_discount_percent,
+      (
+        SELECT dp.departure_date
+        FROM departures dp
+        WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
+          AND DATEDIFF(dp.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ORDER BY dp.departure_date ASC
+        LIMIT 1
+      ) AS promo_departure_date
     FROM tours t
     LEFT JOIN departures d ON t.tour_id = d.tour_id
     WHERE ${where.join(' AND ')}
@@ -292,7 +313,20 @@ async function searchTours(pool, args = {}) {
             ORDER BY d.departure_date ASC
             LIMIT 1
           ) AS next_departure_slots,
-          COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots
+          COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM departures dp
+        WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
+          AND DATEDIFF(dp.departure_date, CURDATE()) BETWEEN 30 AND 45
+      ) THEN 10 ELSE 0 END AS promo_discount_percent,
+      (
+        SELECT dp.departure_date
+        FROM departures dp
+        WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
+          AND DATEDIFF(dp.departure_date, CURDATE()) BETWEEN 30 AND 45
+        ORDER BY dp.departure_date ASC
+        LIMIT 1
+      ) AS promo_departure_date
         FROM tours t
         LEFT JOIN departures d ON t.tour_id = d.tour_id
         WHERE ${altWhere.join(' AND ')}
@@ -323,18 +357,26 @@ async function searchTours(pool, args = {}) {
 
   return {
     count: rows.length,
-    tours: rows.map((r) => ({
-      tour_id: r.tour_id,
-      tour_name: r.tour_name,
-      destination: r.destination,
-      duration_days: r.duration_days,
-      base_price_vnd: Number(r.base_price || 0),
-      short_description: r.short_description,
-      next_departure_date: formatDateVi(r.next_departure_date),
-      next_departure_slots: Number(r.next_departure_slots || 0),
-      total_available_slots: Number(r.total_available_slots || 0),
-      detail_path: `/tour/${r.tour_id}`
-    })),
+    tours: rows.map((r) => {
+      const baseVnd = Number(r.base_price || 0);
+      const promoPct = Number(r.promo_discount_percent || 0);
+      const discountedVnd = promoPct > 0 ? Math.round(baseVnd * (1 - promoPct / 100)) : baseVnd;
+      return {
+        tour_id: r.tour_id,
+        tour_name: r.tour_name,
+        destination: r.destination,
+        duration_days: r.duration_days,
+        base_price_vnd: baseVnd,
+        promo_discount_percent: promoPct,
+        discounted_price_vnd: discountedVnd,
+        promo_departure_date: formatDateVi(r.promo_departure_date),
+        short_description: r.short_description,
+        next_departure_date: formatDateVi(r.next_departure_date),
+        next_departure_slots: Number(r.next_departure_slots || 0),
+        total_available_slots: Number(r.total_available_slots || 0),
+        detail_path: `/tour/${r.tour_id}`
+      };
+    }),
     suggestedAlternatives,
     minPriceInDb
   };
