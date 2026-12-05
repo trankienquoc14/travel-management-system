@@ -569,7 +569,13 @@ const CustomerTourBuilder = () => {
     };
 
     const handleDestinationChange = async (destName, options = {}) => {
-        const { preservePreferences = false, overrideActivities = null, overrideNote = null } = options;
+        const {
+            preservePreferences = false,
+            overrideActivities = null,
+            overrideNote = null,
+            overrideHotelMode = null,
+            overrideHotelCategory = 'all'
+        } = options;
         setFormData(prev => ({ ...prev, destination: destName }));
         const selectedDest = destinationList.find(d => d.destination_name === destName);
         
@@ -645,9 +651,31 @@ const CustomerTourBuilder = () => {
                     const filteredActs = Array.isArray(overrideActivities)
                         ? overrideActivities.filter(id => validPlaceIds.has(id))
                         : [];
+
+                    let pickedHotelId = '';
+                    const wantSelectHotel = overrideHotelMode === 'select' || (!overrideHotelMode && hotelMode === 'select');
+                    if (wantSelectHotel) {
+                        if (loadedHotels.length > 0) {
+                            const cat = overrideHotelCategory || 'all';
+                            const catMatches = loadedHotels.filter(h => {
+                                const name = ((h.service_name || '') + ' ' + (h.partner_name || '')).toLowerCase();
+                                const isLux = name.includes('resort') || name.includes('villa') || name.includes('luxury') || name.includes('5 sao') || name.includes('marriott') || name.includes('vinpearl');
+                                if (cat === 'luxury') return isLux;
+                                if (cat === 'standard') return !isLux;
+                                return true;
+                            });
+                            const chosen = (catMatches.length > 0 ? catMatches : loadedHotels)[0];
+                            if (chosen?.partner_service_id) {
+                                pickedHotelId = String(chosen.partner_service_id);
+                            }
+                        } else {
+                            setHotelMode('company');
+                        }
+                    }
+
                     setPreferences(prev => ({
                         ...prev,
-                        hotel: '',
+                        hotel: pickedHotelId || (overrideHotelMode === 'self' || overrideHotelMode === 'company' ? '' : prev.hotel),
                         transport: '',
                         activities: filteredActs.length > 0 ? filteredActs : prev.activities,
                         note: overrideNote ? overrideNote : prev.note
@@ -708,7 +736,9 @@ const CustomerTourBuilder = () => {
             loadedTransportsForDest = await handleDestinationChange(targetDestName, {
                 preservePreferences: true,
                 overrideActivities: draft.activities,
-                overrideNote: finalNote
+                overrideNote: finalNote,
+                overrideHotelMode: draft.hotelMode,
+                overrideHotelCategory: draft.hotelCategory || 'all'
             });
         } else if (finalNote) {
             setPreferences(prev => ({ ...prev, note: finalNote }));

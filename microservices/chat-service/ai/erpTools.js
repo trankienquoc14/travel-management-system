@@ -687,30 +687,39 @@ async function prepareCustomTourDraft(pool, args = {}) {
     }
   }
 
-  // 2. Khớp các điểm tham quan với bảng places của tỉnh đó
+  // 2. Khớp các điểm tham quan với bảng places của tỉnh đó (hoặc tự gợi ý nếu khách chưa nêu tên cụ thể)
   const matchedPlaceIds = [];
   const matchedPlaceNames = [];
   const unmatchedActivities = [];
   const rawActivities = Array.isArray(args.activityKeywords) ? args.activityKeywords : [];
-  if (matchedDestinationId && rawActivities.length > 0) {
+  if (matchedDestinationId) {
     const [placeRows] = await pool.query(
-      `SELECT place_id, name FROM places WHERE destination_id = ?`,
+      `SELECT place_id, name FROM places WHERE destination_id = ? ORDER BY place_id ASC`,
       [matchedDestinationId]
     );
-    for (const act of rawActivities) {
-      const actNorm = norm(act);
-      if (!actNorm) continue;
-      const foundPlace = (placeRows || []).find((p) => {
-        const pn = norm(p.name);
-        return pn.includes(actNorm) || actNorm.includes(pn);
-      });
-      if (foundPlace) {
-        if (!matchedPlaceIds.includes(foundPlace.place_id)) {
-          matchedPlaceIds.push(foundPlace.place_id);
-          matchedPlaceNames.push(foundPlace.name);
+    if (rawActivities.length > 0) {
+      for (const act of rawActivities) {
+        const actNorm = norm(act);
+        if (!actNorm) continue;
+        const foundPlace = (placeRows || []).find((p) => {
+          const pn = norm(p.name);
+          return pn.includes(actNorm) || actNorm.includes(pn);
+        });
+        if (foundPlace) {
+          if (!matchedPlaceIds.includes(foundPlace.place_id)) {
+            matchedPlaceIds.push(foundPlace.place_id);
+            matchedPlaceNames.push(foundPlace.name);
+          }
+        } else {
+          unmatchedActivities.push(String(act).trim());
         }
-      } else {
-        unmatchedActivities.push(String(act).trim());
+      }
+    }
+    if (matchedPlaceIds.length === 0 && placeRows && placeRows.length > 0) {
+      const targetLimit = Math.min(5, Math.max(2, (Number(args.duration_days) || 3) + 1));
+      for (const p of placeRows.slice(0, targetLimit)) {
+        matchedPlaceIds.push(p.place_id);
+        matchedPlaceNames.push(p.name);
       }
     }
   } else if (rawActivities.length > 0) {
@@ -763,11 +772,26 @@ async function prepareCustomTourDraft(pool, args = {}) {
     budgetPerPax = String(Math.round(rawBudget));
   }
 
-  // 5. Chuẩn hóa các mode dịch vụ hợp lệ
+  // 5. Chuẩn hóa giờ khởi hành & các mode dịch vụ hợp lệ
+  let cleanTime = '';
+  if (args.departure_time && String(args.departure_time).trim()) {
+    const timeMatch = String(args.departure_time).trim().match(/(\d{1,2})\s*[:hHgG]\s*(\d{0,2})/);
+    if (timeMatch) {
+      const hh = Math.min(23, Math.max(0, Number(timeMatch[1])));
+      const mm = Math.min(59, Math.max(0, Number(timeMatch[2] || 0)));
+      cleanTime = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+  }
+  if (!cleanTime) {
+    cleanTime = args.transportCategory === 'flight' ? '07:30' : '06:00';
+  }
+
   const validHotelModes = ['self', 'company', 'select'];
-  const hotelMode = validHotelModes.includes(args.hotelMode) ? args.hotelMode : '';
+  const hotelMode = validHotelModes.includes(args.hotelMode)
+    ? args.hotelMode
+    : ((durationDays && durationDays <= 1) ? 'company' : 'select');
   const validHotelCats = ['all', 'standard', 'luxury'];
-  const hotelCategory = validHotelCats.includes(args.hotelCategory) ? args.hotelCategory : '';
+  const hotelCategory = validHotelCats.includes(args.hotelCategory) ? args.hotelCategory : 'all';
 
   const validTransportModes = ['company', 'select', 'custom'];
   const transportMode = validTransportModes.includes(args.transportMode)
@@ -789,7 +813,7 @@ async function prepareCustomTourDraft(pool, args = {}) {
     destination: matchedDestination,
     pickup_location: args.pickup_location ? String(args.pickup_location).trim() : '',
     departure_date: cleanDate,
-    departure_time: args.departure_time ? String(args.departure_time).trim() : '',
+    departure_time: cleanTime,
     duration_days: durationDays,
     budget_estimate: budgetPerPax,
     participants: { adults, children, toddlers, infants },
