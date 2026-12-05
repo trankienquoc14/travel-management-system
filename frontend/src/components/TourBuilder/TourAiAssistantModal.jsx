@@ -25,7 +25,8 @@ const TourAiAssistantModal = ({
   tourName = '',
   setTourName,
   tourDescription = '',
-  setTourDescription
+  setTourDescription,
+  onApplyAiTourMeta
 }) => {
   const [activeTab, setActiveTab] = useState('suggest'); // 'suggest' | 'audit'
   const [loading, setLoading] = useState(false);
@@ -357,6 +358,25 @@ const TourAiAssistantModal = ({
     }
     if (suggestResult.tourDescription && setTourDescription && !tourDescription) {
       setTourDescription(suggestResult.tourDescription);
+    }
+
+    if (typeof onApplyAiTourMeta === 'function') {
+      const FORM_CATEGORIES = ['Nghỉ dưỡng', 'Khám phá', 'Văn hóa', 'Lễ Tết', 'Mạo hiểm', 'Biển đảo', 'Gia đình'];
+      const destText = activeDestObjects.map(d => d.destination_name).join(' - ');
+      const matchedCats = FORM_CATEGORIES.filter(cat => selectedStyles.includes(cat));
+      if (matchedCats.length === 0) {
+        if (/(phú quốc|nha trang|vũng tàu|đà nẵng|quy nhơn|phan thiết|hạ long|côn đảo|hồ tràm)/i.test(destText)) {
+          matchedCats.push('Biển đảo');
+        }
+        matchedCats.push('Khám phá');
+      }
+      onApplyAiTourMeta({
+        tourName: suggestResult.tourName || '',
+        tourDescription: suggestResult.tourDescription || '',
+        destination: destText,
+        highlights: Array.isArray(suggestResult.highlights) ? suggestResult.highlights.join('\n') : '',
+        categories: matchedCats
+      });
     }
 
     setApplySuccess(true);

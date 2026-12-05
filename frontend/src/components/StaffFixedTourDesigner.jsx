@@ -1675,6 +1675,18 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
                             setDayImagePreviews={setDayImagePreviews}
                             costConfig={costConfig}
                             setCostConfig={setCostConfig}
+                            onApplyAiTourMeta={({ tourName, tourDescription, destination, highlights, categories }) => {
+                                setFormData(prev => ({
+                                    ...prev,
+                                    tour_name: prev.tour_name || tourName || '',
+                                    description: prev.description || tourDescription || '',
+                                    destination: prev.destination || destination || '',
+                                    highlights: prev.highlights || highlights || '',
+                                    categories: (prev.categories && prev.categories.length > 0)
+                                        ? prev.categories
+                                        : (Array.isArray(categories) ? categories : [])
+                                }));
+                            }}
                         />
 
                 {/* Costing */}

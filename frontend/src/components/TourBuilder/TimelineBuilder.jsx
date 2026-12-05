@@ -6,7 +6,7 @@ import DayCard from './DayCard';
 import TourAiAssistantModal from './TourAiAssistantModal';
 import { formatVehicleDisplayName } from '../../utils/vehicleDisplayHelper';
 
-const TimelineBuilder = ({ days, setDays, destinations, allServices, dayImages, setDayImages, dayImagePreviews, setDayImagePreviews, costConfig, setCostConfig, requestData, tourName, setTourName, tourDescription, setTourDescription }) => {
+const TimelineBuilder = ({ days, setDays, destinations, allServices, dayImages, setDayImages, dayImagePreviews, setDayImagePreviews, costConfig, setCostConfig, requestData, tourName, setTourName, tourDescription, setTourDescription, onApplyAiTourMeta }) => {
     const [showAiModal, setShowAiModal] = useState(false);
     const [allPlaces, setAllPlaces] = useState([]);
 
@@ -418,6 +418,7 @@ const TimelineBuilder = ({ days, setDays, destinations, allServices, dayImages, 
                     setTourName={setTourName}
                     tourDescription={tourDescription}
                     setTourDescription={setTourDescription}
+                    onApplyAiTourMeta={onApplyAiTourMeta}
                 />
             )}
         </div>
