@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const mysql = require('../node_modules/mysql2/promise');
 const jwt = require('../node_modules/jsonwebtoken');
-const { askAI, askAIStream, isUsableGeminiKey, copilotTourDesign, probeGeminiHealth } = require('./ai/geminiService');
+const { askAI, askAIStream, isUsableGeminiKey, copilotTourDesign, probeGeminiHealth, parseCustomTourDraftFromText } = require('./ai/geminiService');
 const {
   validateQuestion,
   checkRateLimit,
@@ -534,6 +534,20 @@ app.post('/api/chat/ai/tour-copilot', async (req, res) => {
   }
 });
 
+app.post('/api/chat/ai/parse-tour-draft', async (req, res) => {
+  try {
+    const { prompt } = req.body || {};
+    if (!prompt || String(prompt).trim().length < 3) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập mô tả nhu cầu tour của bạn.' });
+    }
+    const result = await parseCustomTourDraftFromText(pool, String(prompt).trim());
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Error in parse-tour-draft:', error);
+    return res.status(500).json({ success: false, message: 'Không thể phân tích nhu cầu tour lúc này.' });
+  }
+});
+
 app.post('/api/chat/ai/ask', async (req, res) => {
   const startedAt = Date.now();
   const authUser = extractAuthUser(req);
@@ -667,6 +681,7 @@ app.post('/api/chat/ai/stream', async (req, res) => {
     sendEvent('done', {
       suggestions: result.suggestions || [],
       handoffSuggested: Boolean(result.handoffSuggested),
+      customTourDraft: result.customTourDraft || null,
       mode: result.mode,
       toolsUsed: result.toolsUsed || []
     });

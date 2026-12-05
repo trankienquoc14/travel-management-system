@@ -115,6 +115,93 @@ const GEMINI_TOOL_DECLARATIONS = [
         }
       }
     }
+  },
+  {
+    name: 'prepareCustomTourDraft',
+    description:
+      'Trích xuất và chuẩn hóa toàn bộ nhu cầu thiết kế tour riêng của khách hàng để tự động điền sẵn vào form Thiết kế Tour (/build-tour). KHÔNG tự ý gửi đơn. Gọi tool này bất cứ khi nào khách muốn thiết kế tour riêng, lên lịch trình theo yêu cầu hoặc nhờ điền sẵn yêu cầu thiết kế tour.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        destination: {
+          type: Type.STRING,
+          description: 'Tỉnh/thành phố điểm đến (ví dụ: Đà Lạt, Phú Quốc, Nha Trang, Đà Nẵng, Huế, Hội An, Cần Thơ, Vũng Tàu...).'
+        },
+        pickup_location: {
+          type: Type.STRING,
+          description: 'Điểm đón khách (ví dụ: TP.HCM, Hà Nội, Đà Nẵng, Cần Thơ, hoặc địa chỉ cụ thể).'
+        },
+        departure_date: {
+          type: Type.STRING,
+          description: 'Ngày khởi hành dự kiến dạng YYYY-MM-DD (phải cách ngày hiện tại tối thiểu 10 ngày).'
+        },
+        departure_time: {
+          type: Type.STRING,
+          description: 'Giờ khởi hành dự kiến dạng HH:MM (ví dụ: 06:00, 07:30).'
+        },
+        duration_days: {
+          type: Type.INTEGER,
+          description: 'Số ngày đi tour (ví dụ: 3N2Đ -> 3, 2N1Đ -> 2).'
+        },
+        adults: {
+          type: Type.INTEGER,
+          description: 'Số người lớn (>= 12 tuổi). Mặc định 1 nếu không rõ.'
+        },
+        children: {
+          type: Type.INTEGER,
+          description: 'Số trẻ em (5-11 tuổi).'
+        },
+        toddlers: {
+          type: Type.INTEGER,
+          description: 'Số trẻ nhỏ (2-4 tuổi).'
+        },
+        infants: {
+          type: Type.INTEGER,
+          description: 'Số em bé (< 2 tuổi).'
+        },
+        budget_estimate: {
+          type: Type.NUMBER,
+          description: 'Ngân sách dự kiến bằng VNĐ (số nguyên, ví dụ 4000000).'
+        },
+        budgetIsGroupTotal: {
+          type: Type.BOOLEAN,
+          description: 'Đặt true nếu số tiền khách nêu là tổng chi phí cho CẢ ĐOÀN; đặt false nếu là ngân sách mỗi khách.'
+        },
+        hotelMode: {
+          type: Type.STRING,
+          description: 'Chế độ lưu trú: company (nhờ công ty gợi ý), select (chọn cụ thể), self (khách tự túc).'
+        },
+        hotelCategory: {
+          type: Type.STRING,
+          description: 'Phân khúc khách sạn: all, standard (tiêu chuẩn 2-3 sao), luxury (cao cấp 4-5 sao/resort).'
+        },
+        transportMode: {
+          type: Type.STRING,
+          description: 'Chế độ phương tiện: company (theo đề xuất công ty), select (chọn loại xe/máy bay), custom (yêu cầu riêng).'
+        },
+        transportCategory: {
+          type: Type.STRING,
+          description: 'Nhóm phương tiện: standard (xe du lịch tiêu chuẩn), limousine (xe Limousine/VIP), flight (máy bay).'
+        },
+        guideMode: {
+          type: Type.STRING,
+          description: 'Hướng dẫn viên: company (công ty bố trí), self (tự túc).'
+        },
+        mealMode: {
+          type: Type.STRING,
+          description: 'Ăn uống: company (công ty lo theo lịch trình), self (tự túc).'
+        },
+        activityKeywords: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'Danh sách tên các điểm tham quan, hoạt động khách muốn đi (ví dụ: ["Bà Nà Hills", "Chùa Linh Ứng"]).'
+        },
+        note: {
+          type: Type.STRING,
+          description: 'Ghi chú hoặc yêu cầu đặc biệt khác của khách hàng.'
+        }
+      }
+    }
   }
 ];
 
@@ -573,6 +660,167 @@ async function getMyBookings(pool, args = {}, context = {}) {
   };
 }
 
+async function prepareCustomTourDraft(pool, args = {}) {
+  const norm = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .trim();
+
+  // 1. Khớp điểm đến với bảng destinations
+  let matchedDestination = '';
+  let matchedDestinationId = null;
+  if (args.destination && String(args.destination).trim()) {
+    const [destRows] = await pool.query(`SELECT destination_id, destination_name FROM destinations`);
+    const expanded = expandDestinationKeywords(args.destination).map(norm);
+    const rawNorm = norm(args.destination);
+    const found = (destRows || []).find((d) => {
+      const dn = norm(d.destination_name);
+      return dn === rawNorm || expanded.some((k) => dn.includes(k) || k.includes(dn));
+    });
+    if (found) {
+      matchedDestination = found.destination_name;
+      matchedDestinationId = found.destination_id;
+    }
+  }
+
+  // 2. Khớp các điểm tham quan với bảng places của tỉnh đó
+  const matchedPlaceIds = [];
+  const matchedPlaceNames = [];
+  const unmatchedActivities = [];
+  const rawActivities = Array.isArray(args.activityKeywords) ? args.activityKeywords : [];
+  if (matchedDestinationId && rawActivities.length > 0) {
+    const [placeRows] = await pool.query(
+      `SELECT place_id, name FROM places WHERE destination_id = ?`,
+      [matchedDestinationId]
+    );
+    for (const act of rawActivities) {
+      const actNorm = norm(act);
+      if (!actNorm) continue;
+      const foundPlace = (placeRows || []).find((p) => {
+        const pn = norm(p.name);
+        return pn.includes(actNorm) || actNorm.includes(pn);
+      });
+      if (foundPlace) {
+        if (!matchedPlaceIds.includes(foundPlace.place_id)) {
+          matchedPlaceIds.push(foundPlace.place_id);
+          matchedPlaceNames.push(foundPlace.name);
+        }
+      } else {
+        unmatchedActivities.push(String(act).trim());
+      }
+    }
+  } else if (rawActivities.length > 0) {
+    unmatchedActivities.push(...rawActivities.map((a) => String(a).trim()).filter(Boolean));
+  }
+
+  // 3. Kiểm tra & chuẩn hóa ngày khởi hành (>= 10 ngày tính từ hôm nay VN)
+  let cleanDate = '';
+  let dateWarning = '';
+  const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  todayVN.setHours(0, 0, 0, 0);
+  const minValidDate = new Date(todayVN.getTime() + 10 * 86400000);
+  const minValidDateStr = `${minValidDate.getFullYear()}-${String(minValidDate.getMonth() + 1).padStart(2, '0')}-${String(minValidDate.getDate()).padStart(2, '0')}`;
+
+  if (args.departure_date && String(args.departure_date).trim()) {
+    let rawDate = String(args.departure_date).trim().split('T')[0];
+    const dmy = rawDate.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dmy) {
+      rawDate = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    }
+    const ymd = rawDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (ymd) {
+      const parsed = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      parsed.setHours(0, 0, 0, 0);
+      if (!Number.isNaN(parsed.getTime())) {
+        const diffDays = Math.ceil((parsed.getTime() - todayVN.getTime()) / 86400000);
+        if (diffDays < 10) {
+          dateWarning = `Ngày khởi hành (${rawDate}) chỉ còn ${diffDays} ngày. Tour thiết kế riêng yêu cầu đặt trước tối thiểu 10 ngày (từ ${minValidDateStr} trở đi).`;
+        } else {
+          cleanDate = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+        }
+      }
+    }
+  }
+
+  // 4. Chuẩn hóa số khách & ngân sách
+  const adults = Math.max(1, Math.round(Number(args.adults || 1)));
+  const children = Math.max(0, Math.round(Number(args.children || 0)));
+  const toddlers = Math.max(0, Math.round(Number(args.toddlers || 0)));
+  const infants = Math.max(0, Math.round(Number(args.infants || 0)));
+  const durationDays = args.duration_days ? Math.min(15, Math.max(1, Math.round(Number(args.duration_days)))) : null;
+
+  let budgetPerPax = '';
+  if (args.budget_estimate !== undefined && args.budget_estimate !== null && Number(args.budget_estimate) > 0) {
+    let rawBudget = Number(args.budget_estimate);
+    if (args.budgetIsGroupTotal) {
+      const payingPax = Math.max(1, adults + children + toddlers);
+      rawBudget = Math.round(rawBudget / payingPax);
+    }
+    budgetPerPax = String(Math.round(rawBudget));
+  }
+
+  // 5. Chuẩn hóa các mode dịch vụ hợp lệ
+  const validHotelModes = ['self', 'company', 'select'];
+  const hotelMode = validHotelModes.includes(args.hotelMode) ? args.hotelMode : '';
+  const validHotelCats = ['all', 'standard', 'luxury'];
+  const hotelCategory = validHotelCats.includes(args.hotelCategory) ? args.hotelCategory : '';
+
+  const validTransportModes = ['company', 'select', 'custom'];
+  const transportMode = validTransportModes.includes(args.transportMode)
+    ? args.transportMode
+    : (args.transportCategory ? 'select' : '');
+  const validTransportCats = ['standard', 'limousine', 'flight'];
+  const transportCategory = validTransportCats.includes(args.transportCategory) ? args.transportCategory : '';
+
+  const guideMode = ['self', 'company'].includes(args.guideMode) ? args.guideMode : '';
+  const mealMode = ['self', 'company'].includes(args.mealMode) ? args.mealMode : '';
+
+  const noteParts = [];
+  if (args.note && String(args.note).trim()) noteParts.push(String(args.note).trim());
+  if (unmatchedActivities.length > 0) {
+    noteParts.push(`Điểm tham quan / hoạt động mong muốn thêm: ${unmatchedActivities.join(', ')}`);
+  }
+
+  const draft = {
+    destination: matchedDestination,
+    pickup_location: args.pickup_location ? String(args.pickup_location).trim() : '',
+    departure_date: cleanDate,
+    departure_time: args.departure_time ? String(args.departure_time).trim() : '',
+    duration_days: durationDays,
+    budget_estimate: budgetPerPax,
+    participants: { adults, children, toddlers, infants },
+    hotelMode,
+    hotelCategory,
+    transportMode,
+    transportCategory,
+    guideMode,
+    mealMode,
+    activities: matchedPlaceIds,
+    matchedPlaceNames,
+    note: noteParts.join('\n'),
+    dateWarning,
+    minValidDateStr
+  };
+
+  const missingFields = [];
+  if (!draft.destination) missingFields.push('Điểm đến');
+  if (!draft.pickup_location) missingFields.push('Điểm đón khách');
+  if (!draft.departure_date) missingFields.push('Ngày khởi hành (>= 10 ngày)');
+  if (!draft.budget_estimate) missingFields.push('Ngân sách ước tính / khách');
+
+  return {
+    success: true,
+    isCustomTourDraft: true,
+    draft,
+    missingFields,
+    dateWarning
+  };
+}
+
 async function executeErpTool(pool, toolName, args, context) {
   switch (toolName) {
     case 'searchTours':
@@ -585,6 +833,8 @@ async function executeErpTool(pool, toolName, args, context) {
       return listAvailableVehicles(pool, args);
     case 'getMyBookings':
       return getMyBookings(pool, args, context);
+    case 'prepareCustomTourDraft':
+      return prepareCustomTourDraft(pool, args);
     default:
       return { error: `Unknown tool: ${toolName}` };
   }
@@ -592,5 +842,6 @@ async function executeErpTool(pool, toolName, args, context) {
 
 module.exports = {
   GEMINI_TOOL_DECLARATIONS,
-  executeErpTool
+  executeErpTool,
+  prepareCustomTourDraft
 };

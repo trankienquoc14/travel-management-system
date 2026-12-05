@@ -10,7 +10,7 @@ try {
   console.warn('⚠️ [@google/genai] chưa được cài đặt, Chatbot sẽ dùng deterministic fallback.');
 }
 const { KNOWLEDGE_CHUNKS, retrieveKnowledge, normalizeVi } = require('./knowledgeBase');
-const { GEMINI_TOOL_DECLARATIONS, executeErpTool } = require('./erpTools');
+const { GEMINI_TOOL_DECLARATIONS, executeErpTool, prepareCustomTourDraft } = require('./erpTools');
 const { processAIQuery: legacyBotQuery } = require('../aiBotEngine');
 const { analyzeDayLegs, getPlaceCoordinates, calculateRouteDistance, sortPlacesByProximity } = require('./placesCoordinates');
 
@@ -45,6 +45,7 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Khi khách hỏi lịch khởi hành, ngày đi/ngày về, kiểm tra số chỗ còn trống (available slots) -> BẮT BUỘC gọi getTourDeparturesAndSlots.
    - Khi khách hỏi về đội xe, dòng xe du lịch, số chỗ ngồi (4, 7, 16, 29, 45 chỗ) -> Gọi listAvailableVehicles.
    - Khi khách hỏi về đơn đặt tour của CHÍNH HỌ -> Gọi getMyBookings nếu có quyền xác thực; nếu chưa đăng nhập, hướng dẫn khách đăng nhập tài khoản.
+   - KHI KHÁCH MUỐN THIẾT KẾ TOUR RIÊNG / LÊN LỊCH TRÌNH THEO YÊU CẦU / NHỜ ĐIỀN SẴN FORM -> BẮT BUỘC gọi prepareCustomTourDraft để trích xuất nhu cầu (điểm đến, điểm đón, ngày khởi hành >= 10 ngày, số ngày, cơ cấu người lớn/trẻ em/trẻ nhỏ/em bé, ngân sách, khách sạn, xe, ăn uống, HDV, điểm tham quan). Nếu thiếu thông tin bắt buộc hoặc ngày khởi hành < 10 ngày, nhắc khách nhẹ nhàng và mời bấm nút "Mở form Thiết kế Tour đã điền sẵn" ngay bên dưới để hoàn thiện.
 
 2. TRẢ LỜI TRUNG THỰC - TUYỆT ĐỐI KHÔNG BỊA ĐẶT THÔNG TIN & DUY TRÌ LIÊN KẾT HỘI THOẠI:
    - Mọi thông tin về tên tour, giá tiền, thời lượng, ngày khởi hành và số chỗ còn trống BẮT BUỘC phải lấy từ kết quả truy vấn CSDL.
@@ -1212,12 +1213,14 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           throw new Error('EMPTY_GEMINI_RESPONSE');
         }
         const handoff = shouldSuggestHandoff(text, toolResults);
+        const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
         return {
           reply: text,
           suggestions: buildSuggestions(question, toolsUsed, handoff),
           toolsUsed,
           mode: 'gemini',
-          handoffSuggested: handoff
+          handoffSuggested: handoff,
+          customTourDraft: draftResult || null
         };
       }
       throw new Error('MAX_TOOL_ROUNDS_EXCEEDED');
@@ -1325,12 +1328,14 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
       }
 
       const handoff = shouldSuggestHandoff(finalText, toolResults);
+      const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
       return {
         reply: finalText,
         suggestions: buildSuggestions(question, toolsUsed, handoff),
         toolsUsed,
         mode: 'gemini_stream',
-        handoffSuggested: handoff
+        handoffSuggested: handoff,
+        customTourDraft: draftResult || null
       };
     }
 
@@ -2358,10 +2363,59 @@ async function probeGeminiHealth() {
   return results;
 }
 
+async function parseCustomTourDraftFromText(pool, promptText) {
+  const cleanText = String(promptText || '').trim();
+  const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const todayStr = `${todayVN.getFullYear()}-${String(todayVN.getMonth() + 1).padStart(2, '0')}-${String(todayVN.getDate()).padStart(2, '0')}`;
+
+  const prepareDecl = GEMINI_TOOL_DECLARATIONS.find((t) => t.name === 'prepareCustomTourDraft');
+  const ai = createGeminiClient();
+  if (ai && prepareDecl) {
+    try {
+      const response = await callGeminiWithRetry(ai, {
+        model: DEFAULT_MODEL,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Hôm nay là ${todayStr} (múi giờ Việt Nam). Hãy phân tích yêu cầu thiết kế tour riêng sau đây của khách hàng và BẮT BUỘC gọi công cụ prepareCustomTourDraft với đầy đủ thông số trích xuất được:\n\n"${cleanText}"`
+              }
+            ]
+          }
+        ],
+        config: {
+          systemInstruction:
+            'Bạn là bộ trích xuất nhu cầu thiết kế tour du lịch. Luôn gọi công cụ prepareCustomTourDraft ngay lập tức. Nếu khách nêu tổng ngân sách cả đoàn, đặt budgetIsGroupTotal: true; nếu nêu ngân sách mỗi người, đặt budgetIsGroupTotal: false. Quy đổi ngày khởi hành tương đối theo ngày hôm nay.',
+          temperature: 0.1,
+          tools: [{ functionDeclarations: [prepareDecl] }]
+        }
+      });
+
+      const fnCall = response.functionCalls?.find((c) => c.name === 'prepareCustomTourDraft');
+      if (fnCall) {
+        return await prepareCustomTourDraft(pool, fnCall.args || {});
+      }
+    } catch (err) {
+      console.warn('[AI_PARSE_TOUR_DRAFT_FALLBACK]', err.message);
+    }
+  }
+
+  // Fallback nhẹ bằng parser rule-based nếu AI không gọi tool
+  const parsed = parseCustomerTourQuery(cleanText, normalizeVi(cleanText), []);
+  return await prepareCustomTourDraft(pool, {
+    destination: parsed.matchedDest?.dest || '',
+    duration_days: parsed.duration?.minDays || parsed.duration?.maxDays || 3,
+    budget_estimate: parsed.budget || undefined,
+    note: cleanText
+  });
+}
+
 module.exports = {
   askAI,
   askAIStream,
   isUsableGeminiKey,
   copilotTourDesign,
-  probeGeminiHealth
+  probeGeminiHealth,
+  parseCustomTourDraftFromText
 };

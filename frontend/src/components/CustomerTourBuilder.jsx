@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
@@ -8,13 +8,23 @@ import '../index.css';
 import { 
     MapPin as FiMapPin, Calendar as FiCalendar, Users as FiUsers, DollarSign as FiDollarSign, 
     CheckCircle as FiCheckCircle, ChevronRight as FiChevronRight, ChevronLeft as FiChevronLeft,
-    Home as FiHome, Truck as FiTruck, Coffee as FiCoffee, Camera as FiCamera, Edit as FiEdit3
+    Home as FiHome, Truck as FiTruck, Coffee as FiCoffee, Camera as FiCamera, Edit as FiEdit3, Sparkles
 } from 'lucide-react';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { FormattedDateInput } from './FormattedDateInput';
 
+const AI_CHAT_BASE_URL = (
+    import.meta.env.VITE_BACKEND_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+        ? 'https://travel-management-system-new.onrender.com'
+        : 'http://localhost:5005')
+).replace(/\/+$/, '');
+
 const CustomerTourBuilder = () => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const aiDraftAppliedRef = useRef(false);
     const [user, setUser] = useState(null);
     const roleId = Number(localStorage.getItem('roleId')) || JSON.parse(localStorage.getItem('user'))?.role_id;
 
@@ -56,6 +66,11 @@ const CustomerTourBuilder = () => {
     const [guideMode, setGuideMode] = useState('company'); // 'self', 'company'
     const [mealMode, setMealMode] = useState('company'); // 'self', 'company'
     const [hotelCategory, setHotelCategory] = useState('all');
+
+    // AI Auto-Fill states
+    const [aiPromptInput, setAiPromptInput] = useState('');
+    const [isAiFilling, setIsAiFilling] = useState(false);
+    const [aiFillNotice, setAiFillNotice] = useState(null);
 
     const [suggestedPrice, setSuggestedPrice] = useState({ min: 0, max: 0 });
 
@@ -553,12 +568,13 @@ const CustomerTourBuilder = () => {
         return loaded;
     };
 
-    const handleDestinationChange = async (destName) => {
-        setFormData({ ...formData, destination: destName });
+    const handleDestinationChange = async (destName, options = {}) => {
+        const { preservePreferences = false, overrideActivities = null, overrideNote = null } = options;
+        setFormData(prev => ({ ...prev, destination: destName }));
         const selectedDest = destinationList.find(d => d.destination_name === destName);
         
         // Tải phương tiện cho điểm đến mới
-        loadTransportsData(destName);
+        const loadedTransports = await loadTransportsData(destName);
 
         if (selectedDest) {
             // Update suggested price
@@ -576,7 +592,8 @@ const CustomerTourBuilder = () => {
             // Fetch Places & Hotels
             try {
                 const placeRes = await axios.get(`http://localhost:5000/api/places?destination_id=${selectedDest.destination_id}`);
-                if (placeRes.data.success) setAvailablePlaces(placeRes.data.data);
+                const destPlaces = placeRes.data?.success && Array.isArray(placeRes.data.data) ? placeRes.data.data : [];
+                if (placeRes.data.success) setAvailablePlaces(destPlaces);
 
                 let loadedHotels = [];
 
@@ -623,10 +640,25 @@ const CustomerTourBuilder = () => {
 
                 setHotels(loadedHotels);
 
-                // Reset selections when destination changes
-                setPreferences({ hotel: '', transport: '', activities: [], note: '' });
+                if (preservePreferences) {
+                    const validPlaceIds = new Set(destPlaces.map(p => p.place_id));
+                    const filteredActs = Array.isArray(overrideActivities)
+                        ? overrideActivities.filter(id => validPlaceIds.has(id))
+                        : [];
+                    setPreferences(prev => ({
+                        ...prev,
+                        hotel: '',
+                        transport: '',
+                        activities: filteredActs.length > 0 ? filteredActs : prev.activities,
+                        note: overrideNote ? overrideNote : prev.note
+                    }));
+                } else {
+                    // Reset selections when destination changes manually
+                    setPreferences({ hotel: '', transport: '', activities: [], note: '' });
+                }
             } catch (err) { console.error("Lỗi tải dữ liệu theo tỉnh:", err); }
         }
+        return loadedTransports;
     };
 
     const handlePlaceToggle = (placeId) => {
@@ -660,6 +692,123 @@ const CustomerTourBuilder = () => {
         fetchDestinations();
         loadTransportsData(); // Luôn tải danh sách phương tiện hệ thống ngay khi mở trang
     }, []);
+
+    // Áp dụng bản nháp từ AI vào toàn bộ form (merge thông minh, không ghi đè rỗng)
+    const applyAiDraftToForm = async (draft, missingFields = []) => {
+        if (!draft) return;
+
+        let loadedTransportsForDest = transports;
+        let finalNote = draft.note || '';
+
+        if (draft.destination) {
+            const matchedDest = destinationList.find(
+                d => d.destination_name.toLowerCase() === draft.destination.toLowerCase()
+            );
+            const targetDestName = matchedDest ? matchedDest.destination_name : draft.destination;
+            loadedTransportsForDest = await handleDestinationChange(targetDestName, {
+                preservePreferences: true,
+                overrideActivities: draft.activities,
+                overrideNote: finalNote
+            });
+        } else if (finalNote) {
+            setPreferences(prev => ({ ...prev, note: finalNote }));
+        }
+
+        setFormData(prev => ({
+            ...prev,
+            destination: draft.destination || prev.destination,
+            pickup_location: draft.pickup_location || prev.pickup_location,
+            departure_date: draft.departure_date || prev.departure_date,
+            departure_time: draft.departure_time || prev.departure_time,
+            duration_days: draft.duration_days ? Number(draft.duration_days) : prev.duration_days,
+            budget_estimate: draft.budget_estimate ? String(draft.budget_estimate) : prev.budget_estimate
+        }));
+
+        if (draft.participants) {
+            setParticipants(prev => ({
+                adults: Math.max(1, Number(draft.participants.adults || prev.adults || 1)),
+                children: Number(draft.participants.children ?? prev.children ?? 0),
+                toddlers: Number(draft.participants.toddlers ?? prev.toddlers ?? 0),
+                infants: Number(draft.participants.infants ?? prev.infants ?? 0)
+            }));
+        }
+
+        if (draft.hotelMode) setHotelMode(draft.hotelMode);
+        if (draft.hotelCategory) setHotelCategory(draft.hotelCategory);
+        if (draft.guideMode) setGuideMode(draft.guideMode);
+        if (draft.mealMode) setMealMode(draft.mealMode);
+
+        if (draft.transportCategory === 'flight') {
+            const destSupportsFlight = (loadedTransportsForDest || []).some(t => isFlightVehicle(t));
+            if (destSupportsFlight) {
+                setTransportMode(draft.transportMode || 'select');
+                setTransportCategory('flight');
+            } else {
+                setTransportMode(draft.transportMode || 'select');
+                setTransportCategory('standard');
+                setPreferences(prev => ({
+                    ...prev,
+                    note: prev.note ? `${prev.note}\n(Khách mong muốn di chuyển bằng máy bay nếu khả dụng)` : 'Khách mong muốn di chuyển bằng máy bay nếu khả dụng'
+                }));
+            }
+        } else {
+            if (draft.transportMode) setTransportMode(draft.transportMode);
+            if (draft.transportCategory) setTransportCategory(draft.transportCategory);
+        }
+
+        const missingList = [];
+        if (!(draft.destination || formData.destination)) missingList.push('Điểm đến');
+        if (!(draft.pickup_location || formData.pickup_location)) missingList.push('Điểm đón khách');
+        if (!(draft.departure_date || formData.departure_date)) missingList.push('Ngày khởi hành (>= 10 ngày)');
+        if (!(draft.budget_estimate || formData.budget_estimate)) missingList.push('Ngân sách/khách');
+
+        setAiFillNotice({
+            dateWarning: draft.dateWarning || '',
+            missing: missingFields.length > 0 ? missingFields : missingList,
+            matchedPlaces: draft.matchedPlaceNames || []
+        });
+    };
+
+    // Tự động nhận bản nháp từ Chatbox AI (qua location.state hoặc sessionStorage sau khi đăng nhập)
+    useEffect(() => {
+        if (aiDraftAppliedRef.current || destinationList.length === 0) return;
+
+        let draft = location.state?.aiDraft || null;
+        if (!draft) {
+            try {
+                const saved = sessionStorage.getItem('pending_custom_tour_draft');
+                if (saved) draft = JSON.parse(saved);
+            } catch (e) {}
+        }
+
+        if (draft) {
+            aiDraftAppliedRef.current = true;
+            try {
+                sessionStorage.removeItem('pending_custom_tour_draft');
+            } catch (e) {}
+            applyAiDraftToForm(draft);
+        }
+    }, [destinationList]);
+
+    const handleAiQuickFill = async () => {
+        const text = aiPromptInput.trim();
+        if (!text) return;
+        setIsAiFilling(true);
+        setAiFillNotice(null);
+        try {
+            const res = await axios.post(`${AI_CHAT_BASE_URL}/api/chat/ai/parse-tour-draft`, { prompt: text });
+            if (res.data?.success && res.data?.data?.draft) {
+                await applyAiDraftToForm(res.data.data.draft, res.data.data.missingFields || []);
+            } else {
+                alert('Không thể phân tích yêu cầu lúc này. Vui lòng thử mô tả rõ hơn!');
+            }
+        } catch (err) {
+            console.error('Lỗi AI điền form:', err);
+            alert('Hệ thống AI đang bận, bạn vui lòng thử lại hoặc điền trực tiếp bên dưới.');
+        } finally {
+            setIsAiFilling(false);
+        }
+    };
 
     // Đảm bảo nhóm phương tiện đã chọn luôn nằm trong các nhóm khả dụng của quy mô đoàn
     useEffect(() => {
@@ -886,6 +1035,81 @@ const CustomerTourBuilder = () => {
                     Thông tin chuyến đi
                 </h3>
                 <p className="step-desc">Lựa chọn những thông tin cơ bản nhất cho chuyến hành trình của bạn.</p>
+            </div>
+
+            {/* Thanh AI điền nhanh nhu cầu thiết kế tour */}
+            <div style={{
+                background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
+                border: '1px solid #c7d2fe',
+                borderRadius: '14px',
+                padding: '14px 16px',
+                marginBottom: '20px'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', fontWeight: '700', fontSize: '13.5px', color: '#3730a3' }}>
+                    <Sparkles size={16} color="#4f46e5" />
+                    <span>Mô tả nhanh để AI tự điền toàn bộ form (tùy chọn)</span>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <input
+                        type="text"
+                        value={aiPromptInput}
+                        onChange={(e) => setAiPromptInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAiQuickFill(); } }}
+                        placeholder="VD: Đi Đà Lạt 3N2Đ từ TP.HCM ngày 25/12 cho 2 người lớn 1 trẻ em, ngân sách 4tr/người, xe Limousine..."
+                        disabled={isAiFilling}
+                        style={{
+                            flex: '1 1 260px',
+                            minWidth: 0,
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '13.5px',
+                            background: '#ffffff'
+                        }}
+                    />
+                    <button
+                        type="button"
+                        onClick={handleAiQuickFill}
+                        disabled={isAiFilling || !aiPromptInput.trim()}
+                        style={{
+                            padding: '10px 18px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: isAiFilling || !aiPromptInput.trim() ? '#94a3b8' : 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)',
+                            color: '#ffffff',
+                            fontWeight: '700',
+                            fontSize: '13.5px',
+                            cursor: isAiFilling || !aiPromptInput.trim() ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
+                        <Sparkles size={15} />
+                        <span>{isAiFilling ? 'Đang phân tích...' : 'AI tự điền'}</span>
+                    </button>
+                </div>
+                {aiFillNotice && (
+                    <div style={{ marginTop: '10px', fontSize: '12.5px', lineHeight: '1.5' }}>
+                        <div style={{ color: '#15803d', fontWeight: '600' }}>
+                            ✅ Đã tự động điền thông tin từ AI! Vui lòng kiểm tra lại các bước trước khi gửi.
+                            {aiFillNotice.matchedPlaces?.length > 0 && (
+                                <span style={{ color: '#0369a1' }}> (Đã chọn sẵn {aiFillNotice.matchedPlaces.length} điểm tham quan: {aiFillNotice.matchedPlaces.join(', ')})</span>
+                            )}
+                        </div>
+                        {aiFillNotice.dateWarning && (
+                            <div style={{ color: '#b91c1c', fontWeight: '600', marginTop: '4px' }}>
+                                ⚠️ {aiFillNotice.dateWarning}
+                            </div>
+                        )}
+                        {aiFillNotice.missing?.length > 0 && (
+                            <div style={{ color: '#b45309', marginTop: '4px' }}>
+                                👉 Còn thiếu mục bắt buộc để bạn chọn thêm: <strong>{aiFillNotice.missing.join(', ')}</strong>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="input-grid">
