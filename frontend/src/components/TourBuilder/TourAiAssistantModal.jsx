@@ -121,7 +121,8 @@ const TourAiAssistantModal = ({
     if (destinations.length === 0) return;
 
     // 1. Nhận diện Nơi khởi hành (Điểm đón khách)
-    if (!departureDestId) {
+    let resolvedDepId = departureDestId;
+    if (!resolvedDepId) {
       let foundDepId = '';
       if (days && days.length > 0 && days[0]?.start_destination_id) {
         foundDepId = String(days[0].start_destination_id);
@@ -136,6 +137,7 @@ const TourAiAssistantModal = ({
         const hcm = destinations.find(d => /hồ chí minh|ho chi minh|tp\.hcm|sài gòn/i.test(d.destination_name));
         foundDepId = hcm ? String(hcm.destination_id) : String(destinations[0].destination_id);
       }
+      resolvedDepId = foundDepId;
       setDepartureDestId(foundDepId);
     }
 
@@ -147,7 +149,7 @@ const TourAiAssistantModal = ({
       if (days && days.length > 0) {
         days.forEach(d => {
           const id = d.end_destination_id;
-          if (id && !detectedIds.includes(String(id))) {
+          if (id && String(id) !== String(resolvedDepId) && !detectedIds.includes(String(id))) {
             detectedIds.push(String(id));
           }
         });
