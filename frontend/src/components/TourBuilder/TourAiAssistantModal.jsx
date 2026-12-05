@@ -1164,11 +1164,13 @@ const TourAiAssistantModal = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '16px',
                     marginBottom: '14px',
                     paddingBottom: '10px',
                     borderBottom: '1px solid #e2e8f0'
                   }}>
-                    <div>
+                    <div style={{ flex: '1 1 320px', minWidth: 0 }}>
                       <h4 style={{ margin: 0, fontSize: '16px', color: '#0f172a', fontWeight: '700' }}>
                         ✨ {suggestResult.tourName || `Tour Khám Phá ${routeLabel}`}
                       </h4>
@@ -1177,7 +1179,7 @@ const TourAiAssistantModal = ({
                       </p>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         onClick={() => handleRunSuggest(true)}
@@ -1194,6 +1196,8 @@ const TourAiAssistantModal = ({
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
                           boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                         }}
                         title="Tạo phương án lịch trình khác với các điểm tham quan mới"
@@ -1216,6 +1220,8 @@ const TourAiAssistantModal = ({
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
                           boxShadow: '0 2px 4px rgba(16, 185, 129, 0.3)'
                         }}
                       >
