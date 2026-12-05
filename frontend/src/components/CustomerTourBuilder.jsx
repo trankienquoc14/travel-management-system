@@ -721,6 +721,17 @@ const CustomerTourBuilder = () => {
             }
 
             const depDateObj = parseToDate(formData.departure_date);
+            if (!depDateObj) {
+                return alert("Ngày khởi hành không hợp lệ!");
+            }
+            const todayZero = new Date();
+            todayZero.setHours(0, 0, 0, 0);
+            const depZero = new Date(depDateObj);
+            depZero.setHours(0, 0, 0, 0);
+            const leadDays = Math.ceil((depZero.getTime() - todayZero.getTime()) / (1000 * 60 * 60 * 24));
+            if (leadDays < 10) {
+                return alert("Ngày khởi hành dự kiến cho tour thiết kế riêng phải cách hiện tại tối thiểu 10 ngày để đảm bảo thời gian báo giá và chuẩn bị dịch vụ!");
+            }
             let depDateFormatted = formData.departure_date;
             let retDate = '';
             if (depDateObj) {
@@ -907,7 +918,7 @@ const CustomerTourBuilder = () => {
                             <FormattedDateInput
                                 value={formData.departure_date}
                                 onChange={(val) => setFormData({ ...formData, departure_date: val })}
-                                min={new Date().toISOString().split('T')[0]}
+                                min={new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0]}
                                 placeholder="dd/mm/yyyy"
                             />
                         </div>

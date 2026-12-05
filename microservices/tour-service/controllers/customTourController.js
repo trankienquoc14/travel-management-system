@@ -26,6 +26,22 @@ exports.createCustomRequest = async (req, res) => {
         }
 
         const depDate = departure_date || req.body.expected_departure_date || null;
+        if (!depDate) {
+            return res.status(400).json({ success: false, message: 'Vui lòng chọn ngày khởi hành dự kiến!' });
+        }
+
+        // Quy định thời gian thiết kế tour riêng: tối thiểu 10 ngày trước ngày khởi hành
+        const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+        todayVN.setHours(0, 0, 0, 0);
+        const depDateObj = new Date(String(depDate).split('T')[0] + 'T00:00:00');
+        const diffDays = Math.ceil((depDateObj.getTime() - todayVN.getTime()) / (1000 * 60 * 60 * 24));
+        if (Number.isNaN(diffDays) || diffDays < 10) {
+            return res.status(400).json({
+                success: false,
+                message: 'Ngày khởi hành dự kiến cho tour thiết kế riêng phải cách hiện tại tối thiểu 10 ngày để đảm bảo thời gian báo giá và đặt dịch vụ!'
+            });
+        }
+
         const retDate = return_date || null;
         const count = people_count || ((req.body.num_adults || 0) + (req.body.num_children || 0)) || 1;
         const estBudget = budget || req.body.estimated_budget || 0;
@@ -550,6 +566,21 @@ exports.bookCustomTourQuote = async (req, res) => {
         }
         const quote = quotes[0];
 
+        // Quy định thời hạn chốt đặt báo giá tour riêng: còn tối thiểu 5 ngày trước khởi hành
+        if (quote.departure_date) {
+            const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+            todayVN.setHours(0, 0, 0, 0);
+            const depDateObj = new Date(String(quote.departure_date).split('T')[0] + 'T00:00:00');
+            const diffDays = Math.ceil((depDateObj.getTime() - todayVN.getTime()) / (1000 * 60 * 60 * 24));
+            if (!Number.isNaN(diffDays) && diffDays < 5) {
+                await transaction.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: 'Báo giá đã quá hạn giữ chỗ (còn dưới 5 ngày trước ngày khởi hành). Vui lòng gửi yêu cầu thiết kế mới!'
+                });
+            }
+        }
+
         // 2. CẬP NHẬT TRẠNG THÁI
         await sequelize.query(`UPDATE custom_tour_quotes SET approval_status = 'Customer_Accepted' WHERE quote_id = ?`, { replacements: [quoteId], transaction });
         await sequelize.query(`UPDATE custom_tour_requests SET status = 'Completed' WHERE request_id = ?`, { replacements: [quote.request_id], transaction });
@@ -566,10 +597,10 @@ exports.bookCustomTourQuote = async (req, res) => {
         });
         const newTourId = tourResult?.insertId ?? (typeof tourResult === 'number' ? tourResult : tourResult[0]);
 
-        // 4. TẠO DEPARTURE TRONG BẢNG DEPARTURES
+        // 4. TẠO DEPARTURE TRONG BẢNG DEPARTURES (Tour riêng tự động Confirmed vận hành để đẩy thẳng sang tạo yêu cầu dịch vụ)
         const [departureResult] = await sequelize.query(`
-            INSERT INTO departures (tour_id, departure_date, return_date, max_slots, available_slots, status)
-            VALUES (?, ?, ?, ?, 0, 'Closed')
+            INSERT INTO departures (tour_id, departure_date, return_date, max_slots, available_slots, status, operational_status)
+            VALUES (?, ?, ?, ?, 0, 'Closed', 'Confirmed')
         `, {
             replacements: [newTourId, quote.departure_date, quote.return_date, quote.people_count],
             transaction

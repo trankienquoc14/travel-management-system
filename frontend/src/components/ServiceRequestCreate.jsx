@@ -26,6 +26,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterMonth, setFilterMonth] = useState('UPCOMING');
     const [filterStatus, setFilterStatus] = useState('ALL');
+    const [filterTourType, setFilterTourType] = useState('ALL');
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 5;
 
@@ -85,6 +86,10 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         if (filterStatus !== 'ALL') {
             result = result.filter(d => d.status === filterStatus);
         }
+
+        if (filterTourType !== 'ALL') {
+            result = result.filter(d => filterTourType === 'CUSTOM' ? Boolean(d.is_custom) : !d.is_custom);
+        }
         
         // Lọc theo Trạng thái Yêu cầu
         if (filterRequestStatus !== 'ALL') {
@@ -98,7 +103,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
 
         result.sort((a, b) => new Date(a.departure_date) - new Date(b.departure_date));
         return result;
-    }, [departures, searchTerm, filterMonth, filterStatus, filterRequestStatus, serviceGroups]);
+    }, [departures, searchTerm, filterMonth, filterStatus, filterTourType, filterRequestStatus, serviceGroups]);
 
     const totalPages = Math.ceil(filteredDepartures.length / ITEMS_PER_PAGE);
     const currentDepartures = filteredDepartures.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
@@ -125,9 +130,46 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
             parsed = typeof selectedDep.design_data === 'string' ? JSON.parse(selectedDep.design_data) : (selectedDep.design_data || {});
         } catch(e) {}
         
-        const days = parsed.days || parsed.itinerary || [];
-        const pax = selectedDep.current_pax || 0;
+        let days = parsed.days || parsed.itinerary || [];
+        const pax = selectedDep.current_pax || selectedDep.max_slots || 0;
         const rooms = parseInt(selectedDep.total_required_rooms) || Math.ceil(pax / 2) || 0;
+
+        // Hỗ trợ Tour Thiết Kế Riêng (is_custom = 1): đồng bộ sang cùng cấu trúc ngày để dùng chung luồng với Tour Cố Định
+        if (days.length === 0 && (selectedDep.is_custom || parsed.hotel || parsed.meal)) {
+            let totalDays = Number(selectedDep.duration_days) || 0;
+            if (!totalDays && selectedDep.departure_date && selectedDep.return_date) {
+                const startMs = new Date(selectedDep.departure_date).getTime();
+                const endMs = new Date(selectedDep.return_date).getTime();
+                if (!Number.isNaN(startMs) && !Number.isNaN(endMs)) {
+                    totalDays = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
+                }
+            }
+            totalDays = Math.max(1, totalDays || 1);
+
+            const hotelObj = parsed.hotel && !parsed.hotel.isSelfArranged && parsed.hotel.name
+                ? { name: parsed.hotel.name, service_id: parsed.hotel.service_id || null }
+                : null;
+            const mealEnabled = parsed.meal ? parsed.meal.enabled !== false : false;
+            const matchedDest = destinations.find(
+                dt => selectedDep.destination && dt.destination_name &&
+                    (selectedDep.destination.toLowerCase().includes(dt.destination_name.toLowerCase()) ||
+                     dt.destination_name.toLowerCase().includes(selectedDep.destination.toLowerCase()))
+            );
+
+            days = Array.from({ length: totalDays }, (_, idx) => {
+                const isLastDay = idx === totalDays - 1;
+                return {
+                    dayIndex: idx + 1,
+                    destination_id: matchedDest ? matchedDest.destination_id : null,
+                    accommodation: !isLastDay ? hotelObj : null,
+                    meals: {
+                        breakfast: mealEnabled && idx > 0,
+                        lunch: mealEnabled,
+                        dinner: mealEnabled && !isLastDay
+                    }
+                };
+            });
+        }
         
         if (days.length === 0) {
             setItineraryRows([]);
@@ -504,6 +546,15 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                 <option value="Closed">Đã đóng booking</option>
                             </select>
                             <select 
+                                value={filterTourType} 
+                                onChange={e => { setFilterTourType(e.target.value); setCurrentPage(1); }}
+                                style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                            >
+                                <option value="ALL">Loại tour: Tất cả</option>
+                                <option value="FIXED">Tour Cố Định</option>
+                                <option value="CUSTOM">Tour Riêng</option>
+                            </select>
+                            <select 
                                 value={filterRequestStatus} 
                                 onChange={e => { setFilterRequestStatus(e.target.value); setCurrentPage(1); }}
                                 style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
@@ -532,7 +583,12 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                         <tr key={d.departure_id} style={{ borderBottom: '1px solid #f1f5f9', background: hasInitial ? '#f8fafc' : '#fff' }}>
                                             <td style={{ padding: '12px 20px' }}>
                                                 <div style={{ fontWeight: '600', color: '#0f172a', marginBottom: '4px' }}>{d.tour_name}</div>
-                                                <div style={{ fontSize: '11px', display: 'flex', gap: '4px' }}>
+                                                <div style={{ fontSize: '11px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                                    {d.is_custom ? (
+                                                        <span style={{ background: '#f3e8ff', color: '#7e22ce', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: '600' }}>✨ Tour Riêng</span>
+                                                    ) : (
+                                                        <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: '600' }}>Tour Cố Định</span>
+                                                    )}
                                                     {renderBadge(d.status, 'booking')}
                                                 </div>
                                             </td>
