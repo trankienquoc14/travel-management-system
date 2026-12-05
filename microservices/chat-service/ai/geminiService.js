@@ -1361,6 +1361,8 @@ async function copilotTourDesign({
   days = [],
   availablePlaces = [],
   availableHotels = [],
+  availableTransports = [],
+  minimumPax = 15,
   attempt = 0,
   shuffle = false,
   randomSeed = null,
@@ -1955,13 +1957,23 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
     }
 
     const budgetNum = Number(targetBudget || 0);
+    const paxCount = Math.max(1, Number(minimumPax || 15));
     const nightsCount = Math.max(1, Number(daysCount || 1) - 1);
-    const serviceBudgetCap = budgetNum > 0 ? Math.round(budgetNum * 0.55) : 0;
+    const serviceBudgetCap = budgetNum > 0 ? Math.round(budgetNum * 0.65) : 0;
+
+    const getTransportPerPax = (t) => {
+      const unitStr = String(t?.unit || '').toLowerCase();
+      const isTicket = unitStr.includes('vé') || unitStr.includes('người') || t?.service_type === 'Vé máy bay';
+      const base = Number(t?.base_cost || t?.price || 0);
+      return isTicket ? base : Math.round((base * Number(daysCount || 1)) / paxCount);
+    };
 
     let prioritizedPlaces = [...availablePlaces];
     let prioritizedHotels = [...availableHotels];
+    let prioritizedTransports = [...(availableTransports || [])];
+
     if (budgetNum > 0) {
-      const maxPerNightPerRoom = Math.max(300000, Math.round((serviceBudgetCap * 2 * 0.65) / nightsCount));
+      const maxPerNightPerRoom = Math.max(300000, Math.round((budgetNum * 0.35 * 2) / nightsCount));
       prioritizedHotels.sort((a, b) => {
         const pa = Number(a.base_cost || a.price || 0);
         const pb = Number(b.base_cost || b.price || 0);
@@ -1973,6 +1985,15 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       if (budgetNum <= 3500000) {
         prioritizedPlaces.sort((a, b) => Number(a.estimated_price || 0) - Number(b.estimated_price || 0));
       }
+      const maxTransportPerPax = Math.round(budgetNum * 0.35);
+      prioritizedTransports.sort((a, b) => {
+        const ta = getTransportPerPax(a);
+        const tb = getTransportPerPax(b);
+        const aFit = ta <= maxTransportPerPax ? 0 : 1;
+        const bFit = tb <= maxTransportPerPax ? 0 : 1;
+        if (aFit !== bFit) return aFit - bFit;
+        return budgetNum <= 4000000 ? ta - tb : Math.abs(ta - maxTransportPerPax) - Math.abs(tb - maxTransportPerPax);
+      });
     }
 
     const ai = createGeminiClient();
@@ -1981,10 +2002,10 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
     if (ai && prioritizedPlaces.length > 0) {
       try {
         const prompt = `Bạn là Chuyên gia Thiết kế Lịch trình Tour Du lịch chuyên nghiệp tại TravelVN.
-Nhiệm vụ của bạn là xây dựng lịch trình tour ${daysCount} ngày (Phương án ${attempt + 1}):
+Nhiệm vụ của bạn là xây dựng lịch trình tour ${daysCount} ngày cho đoàn tối thiểu ${paxCount} khách (Phương án ${attempt + 1}):
 - Nơi khởi hành (đón & trả khách): ${depDest ? depDest.destination_name : 'Tại địa phương'}
 - Tuyến điểm du lịch: [${activeDestList.map(d => d.destination_name).join(' ➔ ')}]
-- Cung đường tổng thể: ${routeLabel}${tourStyle ? `\n- Phong cách / Chủ đề tour ưu tiên: ${tourStyle}` : ''}${budgetNum > 0 ? `\n- NGÂN SÁCH MỤC TIÊU BÁN TOUR: ~${budgetNum.toLocaleString('vi-VN')} VNĐ/khách (Phần vé tham quan + khách sạn chia đôi phòng nên giữ <= ~${serviceBudgetCap.toLocaleString('vi-VN')} VNĐ/khách để còn chi phí xe, ăn uống, HDV và lợi nhuận)` : ''}${customPrompt ? `\n- YÊU CẦU TÙY CHỈNH TỪ NHÂN VIÊN THIẾT KẾ (BẮT BUỘC TUÂN THỦ): ${customPrompt}` : ''}
+- Cung đường tổng thể: ${routeLabel}${tourStyle ? `\n- Phong cách / Chủ đề tour ưu tiên: ${tourStyle}` : ''}${budgetNum > 0 ? `\n- NGÂN SÁCH MỤC TIÊU BÁN TOUR: ~${budgetNum.toLocaleString('vi-VN')} VNĐ/khách (Tổng Vé tham quan + Khách sạn chia đôi phòng + Phương tiện/khách nên giữ <= ~${serviceBudgetCap.toLocaleString('vi-VN')} VNĐ/khách để còn chi phí ăn uống, HDV và lợi nhuận)` : ''}${customPrompt ? `\n- YÊU CẦU TÙY CHỈNH TỪ NHÂN VIÊN THIẾT KẾ (BẮT BUỘC TUÂN THỦ): ${customPrompt}` : ''}
 
 PHÂN BỔ TUYẾN ĐƯỜNG CÁC NGÀY:
 ${daysPlan.map(dp => `Ngày ${dp.dayIndex} (${dp.routeTitle}): ${dp.isFirstDayOfTour && dp.depDest ? `Đón khách tại ${dp.depDest.destination_name}, di chuyển đến ${dp.destName} & tham quan buổi chiều` : (dp.isLastDayOfTour && dp.depDest ? `Tham quan mua sắm tại ${dp.destName}, khởi hành về lại ${dp.depDest.destination_name}` : (dp.isTransferDay ? `Di chuyển từ ${dp.prevDest.destination_name} sang ${dp.destName} & khám phá ${dp.destName}` : `Khám phá trọn vẹn tại ${dp.destName}`))}`).join('\n')}
@@ -1994,6 +2015,9 @@ ${JSON.stringify(prioritizedPlaces.slice(0, 50).map(p => ({ place_id: p.place_id
 
 DANH SÁCH KHÁCH SẠN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
 ${JSON.stringify(prioritizedHotels.slice(0, 20).map(h => ({ service_id: h.service_id, destination_id: h.destination_id, name: h.service_name, price: h.base_cost })), null, 2)}
+
+DANH SÁCH PHƯƠNG TIỆN DI CHUYỂN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
+${JSON.stringify(prioritizedTransports.slice(0, 15).map(t => ({ service_id: t.service_id, name: t.service_name, type: t.service_type, unit: t.unit, base_cost: t.base_cost, est_per_pax: getTransportPerPax(t) })), null, 2)}
 
 NGUYÊN TẮC THIẾT KẾ:
 1. Ngày 1: Hoạt động đầu tiên là đón khách tại ${depDest ? depDest.destination_name : 'điểm hẹn'}, di chuyển đến điểm du lịch đầu tiên. Buổi chiều bố trí 1 - 2 điểm tham quan nhẹ nhàng trong đất liền, buổi tối khám phá ẩm thực và chợ đêm.
@@ -2010,6 +2034,7 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
   "tourName": "Tên tour gợi ý (ví dụ: Tour Khám Phá Đà Lạt - Nha Trang 4N3Đ)",
   "tourDescription": "Mô tả điểm nhấn chuyến đi...",
   "highlights": ["Điểm nhấn 1", "Điểm nhấn 2", "Điểm nhấn 3"],
+  "suggestedTransportServiceId": 45,
   "suggestedDays": [
     {
       "dayIndex": 1,
@@ -2358,7 +2383,15 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
       };
     });
 
-    // Tính toán tạm tính chi phí dịch vụ (vé tham quan + phòng khách sạn)
+    // Chọn phương tiện phù hợp (ưu tiên theo AI chọn hoặc phần tử đầu tiên khớp ngân sách)
+    let chosenTransport = null;
+    if (prioritizedTransports.length > 0) {
+      const aiSid = suggestedResult?.suggestedTransportServiceId;
+      chosenTransport = (aiSid ? prioritizedTransports.find(t => String(t.service_id) === String(aiSid)) : null) || prioritizedTransports[0];
+    }
+    const transportPerPax = chosenTransport ? getTransportPerPax(chosenTransport) : 0;
+
+    // Tính toán tạm tính chi phí dịch vụ (vé tham quan + phòng khách sạn + phương tiện)
     let totalTicketPerPax = 0;
     let totalPlacesCount = 0;
     let totalHotelRoomCost = 0;
@@ -2373,16 +2406,27 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         hotelNights += 1;
       }
     });
+    const hotelPerPax = Math.round(totalHotelRoomCost / 2);
 
     return {
       action: 'suggest',
       ...suggestedResult,
+      suggestedTransport: chosenTransport ? {
+        service_id: chosenTransport.service_id,
+        service_name: chosenTransport.service_name,
+        service_type: chosenTransport.service_type,
+        unit: chosenTransport.unit,
+        base_cost: Number(chosenTransport.base_cost || 0)
+      } : null,
       dayDistances,
       estimatedSummary: {
         totalTicketPerPax,
         totalPlacesCount,
         totalHotelRoomCost,
-        hotelNights
+        hotelNights,
+        hotelPerPax,
+        transportPerPax,
+        totalEstimatedPerPax: totalTicketPerPax + hotelPerPax + transportPerPax
       }
     };
   }

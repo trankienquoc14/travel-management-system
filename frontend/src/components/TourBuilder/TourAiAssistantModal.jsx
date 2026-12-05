@@ -26,7 +26,9 @@ const TourAiAssistantModal = ({
   setTourName,
   tourDescription = '',
   setTourDescription,
-  onApplyAiTourMeta
+  onApplyAiTourMeta,
+  costConfig,
+  setCostConfig
 }) => {
   const [activeTab, setActiveTab] = useState('suggest'); // 'suggest' | 'audit'
   const [loading, setLoading] = useState(false);
@@ -208,6 +210,13 @@ const TourAiAssistantModal = ({
     selectedDestIds.length === 0 || selectedDestIds.includes(String(p.destination_id))
   );
 
+  const relevantTransports = (allServices || []).filter(s => {
+    const st = String(s.service_type || '').toLowerCase();
+    const isTransport = st.includes('xe') || st.includes('vận chuyển') || st.includes('phương tiện') || st.includes('máy bay') || st.includes('tàu');
+    if (!isTransport) return false;
+    return !s.destination_id || selectedDestIds.length === 0 || selectedDestIds.includes(String(s.destination_id)) || String(s.destination_id) === String(departureDestId);
+  });
+
   // Thêm tỉnh vào tuyến hành trình
   const handleAddDestinationToRoute = (destId) => {
     if (!destId) return;
@@ -298,6 +307,8 @@ const TourAiAssistantModal = ({
         days: days,
         availablePlaces: relevantPlaces.length > 0 ? relevantPlaces : allPlaces,
         availableHotels: relevantHotels.length > 0 ? relevantHotels : allServices,
+        availableTransports: relevantTransports,
+        minimumPax: Number(costConfig?.minimumPax || 15),
         attempt: Number(nextAttempt || 0),
         shuffle: Boolean(shouldRegenerate),
         randomSeed: Date.now(),
@@ -380,6 +391,26 @@ const TourAiAssistantModal = ({
         highlights: Array.isArray(suggestResult.highlights) ? suggestResult.highlights.join('\n') : '',
         categories: matchedCats
       });
+    }
+
+    if (!isCustomTourMode && suggestResult.suggestedTransport && setCostConfig) {
+      const matchedTrans = (allServices || []).find(
+        s => String(s.service_id) === String(suggestResult.suggestedTransport.service_id)
+      ) || suggestResult.suggestedTransport;
+      const isTicket = matchedTrans && ((matchedTrans.unit && (matchedTrans.unit.toLowerCase().includes('vé') || matchedTrans.unit.toLowerCase().includes('người'))) || matchedTrans.service_type === 'Vé máy bay');
+      const daysLen = formattedDays.length || Number(daysCountInput || 1);
+      setCostConfig(prev => ({
+        ...prev,
+        selectedTransport: matchedTrans,
+        fixed: {
+          ...(prev.fixed || {}),
+          transport: (!isTicket && matchedTrans) ? Number(matchedTrans.base_cost || 0) * daysLen : 0
+        },
+        variable: {
+          ...(prev.variable || {}),
+          transportTicket: (isTicket && matchedTrans) ? Number(matchedTrans.base_cost || 0) : 0
+        }
+      }));
     }
 
     setApplySuccess(true);
@@ -1023,16 +1054,24 @@ const TourAiAssistantModal = ({
                               </strong>
                             </div>
                           )}
+                          {suggestResult.suggestedTransport && (
+                            <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                              <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>🚌 {suggestResult.suggestedTransport.service_name}</span>
+                              <strong style={{ color: '#7c3aed', fontSize: '14px' }}>
+                                {Number(suggestResult.estimatedSummary.transportPerPax || 0).toLocaleString('vi-VN')} đ/khách
+                              </strong>
+                            </div>
+                          )}
                           {Number(targetBudgetInput || 0) > 0 && (
                             <div style={{ background: '#ffffff', padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                              <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Vé + phòng ước tính/khách</span>
+                              <span style={{ color: '#64748b', display: 'block', fontSize: '11px' }}>Vé + phòng + xe ước tính/khách</span>
                               <strong style={{
-                                color: (Number(suggestResult.estimatedSummary.totalTicketPerPax || 0) + Math.round(Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0) / 2)) <= Math.round(Number(targetBudgetInput) * 0.65)
+                                color: Number(suggestResult.estimatedSummary.totalEstimatedPerPax || 0) <= Math.round(Number(targetBudgetInput) * 0.75)
                                   ? '#059669'
                                   : '#d97706',
                                 fontSize: '14px'
                               }}>
-                                {(Number(suggestResult.estimatedSummary.totalTicketPerPax || 0) + Math.round(Number(suggestResult.estimatedSummary.totalHotelRoomCost || 0) / 2)).toLocaleString('vi-VN')} / {Number(targetBudgetInput).toLocaleString('vi-VN')} đ
+                                {Number(suggestResult.estimatedSummary.totalEstimatedPerPax || 0).toLocaleString('vi-VN')} / {Number(targetBudgetInput).toLocaleString('vi-VN')} đ
                               </strong>
                             </div>
                           )}

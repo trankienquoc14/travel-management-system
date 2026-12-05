@@ -419,6 +419,8 @@ const TimelineBuilder = ({ days, setDays, destinations, allServices, dayImages, 
                     tourDescription={tourDescription}
                     setTourDescription={setTourDescription}
                     onApplyAiTourMeta={onApplyAiTourMeta}
+                    costConfig={costConfig}
+                    setCostConfig={setCostConfig}
                 />
             )}
         </div>
