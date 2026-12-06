@@ -430,7 +430,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       } finally {
         isScanningRef.current = false;
       }
-    }, 200);
+    }, 90);
   };
 
   const stopLiveScanningLoop = () => {
@@ -519,7 +519,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       // Kiểm tra thực thể sống (EAR Blink Liveness Check) chống giả mạo ảnh tĩnh
       const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
       if (ear > maxEarRef.current) maxEarRef.current = ear;
-      const isBlinkFrame = ear < 0.20 || (maxEarRef.current >= 0.22 && ear <= maxEarRef.current * 0.76);
+      const isBlinkFrame = ear < 0.22 || (maxEarRef.current >= 0.22 && ear <= maxEarRef.current * 0.82);
       if (isBlinkFrame) {
         eyeClosedSeenRef.current = true;
       } else if (eyeClosedSeenRef.current) {
