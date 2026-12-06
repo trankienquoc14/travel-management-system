@@ -27,12 +27,26 @@ export async function initFaceModels(modelsPath = '/models') {
         faceapi = await import('@vladmandic/face-api');
       }
 
-      // Nạp 3 mô hình Deep Learning chuẩn xác cao
+      // Nạp 3 mô hình Deep Learning chuẩn xác cao (dùng bản Tiny 68 landmarks nhẹ và nhanh hơn)
       await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri(modelsPath),
-        faceapi.nets.faceLandmark68Net.loadFromUri(modelsPath),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(modelsPath),
         faceapi.nets.faceRecognitionNet.loadFromUri(modelsPath)
       ]);
+
+      // Warm-up WebGL shaders trên canvas ẩn nhỏ để tránh khựng 1-2s ở khung hình camera đầu tiên
+      if (typeof document !== 'undefined') {
+        try {
+          const warmupCanvas = document.createElement('canvas');
+          warmupCanvas.width = 160;
+          warmupCanvas.height = 160;
+          await faceapi
+            .detectSingleFace(warmupCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 }))
+            .withFaceLandmarks(true);
+        } catch (warmupErr) {
+          // Bỏ qua nếu thiết bị không hỗ trợ WebGL
+        }
+      }
 
       modelsLoaded = true;
       return faceapi;
@@ -211,7 +225,7 @@ export async function detectFaceInCanvas(input) {
     });
 
     const result = await api.detectSingleFace(input, options)
-      .withFaceLandmarks(false)
+      .withFaceLandmarks(true)
       .withFaceDescriptor();
 
     if (!result) {
@@ -271,7 +285,7 @@ export async function detectFaceLandmarksOnly(input) {
       inputSize: 224,
       scoreThreshold: 0.45
     });
-    const result = await api.detectSingleFace(input, options).withFaceLandmarks(false);
+    const result = await api.detectSingleFace(input, options).withFaceLandmarks(true);
     if (!result) {
       return { detected: false, reason: 'NO_FACE' };
     }
@@ -393,7 +407,7 @@ export async function loadFaceDescriptorFromImage(imageUrl) {
         try {
           const options = new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
           const detection = await api.detectSingleFace(img, options)
-            .withFaceLandmarks(false)
+            .withFaceLandmarks(true)
             .withFaceDescriptor();
 
           if (detection && detection.descriptor) {
