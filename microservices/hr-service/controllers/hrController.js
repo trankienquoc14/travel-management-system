@@ -1368,7 +1368,31 @@ exports.gpsCheckIn = async (req, res) => {
     const isScheduledWorkDay = workingDaysSet.includes(vnWeekday);
 
     if (existing.length === 0) {
-      // 🚀 CHƯA CHẤM CÔNG HÔM NAY -> CHECK-IN VÀO CA (tính theo lịch cố định cho khối văn phòng)
+      // 🚀 CHƯA CHẤM CÔNG HÔM NAY -> CHECK-IN VÀO CA (chặn cứng theo lịch cố định cho khối văn phòng)
+      if (isStrictOfficeStaff) {
+        if (!isScheduledWorkDay) {
+          return res.status(400).json({
+            success: false,
+            message: '❌ Hôm nay không nằm trong lịch làm việc cố định đã cấu hình. Không thể chấm công vào ca!'
+          });
+        }
+        const nowSec = toSec(nowTime);
+        const earlySec = toSec(officeConfig.earliest_checkin_time);
+        const endSec = toSec(officeConfig.work_end_time);
+        if (nowSec < earlySec) {
+          return res.status(400).json({
+            success: false,
+            message: `⏰ Chưa đến giờ mở cổng chấm công! Khung giờ vào ca bắt đầu từ ${String(officeConfig.earliest_checkin_time).slice(0, 5)} (hiện tại: ${nowTime.slice(0, 5)}).`
+          });
+        }
+        if (nowSec > endSec) {
+          return res.status(400).json({
+            success: false,
+            message: `⏰ Đã qua giờ làm việc (${String(officeConfig.work_end_time).slice(0, 5)}). Không thể chấm công vào ca lúc ${nowTime.slice(0, 5)}!`
+          });
+        }
+      }
+
       const status = isStrictOfficeStaff
         ? (toSec(nowTime) <= lateDeadlineSec ? 'Present' : 'Late')
         : 'Present';

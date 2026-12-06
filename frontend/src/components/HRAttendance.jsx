@@ -1197,7 +1197,19 @@ const HRAttendance = () => {
                     Mặc định Thứ 2 – Thứ 7 (08:00 – 17:00). Hướng dẫn viên & Tài xế vẫn chấm công linh hoạt theo lịch tour.
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                        Mở cổng chấm công từ
+                      </label>
+                      <input
+                        type="time"
+                        value={String(officeSettings.earliest_checkin_time || '06:30').slice(0, 5)}
+                        onChange={(e) => setOfficeSettings({ ...officeSettings, earliest_checkin_time: `${e.target.value}:00` })}
+                        style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
+                      />
+                    </div>
+
                     <div>
                       <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                         Giờ vào ca chuẩn
