@@ -737,7 +737,14 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                                     ))}
                                                 </ul>
                                             ) : (
-                                                <div dangerouslySetInnerHTML={{ __html: day.description || day.content || 'Không có mô tả chi tiết.' }} />
+                                                <div
+                                                    dangerouslySetInnerHTML={{
+                                                        __html: String(day.description || day.content || 'Không có mô tả chi tiết.')
+                                                            .replace(/<\s*(script|iframe|object|embed|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+                                                            .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                                                            .replace(/javascript\s*:/gi, '')
+                                                    }}
+                                                />
                                             )}
                                         </div>
                                     </div>

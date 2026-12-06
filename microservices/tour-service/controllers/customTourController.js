@@ -220,7 +220,13 @@ exports.getAllRequests = async (req, res) => {
 
         const formattedRequests = requests.map(req => ({
             ...req,
-            preferences: typeof req.requirements === 'string' ? JSON.parse(req.requirements) : req.requirements
+            preferences: (() => {
+                try {
+                    return typeof req.requirements === 'string' ? JSON.parse(req.requirements) : (req.requirements || {});
+                } catch {
+                    return {};
+                }
+            })()
         }));
 
         res.status(200).json({ success: true, data: formattedRequests });
@@ -554,7 +560,7 @@ exports.bookCustomTourQuote = async (req, res) => {
         }
 
         const [quotes] = await sequelize.query(`
-            SELECT q.*, r.people_count, r.destination, r.departure_date, r.return_date, r.requirements
+            SELECT q.*, r.customer_id, r.people_count, r.destination, r.departure_date, r.return_date, r.requirements
             FROM custom_tour_quotes q
             INNER JOIN custom_tour_requests r ON q.request_id = r.request_id
             WHERE q.quote_id = ?
@@ -565,6 +571,13 @@ exports.bookCustomTourQuote = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy bản báo giá!' });
         }
         const quote = quotes[0];
+
+        const roleId = Number(req.user?.role_id || req.user?.role || 6);
+        const isStaffOrAdmin = [1, 2, 3, 4].includes(roleId);
+        if (!isStaffOrAdmin && Number(quote.customer_id) !== Number(customerId)) {
+            await transaction.rollback();
+            return res.status(403).json({ success: false, message: 'Bạn không có quyền đặt báo giá này!' });
+        }
 
         // Quy định thời hạn chốt đặt báo giá tour riêng: còn tối thiểu 5 ngày trước khởi hành
         if (quote.departure_date) {
@@ -701,7 +714,7 @@ exports.bookCustomTourQuote = async (req, res) => {
             message: '⏱️ Khởi tạo đơn & giữ chỗ thành công! Đang chuyển hướng đến cổng thanh toán...',
             data: {
                 booking_id: newBookingId,
-                total_amount: quote.quote_price,
+                total_amount: exactTotalAmount,
                 transaction_code: txnCode
             }
         });

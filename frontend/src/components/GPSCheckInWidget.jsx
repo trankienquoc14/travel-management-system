@@ -88,6 +88,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const sessionCompletedRef = useRef(false);
   const latestFaceSnapshotRef = useRef(null);
   const latestConfidenceRef = useRef(0);
+  const latestDescriptorRef = useRef(null);
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
@@ -516,6 +517,9 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       mismatchCountRef.current = 0;
       verifiedLockUntilRef.current = Date.now() + 1500;
       latestConfidenceRef.current = finalScore;
+      if (detection?.descriptor) {
+        latestDescriptorRef.current = Array.from(detection.descriptor);
+      }
       setFaceVerified(true);
       setConfidenceScore(finalScore);
 
@@ -625,6 +629,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         location_address: address || (location ? `Lat: ${location.lat}, Lng: ${location.lng}` : 'Vị trí GPS thời gian thực'),
         device_info: `Live FaceID Biometrics (${scoreToUse.toFixed(1)}%) • ${navigator.userAgent.slice(0, 40)}`,
         face_image: snapToUse,
+        face_descriptor: latestDescriptorRef.current,
         face_verified: true,
         match_confidence: scoreToUse,
         notes: location ? `Xác thực FaceID thành công (${scoreToUse.toFixed(1)}%) + GPS ±${location.accuracy}m` : `Xác thực FaceID thành công (${scoreToUse.toFixed(1)}%)`

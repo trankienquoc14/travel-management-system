@@ -36,7 +36,8 @@ exports.createTask = async (req, res) => {
       replacements: [userId, title, description || '', work_date, start_time, end_time, priority || 'Trung bình', related_type || null, related_id || null]
     });
 
-    res.status(201).json({ success: true, message: 'Thêm công việc thành công', data: { task_id: result.insertId } });
+    const insertedId = result?.insertId ?? result;
+    res.status(201).json({ success: true, message: 'Thêm công việc thành công', data: { task_id: insertedId } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

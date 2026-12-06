@@ -44,16 +44,16 @@ router.put('/admin/services/:id/confirm', protect, restrictTo(1, 2, 3, 4), booki
 router.post('/admin/services/:id/forward-to-partner', protect, restrictTo(1, 2, 3, 4), bookingController.forwardToPartner);
 
 // Dành cho Đối tác (Partner Portal)
-router.get('/partner/requests', protect, restrictTo(1, 2, 3, 4, 5), bookingController.getPartnerRequests);
-router.put('/partner/requests/:id/status', protect, restrictTo(1, 2, 3, 4, 5), bookingController.updatePartnerRequestStatus);
+router.get('/partner/requests', protect, restrictTo(1, 2, 3, 4, 7), bookingController.getPartnerRequests);
+router.put('/partner/requests/:id/status', protect, restrictTo(1, 2, 3, 4, 7), bookingController.updatePartnerRequestStatus);
 
 // =========================================================================
 // THÔNG BÁO QUẢN TRỊ & KHÓA TOUR TRƯỚC 30 NGÀY CHO NHÂN VIÊN (REALTIME)
 // =========================================================================
-router.get('/staff-notifications', protect, bookingController.getStaffNotifications);
-router.put('/staff-notifications/read-all', protect, bookingController.markAllNotificationsAsRead);
-router.put('/staff-notifications/:id/read', protect, bookingController.markNotificationAsRead);
-router.delete('/staff-notifications/:id', protect, bookingController.deleteNotification);
+router.get('/staff-notifications', protect, restrictTo(1, 2, 3, 4, 5, 7, 8), bookingController.getStaffNotifications);
+router.put('/staff-notifications/read-all', protect, restrictTo(1, 2, 3, 4, 5, 7, 8), bookingController.markAllNotificationsAsRead);
+router.put('/staff-notifications/:id/read', protect, restrictTo(1, 2, 3, 4, 5, 7, 8), bookingController.markNotificationAsRead);
+router.delete('/staff-notifications/:id', protect, restrictTo(1, 2, 3, 4, 5, 7, 8), bookingController.deleteNotification);
 
 // =========================================================================
 // THÔNG BÁO DÀNH CHO KHÁCH HÀNG (CUSTOMER NOTIFICATIONS REALTIME)

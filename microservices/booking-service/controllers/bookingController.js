@@ -802,8 +802,15 @@ exports.initiatePayment = async (req, res) => {
     const { bookingId } = req.params;
     const { payment_method } = req.body; // 'Cash' hoặc 'VNPAY_QR'
 
-    const [bookings] = await sequelize.query(`SELECT total_amount FROM bookings WHERE booking_id = ?`, { replacements: [bookingId] });
+    const [bookings] = await sequelize.query(`SELECT customer_id, total_amount FROM bookings WHERE booking_id = ?`, { replacements: [bookingId] });
     if (bookings.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng!' });
+
+    const reqUserId = req.user?.id || req.user?.user_id || req.user?.userId;
+    const reqRoleId = Number(req.user?.role_id || req.user?.role || 6);
+    const isStaff = [1, 2, 3, 4].includes(reqRoleId);
+    if (!isStaff && bookings[0].customer_id && Number(bookings[0].customer_id) !== Number(reqUserId)) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền thiết lập thanh toán cho đơn hàng này!' });
+    }
 
     const amount = Math.round(Number(bookings[0].total_amount || 0));
     const txnCode = payment_method === 'VNPAY_QR' ? `THANHTOAN${bookingId}` : ('TXN_' + Date.now());
@@ -1155,8 +1162,9 @@ const applyRescheduleBooking = async ({ bookingId, changeId, newDepartureId, pay
 exports.createChangeRequest = async (req, res) => {
   try {
     const { booking_id, request_type, reason, new_departure_id, auto_approve, staff_note, payment_method } = req.body;
-    const userRole = (req.user?.role || '').toUpperCase();
-    const isStaffOrAdmin = userRole === 'STAFF' || userRole === 'ADMIN' || userRole === 'MANAGER';
+    const userRoleStr = String(req.user?.role || '').toUpperCase();
+    const userRoleId = Number(req.user?.role_id || req.user?.role || 0);
+    const isStaffOrAdmin = [1, 2, 3, 4].includes(userRoleId) || ['STAFF', 'ADMIN', 'MANAGER'].includes(userRoleStr);
     const currentUserId = req.user?.id || req.user?.user_id || req.user?.userId;
 
     if (!booking_id || !request_type) {
@@ -2389,6 +2397,12 @@ exports.getSepayPaymentInfo = async (req, res) => {
                 return res.status(404).json({ success: false, message: 'Không tìm thấy đơn đặt dịch vụ!' });
             }
             orderInfo = rows[0];
+            const reqUserId = req.user?.id || req.user?.user_id || req.user?.userId;
+            const reqRoleId = Number(req.user?.role_id || req.user?.role || 6);
+            const isStaff = [1, 2, 3, 4].includes(reqRoleId);
+            if (!isStaff && orderInfo.customer_id && Number(orderInfo.customer_id) !== Number(reqUserId)) {
+                return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập thông tin thanh toán của đơn dịch vụ này!' });
+            }
             transferContent = `THANHTOANSRV${bookingId}`;
             orderCode = `#SRV-${String(bookingId).padStart(4, '0')}`;
             orderTitle = orderInfo.service_name || `Dịch vụ #${bookingId}`;
@@ -3895,9 +3909,19 @@ exports.getStaffNotifications = async (req, res) => {
 exports.markNotificationAsRead = async (req, res) => {
   try {
     const { id } = req.params;
-    await sequelize.query(`UPDATE notifications SET is_read = 1 WHERE notification_id = ?`, {
-      replacements: [id]
-    });
+    const userId = req.user?.id || req.user?.user_id || req.user?.userId;
+    const roleId = Number(req.user?.role_id || req.user?.role || 6);
+    if (roleId === 1) {
+      await sequelize.query(`UPDATE notifications SET is_read = 1 WHERE notification_id = ?`, { replacements: [id] });
+    } else {
+      const [result] = await sequelize.query(
+        `UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND (user_id = ? OR user_id IS NULL)`,
+        { replacements: [id, userId] }
+      );
+      if (result?.affectedRows === 0) {
+        return res.status(403).json({ success: false, message: 'Không tìm thấy hoặc bạn không có quyền cập nhật thông báo này.' });
+      }
+    }
     res.status(200).json({ success: true, message: 'Đã đánh dấu thông báo là đã đọc.' });
   } catch (error) {
     console.error('❌ Lỗi markNotificationAsRead:', error);
@@ -3962,9 +3986,19 @@ exports.markAllNotificationsAsRead = async (req, res) => {
 exports.deleteNotification = async (req, res) => {
   try {
     const { id } = req.params;
-    await sequelize.query(`DELETE FROM notifications WHERE notification_id = ?`, {
-      replacements: [id]
-    });
+    const userId = req.user?.id || req.user?.user_id || req.user?.userId;
+    const roleId = Number(req.user?.role_id || req.user?.role || 6);
+    if (roleId === 1) {
+      await sequelize.query(`DELETE FROM notifications WHERE notification_id = ?`, { replacements: [id] });
+    } else {
+      const [result] = await sequelize.query(
+        `DELETE FROM notifications WHERE notification_id = ? AND (user_id = ? OR user_id IS NULL)`,
+        { replacements: [id, userId] }
+      );
+      if (result?.affectedRows === 0) {
+        return res.status(403).json({ success: false, message: 'Không tìm thấy hoặc bạn không có quyền xóa thông báo này.' });
+      }
+    }
     res.status(200).json({ success: true, message: 'Đã xóa thông báo thành công.' });
   } catch (error) {
     console.error('❌ Lỗi deleteNotification:', error);

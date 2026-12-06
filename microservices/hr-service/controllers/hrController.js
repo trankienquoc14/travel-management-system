@@ -1225,7 +1225,7 @@ exports.gpsCheckIn = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Khách hàng không sử dụng tính năng chấm công nhân sự!' });
     }
 
-    const { latitude, longitude, location_address, device_info, notes, face_image, match_confidence, face_verified } = req.body;
+    const { latitude, longitude, location_address, device_info, notes, face_image, face_descriptor, match_confidence, face_verified } = req.body;
     
     // Sử dụng ngày và giờ chuẩn theo múi giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
     const now = new Date();
@@ -1254,6 +1254,50 @@ exports.gpsCheckIn = async (req, res) => {
         success: false,
         message: `Xác thực khuôn mặt thất bại! Khuôn mặt không trùng khớp với hồ sơ nhân viên (Độ khớp: ${confidenceScore.toFixed(1)}% < 75%). Hệ thống từ chối ghi nhận chấm công!`
       });
+    }
+
+    // 🔒 ĐỐI CHIẾU SINH TRẮC HỌC 128 CHIỀU PHÍA SERVER (Chống giả mạo body request)
+    const [userFaceRows] = await sequelize.query(
+      'SELECT face_descriptor FROM users WHERE user_id = ? LIMIT 1',
+      { replacements: [userId] }
+    );
+    const storedRaw = userFaceRows[0]?.face_descriptor;
+    if (storedRaw) {
+      let storedDescriptors = [];
+      try {
+        const parsed = typeof storedRaw === 'string' ? JSON.parse(storedRaw) : storedRaw;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          storedDescriptors = Array.isArray(parsed[0]) ? parsed : [parsed];
+        }
+      } catch {
+        storedDescriptors = [];
+      }
+
+      if (storedDescriptors.length > 0) {
+        if (!Array.isArray(face_descriptor) || face_descriptor.length !== 128 || face_descriptor.some(v => !Number.isFinite(Number(v)))) {
+          return res.status(400).json({
+            success: false,
+            message: 'Thiếu dữ liệu véc-tơ khuôn mặt 128 chiều để xác thực sinh trắc học!'
+          });
+        }
+        let minDistance = Infinity;
+        for (const refVec of storedDescriptors) {
+          if (!Array.isArray(refVec) || refVec.length !== 128) continue;
+          let sumSq = 0;
+          for (let i = 0; i < 128; i++) {
+            const diff = Number(face_descriptor[i]) - Number(refVec[i]);
+            sumSq += diff * diff;
+          }
+          const dist = Math.sqrt(sumSq);
+          if (dist < minDistance) minDistance = dist;
+        }
+        if (minDistance > 0.38) {
+          return res.status(403).json({
+            success: false,
+            message: `Xác thực sinh trắc học phía máy chủ thất bại (khoảng cách Euclid ${minDistance.toFixed(3)} > 0.38)!`
+          });
+        }
+      }
     }
 
     // 🏢 KIỂM TRA BÁN KÍNH GPS THEO VAI TRÒ (ROLE-BASED GEOFENCING)

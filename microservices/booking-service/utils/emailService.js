@@ -24,8 +24,8 @@ let isEthereal = false;
  * Kênh 4: Gmail SMTP STARTTLS Port 587 (Dự phòng nếu Port 465 bị mạng Cloud chặn)
  */
 async function dispatchEmail({ to, subject, html, text }) {
-  const emailUser = (process.env.EMAIL_USER || 'doantram0901@gmail.com').replace(/["'\s]/g, '');
-  const emailPass = (process.env.EMAIL_PASS || 'gzqf tdxk bywf pali').replace(/["'\s]/g, '');
+  const emailUser = (process.env.EMAIL_USER || '').replace(/["'\s]/g, '');
+  const emailPass = (process.env.EMAIL_PASS || '').replace(/["'\s]/g, '');
 
   // 1. Kênh Brevo HTTP REST API (Port 443 HTTPS)
   const brevoKey = (process.env.BREVO_API_KEY || '').trim();
@@ -122,8 +122,8 @@ async function dispatchEmail({ to, subject, html, text }) {
 async function getTransporter() {
   if (cachedTransporter) return cachedTransporter;
 
-  const emailUser = (process.env.EMAIL_USER || 'doantram0901@gmail.com').replace(/["'\s]/g, '');
-  const emailPass = (process.env.EMAIL_PASS || 'gzqf tdxk bywf pali').replace(/["'\s]/g, '');
+  const emailUser = (process.env.EMAIL_USER || '').replace(/["'\s]/g, '');
+  const emailPass = (process.env.EMAIL_PASS || '').replace(/["'\s]/g, '');
 
   if (emailUser && emailPass) {
     cachedTransporter = nodemailer.createTransport({

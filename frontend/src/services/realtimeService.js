@@ -19,6 +19,7 @@ export const getRealtimeSocket = () => {
   if (!socketInstance) {
     socketInstance = io(REALTIME_SERVER_URL, {
       transports: ['websocket', 'polling'],
+      auth: (cb) => cb({ token: localStorage.getItem('token') || '' }),
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,

@@ -64,7 +64,8 @@ exports.createPlace = async (req, res) => {
             ] 
         });
 
-        res.status(201).json({ success: true, message: 'Thêm địa điểm thành công', place_id: result.insertId });
+        const insertedId = result?.insertId ?? result;
+        res.status(201).json({ success: true, message: 'Thêm địa điểm thành công', place_id: insertedId });
     } catch (error) {
         console.error("Lỗi thêm địa điểm:", error);
         res.status(500).json({ success: false, message: error.message });

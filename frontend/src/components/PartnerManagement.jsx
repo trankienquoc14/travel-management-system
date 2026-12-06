@@ -16,7 +16,10 @@ const PartnerManagement = ({ onAddNew, onEdit, refreshTrigger = 0 }) => {
     const fetchPartners = async () => {
         setLoading(true);
         try {
-            const res = await axios.get("http://localhost:5000/api/partners");
+            const token = localStorage.getItem('token');
+            const res = await axios.get("http://localhost:5000/api/partners", {
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            });
             if (res.data.success) {
                 setPartners(res.data.data || []);
             }

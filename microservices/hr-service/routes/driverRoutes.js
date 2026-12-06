@@ -40,19 +40,19 @@ const handleExpenseUpload = (req, res, next) => {
   });
 };
 
-// Tất cả các tuyến đường của Tài xế đều bảo vệ bằng JWT Token
-router.get('/all-drivers', protect, driverController.getAllDriversList);
-router.get('/work', protect, driverController.getAssignedTrips);
-router.get('/departures/:departureId/passengers', protect, driverController.getDeparturePassengers);
-router.get('/tours/:tourId/itinerary', protect, driverController.getTripItinerary);
+// Tất cả các tuyến đường của Tài xế đều bảo vệ bằng JWT Token & phân quyền nội bộ
+router.get('/all-drivers', protect, restrictTo(1, 2, 3, 4, 8), driverController.getAllDriversList);
+router.get('/work', protect, restrictTo(1, 2, 3, 4, 8), driverController.getAssignedTrips);
+router.get('/departures/:departureId/passengers', protect, restrictTo(1, 2, 3, 4, 8), driverController.getDeparturePassengers);
+router.get('/tours/:tourId/itinerary', protect, restrictTo(1, 2, 3, 4, 8), driverController.getTripItinerary);
 router.put('/departures/:departureId/status', protect, restrictTo(1, 3, 8), driverController.updateTripStatus);
 
 // Chi phí chuyến đi (xăng dầu, cầu đường, đỗ xe, rửa xe, sửa chữa...)
-router.get('/departures/:departureId/expenses', protect, driverController.getTripExpenses);
+router.get('/departures/:departureId/expenses', protect, restrictTo(1, 2, 3, 4, 8), driverController.getTripExpenses);
 router.post('/expenses', protect, restrictTo(1, 3, 8), handleExpenseUpload, driverController.createTripExpense);
 
 // Sự cố & bảo dưỡng xe
-router.get('/departures/:departureId/incidents', protect, driverController.getVehicleIncidents);
+router.get('/departures/:departureId/incidents', protect, restrictTo(1, 2, 3, 4, 8), driverController.getVehicleIncidents);
 router.post('/incidents', protect, restrictTo(1, 3, 8), upload.single('image'), driverController.reportVehicleIncident);
 
 module.exports = router;

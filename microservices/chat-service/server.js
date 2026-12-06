@@ -37,9 +37,20 @@ if (!fs.existsSync(uploadsDir)) {
 app.use('/uploads/chat', express.static(uploadsDir));
 
 // Cấu hình Multer upload (lưu buffer vào MySQL để không mất file khi deploy/restart trên cloud)
+const BLOCKED_CHAT_EXTENSIONS = /\.(html?|svg|js|mjs|cjs|exe|bat|cmd|sh|php|phtml)$/i;
+const BLOCKED_CHAT_MIMES = /^(text\/html|image\/svg\+xml|application\/(x-)?javascript|text\/javascript)$/i;
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 } // 25MB max
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB max
+  fileFilter: (req, file, cb) => {
+    const extBlocked = BLOCKED_CHAT_EXTENSIONS.test(file.originalname || '');
+    const mimeBlocked = BLOCKED_CHAT_MIMES.test(file.mimetype || '');
+    if (extBlocked || mimeBlocked) {
+      return cb(new Error('Định dạng tệp không được phép tải lên vì lý do bảo mật!'), false);
+    }
+    cb(null, true);
+  }
 });
 
 let attachmentsTableReady = false;
@@ -163,18 +174,42 @@ async function saveMessageToDb({
   );
   const updatedConv = convRows[0];
 
-  // Broadcast realtime qua Socket.IO
+  // Broadcast realtime qua Socket.IO (chỉ gửi cho nhân viên & phòng hội thoại liên quan)
   io.to(`conversation_${conversation_id}`).emit('new_message', savedMsg);
-  io.emit('conversation_updated', updatedConv);
+  io.to('staff_room').emit('conversation_updated', updatedConv);
+  io.to(`conversation_${conversation_id}`).emit('conversation_updated', updatedConv);
 
   return savedMsg;
 }
 
+function requireStaffJwt(req, res, next) {
+  const user = extractAuthUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để truy cập!' });
+  }
+  const roleId = Number(user.role_id || user.role || 6);
+  if (![1, 2, 3, 4, 5].includes(roleId)) {
+    return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập chức năng nhân viên!' });
+  }
+  req.user = user;
+  next();
+}
+
 // =================== REST APIS ===================
 
-// 0. Endpoint Realtime Broadcast chung cho toàn bộ hệ thống
+// 0. Endpoint Realtime Broadcast chung cho toàn bộ hệ thống (chỉ nhận nội bộ hoặc Staff JWT)
 app.post('/api/chat/broadcast', (req, res) => {
   try {
+    const internalSecret = process.env.INTERNAL_API_SECRET || process.env.JWT_SECRET;
+    const reqSecret = req.headers['x-internal-secret'];
+    const isInternal = internalSecret && reqSecret && reqSecret === internalSecret;
+    if (!isInternal) {
+      const user = extractAuthUser(req);
+      const roleId = Number(user?.role_id || user?.role || 0);
+      if (!user || ![1, 2, 3, 4, 5].includes(roleId)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized broadcast' });
+      }
+    }
     const { event, data, room } = req.body;
     if (!event) return res.status(400).json({ success: false, message: 'Event is required' });
     if (room) {
@@ -272,7 +307,7 @@ app.post('/api/chat/init', async (req, res) => {
 });
 
 // 2. Nhân viên: Lấy danh sách tất cả các cuộc hội thoại
-app.get('/api/chat/conversations', async (req, res) => {
+app.get('/api/chat/conversations', requireStaffJwt, async (req, res) => {
   try {
     const { status, search } = req.query;
     let sql = 'SELECT * FROM chat_conversations WHERE 1=1';
@@ -298,7 +333,7 @@ app.get('/api/chat/conversations', async (req, res) => {
 });
 
 // 2b. Lấy danh sách tài khoản khách hàng từ hệ thống để nhân viên chủ động chọn nhắn tin
-app.get('/api/chat/customers', async (req, res) => {
+app.get('/api/chat/customers', requireStaffJwt, async (req, res) => {
   try {
     const { search } = req.query;
     let sql = 'SELECT user_id, full_name, email, phone, avatar FROM users WHERE role_id = 6';
@@ -427,9 +462,17 @@ app.get('/api/chat/files/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tệp đính kèm' });
     }
     const file = rows[0];
-    res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
+    const safeMime = file.mime_type || 'application/octet-stream';
+    const isSafeInline =
+      (safeMime.startsWith('image/') && !safeMime.includes('svg')) ||
+      safeMime.startsWith('audio/') ||
+      safeMime.startsWith('video/') ||
+      safeMime === 'application/pdf';
+    const disposition = isSafeInline ? 'inline' : 'attachment';
+    res.setHeader('Content-Type', safeMime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Length', file.file_size || Buffer.byteLength(file.file_data));
-    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.file_name || 'attachment')}`);
+    res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.file_name || 'attachment')}`);
     res.setHeader('Cache-Control', 'public, max-age=31536000');
     res.send(file.file_data);
   } catch (error) {
@@ -441,6 +484,13 @@ app.get('/api/chat/files/:id', async (req, res) => {
 // 6. Gửi tin nhắn qua REST API
 app.post('/api/chat/messages', async (req, res) => {
   try {
+    if (req.body?.sender_type === 'staff') {
+      const user = extractAuthUser(req);
+      const roleId = Number(user?.role_id || user?.role || 0);
+      if (!user || ![1, 2, 3, 4, 5].includes(roleId)) {
+        return res.status(403).json({ success: false, message: 'Chỉ nhân viên mới có quyền gửi tin nhắn với tư cách staff!' });
+      }
+    }
     const savedMsg = await saveMessageToDb(req.body);
     res.json({ success: true, data: savedMsg });
   } catch (error) {
@@ -456,7 +506,8 @@ function extractAuthUser(req) {
     if (!authHeader.startsWith('Bearer ')) return null;
     const token = authHeader.slice(7).trim();
     if (!token) return null;
-    const secret = process.env.JWT_SECRET || 'travel_management_secret_key_2026';
+    const secret = process.env.JWT_SECRET;
+    if (!secret) return null;
     return jwt.verify(token, secret);
   } catch {
     return null;
@@ -713,7 +764,15 @@ app.post('/api/chat/ai/stream', async (req, res) => {
 // =================== SOCKET.IO REALTIME ===================
 
 io.on('connection', (socket) => {
-  // console.log('Client connected to Socket.IO:', socket.id);
+  let socketUser = null;
+  try {
+    const rawToken = socket.handshake.auth?.token || '';
+    if (rawToken && process.env.JWT_SECRET) {
+      socketUser = jwt.verify(rawToken, process.env.JWT_SECRET);
+    }
+  } catch {
+    socketUser = null;
+  }
 
   // Tham gia phòng hội thoại cụ thể
   socket.on('join_conversation', (convId) => {
@@ -729,24 +788,45 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Tham gia phòng chung của nhân viên
+  // Tham gia phòng chung của nhân viên (yêu cầu JWT Staff/Admin)
   socket.on('join_staff', () => {
-    socket.join('staff_room');
+    const roleId = Number(socketUser?.role_id || socketUser?.role || 0);
+    if (socketUser && [1, 2, 3, 4, 5].includes(roleId)) {
+      socket.join('staff_room');
+    }
   });
 
-  // Tham gia phòng người dùng (khách hoặc nhân viên)
+  // Tham gia phòng người dùng (yêu cầu JWT trùng userId hoặc Staff/Admin)
   socket.on('join_user', (userId) => {
-    if (userId) socket.join(`user_${userId}`);
+    if (!userId || !socketUser) return;
+    const authUid = socketUser.id || socketUser.user_id || socketUser.userId;
+    const roleId = Number(socketUser.role_id || socketUser.role || 0);
+    if (Number(authUid) === Number(userId) || [1, 2, 3, 4].includes(roleId)) {
+      socket.join(`user_${userId}`);
+    }
   });
 
-  // Tham gia phòng theo vai trò (1: Admin, 3: Office Staff, 4: Tour Manager...)
+  // Tham gia phòng theo vai trò (yêu cầu JWT trùng roleId hoặc Admin)
   socket.on('join_role', (roleId) => {
-    if (roleId) socket.join(`role_${roleId}`);
+    if (!roleId || !socketUser) return;
+    const authRole = Number(socketUser.role_id || socketUser.role || 0);
+    if (authRole === Number(roleId) || authRole === 1) {
+      socket.join(`role_${roleId}`);
+    }
   });
 
   // Sự kiện gửi tin nhắn qua Socket
   socket.on('send_message', async (data, callback) => {
     try {
+      if (data?.sender_type === 'staff') {
+        const roleId = Number(socketUser?.role_id || socketUser?.role || 0);
+        if (!socketUser || ![1, 2, 3, 4, 5].includes(roleId)) {
+          if (typeof callback === 'function') {
+            callback({ success: false, error: 'Unauthorized staff message' });
+          }
+          return;
+        }
+      }
       const savedMsg = await saveMessageToDb(data);
       if (typeof callback === 'function') {
         callback({ success: true, data: savedMsg });

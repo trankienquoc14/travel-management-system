@@ -19,8 +19,8 @@ let isEthereal = false;
  * Điều phối gửi email thông minh đa kênh (Brevo HTTPS REST API, Resend HTTPS REST API, Gmail SMTP fallback)
  */
 async function dispatchEmail({ to, subject, html, text }) {
-  const emailUser = (process.env.EMAIL_USER || 'doantram0901@gmail.com').replace(/["'\s]/g, '');
-  const emailPass = (process.env.EMAIL_PASS || 'gzqf tdxk bywf pali').replace(/["'\s]/g, '');
+  const emailUser = (process.env.EMAIL_USER || '').replace(/["'\s]/g, '');
+  const emailPass = (process.env.EMAIL_PASS || '').replace(/["'\s]/g, '');
 
   // 1. Kênh Brevo HTTP REST API (Port 443 HTTPS - không bị chặn trên Cloud)
   const brevoKey = (process.env.BREVO_API_KEY || '').trim();
@@ -99,8 +99,8 @@ async function dispatchEmail({ to, subject, html, text }) {
 async function getTransporter() {
   if (cachedTransporter) return cachedTransporter;
 
-  const emailUser = (process.env.EMAIL_USER || 'doantram0901@gmail.com').trim();
-  const emailPass = (process.env.EMAIL_PASS || 'gzqf tdxk bywf pali').replace(/\s+/g, '');
+  const emailUser = (process.env.EMAIL_USER || '').trim();
+  const emailPass = (process.env.EMAIL_PASS || '').replace(/\s+/g, '');
 
   if (emailUser && emailPass) {
     // Ưu tiên service: 'gmail' (cổng 465 SSL, không bị chặn port 587 trên cloud hosting)

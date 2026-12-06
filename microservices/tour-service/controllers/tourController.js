@@ -138,7 +138,9 @@ exports.getTourById = async (req, res) => {
       if (!authUser && req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
         try {
           const token = req.headers.authorization.split(' ')[1];
-          authUser = jwt.verify(token, process.env.JWT_SECRET || 'your_jwt_secret');
+          if (process.env.JWT_SECRET) {
+            authUser = jwt.verify(token, process.env.JWT_SECRET);
+          }
         } catch (jwtErr) {
           // Token không hợp lệ hoặc hết hạn
         }

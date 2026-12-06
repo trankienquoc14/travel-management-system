@@ -10,11 +10,15 @@ const CHAT_SERVICE_URL = process.env.CHAT_SERVICE_URL || 'http://localhost:5005'
  */
 const broadcastRealtime = async (event, data = {}, room = null) => {
   try {
+    const internalSecret = process.env.INTERNAL_API_SECRET || process.env.JWT_SECRET || '';
     await axios.post(`${CHAT_SERVICE_URL}/api/chat/broadcast`, {
       event,
       data,
       room
-    }, { timeout: 3000 });
+    }, {
+      timeout: 3000,
+      headers: internalSecret ? { 'x-internal-secret': internalSecret } : {}
+    });
   } catch (err) {
     // Luồng chính không bị gián đoạn nếu realtime tạm bận
   }

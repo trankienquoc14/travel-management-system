@@ -676,6 +676,9 @@ const Dashboard = () => {
                       <li className={activeTab === "partners" || activeTab === "partner_form" ? "active" : ""} onClick={() => setActiveTab("partners")}>
                         🤝 Quản lý Đối tác
                       </li>
+                      <li className={activeTab === 'services' || activeTab === 'service_form' ? 'active' : ''} onClick={() => setActiveTab('services')}>
+                        🏨 Quản lý Dịch vụ
+                      </li>
                       <li className={activeTab === 'incidents' ? 'active' : ''} onClick={() => setActiveTab('incidents')}>
                         ⚠️ Xử lý sự cố Tour
                       </li>

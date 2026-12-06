@@ -234,13 +234,24 @@ exports.createSupplement = async (req, res) => {
 exports.getMyPartnerRequests = async (req, res) => {
     try {
         const userId = req.user.user_id || req.user.id;
-        const [u] = await sequelize.query('SELECT partner_group FROM users WHERE user_id = ?', { replacements: [userId] });
-        const partnerType = u[0]?.partner_group;
         
-        if (!partnerType) {
+        const [u] = await sequelize.query(
+            `SELECT u.partner_group, p.partner_id
+             FROM users u
+             LEFT JOIN partners p ON LOWER(TRIM(u.email)) = LOWER(TRIM(p.email))
+             WHERE u.user_id = ?
+             LIMIT 1`,
+            { replacements: [userId] }
+        );
+        const partnerType = u[0]?.partner_group;
+        const linkedPartnerId = u[0]?.partner_id || null;
+        if (!partnerType && !linkedPartnerId) {
             return res.status(403).json({ success: false, message: 'You do not have a partner group assigned.' });
         }
-        
+
+        const filterSql = linkedPartnerId ? 'sr.partner_id = ?' : 'sr.service_type = ?';
+        const filterParam = linkedPartnerId || partnerType;
+
         const q = `
             SELECT 
                 sr.*, 
@@ -253,11 +264,11 @@ exports.getMyPartnerRequests = async (req, res) => {
             JOIN tours t ON d.tour_id = t.tour_id
             JOIN partners p ON sr.partner_id = p.partner_id
             LEFT JOIN service_request_groups pg ON g.parent_id = pg.id
-            WHERE sr.service_type = ?
+            WHERE ${filterSql}
             ORDER BY sr.created_at DESC
         `;
         
-        const [rows] = await sequelize.query(q, { replacements: [partnerType] });
+        const [rows] = await sequelize.query(q, { replacements: [filterParam] });
         
         const mapped = rows.map(r => ({
             ...r,
@@ -277,14 +288,22 @@ exports.acceptRequest = async (req, res) => {
         const userId = req.user.user_id || req.user.id;
         
         // Verify ownership/role
-        const [u] = await sequelize.query('SELECT partner_group FROM users WHERE user_id = ?', { replacements: [userId] });
+        const [u] = await sequelize.query(
+            `SELECT u.partner_group, p.partner_id
+             FROM users u
+             LEFT JOIN partners p ON LOWER(TRIM(u.email)) = LOWER(TRIM(p.email))
+             WHERE u.user_id = ?
+             LIMIT 1`,
+            { replacements: [userId] }
+        );
         const partnerType = u[0]?.partner_group;
+        const linkedPartnerId = u[0]?.partner_id || null;
         
-        const [sr] = await sequelize.query('SELECT service_type FROM service_requests WHERE request_id = ?', { replacements: [id] });
+        const [sr] = await sequelize.query('SELECT service_type, partner_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
         if (sr.length === 0) return res.status(404).json({ success: false, message: 'Request not found' });
         
-        if (sr[0].service_type !== partnerType) {
-            return res.status(403).json({ success: false, message: 'Unauthorized for this service type' });
+        if (linkedPartnerId ? Number(sr[0].partner_id) !== Number(linkedPartnerId) : sr[0].service_type !== partnerType) {
+            return res.status(403).json({ success: false, message: 'Unauthorized for this service request' });
         }
         
         await sequelize.query(
@@ -340,14 +359,22 @@ exports.rejectRequest = async (req, res) => {
         if (!reason) return res.status(400).json({ success: false, message: 'Lý do từ chối là bắt buộc' });
         
         // Verify ownership/role
-        const [u] = await sequelize.query('SELECT partner_group FROM users WHERE user_id = ?', { replacements: [userId] });
+        const [u] = await sequelize.query(
+            `SELECT u.partner_group, p.partner_id
+             FROM users u
+             LEFT JOIN partners p ON LOWER(TRIM(u.email)) = LOWER(TRIM(p.email))
+             WHERE u.user_id = ?
+             LIMIT 1`,
+            { replacements: [userId] }
+        );
         const partnerType = u[0]?.partner_group;
+        const linkedPartnerId = u[0]?.partner_id || null;
         
-        const [sr] = await sequelize.query('SELECT service_type FROM service_requests WHERE request_id = ?', { replacements: [id] });
+        const [sr] = await sequelize.query('SELECT service_type, partner_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
         if (sr.length === 0) return res.status(404).json({ success: false, message: 'Request not found' });
         
-        if (sr[0].service_type !== partnerType) {
-            return res.status(403).json({ success: false, message: 'Unauthorized for this service type' });
+        if (linkedPartnerId ? Number(sr[0].partner_id) !== Number(linkedPartnerId) : sr[0].service_type !== partnerType) {
+            return res.status(403).json({ success: false, message: 'Unauthorized for this service request' });
         }
         
         await sequelize.query(
@@ -398,12 +425,23 @@ exports.rejectRequest = async (req, res) => {
 exports.getPartnerSummary = async (req, res) => {
     try {
         const userId = req.user.user_id || req.user.id;
-        const [u] = await sequelize.query('SELECT partner_group FROM users WHERE user_id = ?', { replacements: [userId] });
+        const [u] = await sequelize.query(
+            `SELECT u.partner_group, p.partner_id
+             FROM users u
+             LEFT JOIN partners p ON LOWER(TRIM(u.email)) = LOWER(TRIM(p.email))
+             WHERE u.user_id = ?
+             LIMIT 1`,
+            { replacements: [userId] }
+        );
         const partnerType = u[0]?.partner_group;
+        const linkedPartnerId = u[0]?.partner_id || null;
         
-        if (!partnerType) {
+        if (!partnerType && !linkedPartnerId) {
             return res.status(403).json({ success: false, message: 'You do not have a partner group assigned.' });
         }
+
+        const filterSql = linkedPartnerId ? 'sr.partner_id = ?' : 'sr.service_type = ?';
+        const filterParam = linkedPartnerId || partnerType;
         
         const q = `
             SELECT 
@@ -415,9 +453,9 @@ exports.getPartnerSummary = async (req, res) => {
             JOIN departures d ON sr.departure_id = d.departure_id
             JOIN tours t ON d.tour_id = t.tour_id
             JOIN partners p ON sr.partner_id = p.partner_id
-            WHERE sr.service_type = ?
+            WHERE ${filterSql}
         `;
-        const [rows] = await sequelize.query(q, { replacements: [partnerType] });
+        const [rows] = await sequelize.query(q, { replacements: [filterParam] });
         
         const summaryMap = {};
         const serviceIds = new Set();

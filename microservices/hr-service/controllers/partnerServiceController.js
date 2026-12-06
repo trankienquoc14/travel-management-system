@@ -81,10 +81,27 @@ exports.addServiceToInventory = async (req, res) => {
     }
 };
 
-// 3. XÓA CỨNG (Vì bảng services của bạn chưa có cột status)
+// 3. XÓA CỨNG (Có kiểm tra quyền sở hữu đối tác)
 exports.deletePartnerService = async (req, res) => {
     try {
+        const userId = req.user?.id || req.user?.userId || req.user?.user_id;
+        const roleId = Number(req.user?.role_id || req.user?.role || 6);
+        const isStaffOrAdmin = [1, 2, 3, 4].includes(roleId);
         const { id } = req.params;
+
+        if (!isStaffOrAdmin) {
+            const [owned] = await sequelize.query(`
+                SELECT ps.partner_service_id
+                FROM services ps
+                JOIN partners p ON ps.partner_id = p.partner_id
+                JOIN users u ON u.email = p.email
+                WHERE ps.partner_service_id = ? AND u.user_id = ?
+            `, { replacements: [id, userId] });
+
+            if (owned.length === 0) {
+                return res.status(403).json({ success: false, message: 'Không thể xóa! Dịch vụ này không thuộc về bạn.' });
+            }
+        }
 
         // Xóa hẳn khỏi database
         const [result] = await sequelize.query(`

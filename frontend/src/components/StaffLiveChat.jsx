@@ -77,8 +77,10 @@ const StaffLiveChat = () => {
 
   // Khởi tạo Socket.IO & Tải dữ liệu ban đầu
   useEffect(() => {
+    const token = localStorage.getItem('token');
     const socket = io(SOCKET_SERVER_URL, {
-      transports: ['websocket', 'polling']
+      transports: ['websocket', 'polling'],
+      auth: { token }
     });
     socketRef.current = socket;
 
@@ -133,7 +135,10 @@ const StaffLiveChat = () => {
   const fetchConversations = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${CHAT_API_URL}/conversations`);
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${CHAT_API_URL}/conversations`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       if (res.data.success) {
         const list = res.data.data || [];
         setConversations(list);
@@ -152,7 +157,10 @@ const StaffLiveChat = () => {
   const fetchCustomerAccounts = async () => {
     setLoadingCustomers(true);
     try {
-      const res = await axios.get(`${CHAT_API_URL}/customers`);
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${CHAT_API_URL}/customers`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       if (res.data.success) {
         setCustomerAccounts(res.data.data || []);
       }
@@ -247,7 +255,7 @@ const StaffLiveChat = () => {
       if (socketRef.current?.connected) {
         socketRef.current.emit('send_message', payload);
       } else {
-        await axios.post(`${CHAT_API_URL}/messages`, payload);
+        await axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
       }
     } catch (err) {
       console.error('Lỗi gửi tin:', err);
@@ -301,7 +309,7 @@ const StaffLiveChat = () => {
         if (socketRef.current?.connected) {
           socketRef.current.emit('send_message', payload);
         } else {
-          await axios.post(`${CHAT_API_URL}/messages`, payload);
+          await axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
         }
       }
     } catch (err) {
@@ -335,7 +343,7 @@ const StaffLiveChat = () => {
           if (socketRef.current?.connected) {
             socketRef.current.emit('send_message', payload);
           } else {
-            await axios.post(`${CHAT_API_URL}/messages`, payload);
+            await axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
           }
         },
         () => {
@@ -353,7 +361,7 @@ const StaffLiveChat = () => {
           if (socketRef.current?.connected) {
             socketRef.current.emit('send_message', payload);
           } else {
-            axios.post(`${CHAT_API_URL}/messages`, payload);
+            axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
           }
         }
       );
@@ -441,7 +449,7 @@ const StaffLiveChat = () => {
           if (socketRef.current?.connected) {
             socketRef.current.emit('send_message', payload);
           } else {
-            await axios.post(`${CHAT_API_URL}/messages`, payload);
+            await axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
           }
         }
       } catch (err) {
