@@ -34,7 +34,7 @@ const ServiceManagement = () => {
     const [imagePreview, setImagePreview] = useState(null);
     const [mainTab, setMainTab] = useState('Active'); // 'Active' or 'Pending'
 
-    const categories = ['Tất cả', 'Xe 16 chỗ', 'Xe 29 chỗ', 'Xe 45 chỗ', 'Xe Giường Nằm', 'Xe Limousine', 'Khác'];
+    const categories = ['Tất cả', 'Khách sạn', 'Xe vận chuyển', 'Nhà hàng', 'Vé tham quan', 'Vé máy bay', 'Khác'];
 
     useEffect(() => {
         fetchData();
@@ -174,9 +174,7 @@ const ServiceManagement = () => {
 
     // Filter logic
     const filteredServices = services.filter(service => {
-        // Chỉ hiển thị phương tiện nội bộ (không có đối tác)
-        if (service.partner_id || service.partner_name) return false;
-        if (service.service_type !== 'Xe vận chuyển') return false;
+        // Hiển thị tất cả dịch vụ (bao gồm Khách sạn, Xe vận chuyển...)
 
         if (mainTab === 'Active' && service.status === 'Pending') return false;
         if (mainTab === 'Pending' && service.status !== 'Pending') return false;
@@ -226,8 +224,8 @@ const ServiceManagement = () => {
             {/* Header Section */}
             <div className="pm-header">
                 <div>
-                    <h2>Quản Lý Đội Xe Nội Bộ</h2>
-                    <p>Quản lý thông tin phương tiện vận chuyển và đội xe của công ty.</p>
+                    <h2>Quản Lý Dịch Vụ</h2>
+                    <p>Quản lý thông tin dịch vụ khách sạn, phương tiện vận chuyển và đối tác cung cấp.</p>
                 </div>
             </div>
 
@@ -238,13 +236,13 @@ const ServiceManagement = () => {
                         onClick={() => setMainTab('Active')} 
                         style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', backgroundColor: mainTab === 'Active' ? '#3b82f6' : '#e2e8f0', color: mainTab === 'Active' ? '#fff' : '#475569', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s' }}
                     >
-                        ✅ Xe Đang Hoạt Động
+                        ✅ Đang Hoạt Động
                     </button>
                     <button 
                         onClick={() => setMainTab('Pending')} 
                         style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', backgroundColor: mainTab === 'Pending' ? '#f59e0b' : '#e2e8f0', color: mainTab === 'Pending' ? '#fff' : '#475569', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s' }}
                     >
-                        ⏳ Xe Tạm Ngưng
+                        ⏳ Chờ Duyệt / Tạm Ngưng
                     </button>
                 </div>
             )}
@@ -263,7 +261,7 @@ const ServiceManagement = () => {
                         <div className="pm-form-grid">
                             
                             <div className="pm-form-group full">
-                                <label className="pm-form-label">Tên Phương Tiện <span>*</span></label>
+                                <label className="pm-form-label">Tên Dịch Vụ <span>*</span></label>
                                 <input 
                                     type="text" name="service_name" value={formData.service_name} onChange={handleInputChange} required 
                                     className="pm-form-input"
@@ -387,7 +385,7 @@ const ServiceManagement = () => {
                                 <Search size={20} />
                                 <input 
                                     type="text"
-                                    placeholder="Tìm kiếm phương tiện hoặc đối tác..."
+                                    placeholder="Tìm kiếm dịch vụ hoặc đối tác..."
                                     className="pm-search-input"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
