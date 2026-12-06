@@ -124,9 +124,53 @@ const HREmployeeManagement = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.full_name.trim()) return alert('Vui lòng nhập họ tên.');
-    if (!formData.email.trim()) return alert('Vui lòng nhập email.');
-    if (!editData && !formData.password.trim()) return alert('Vui lòng nhập mật khẩu cho tài khoản mới.');
+    const cleanName = formData.full_name.trim();
+    const cleanEmail = formData.email.trim().toLowerCase();
+    const cleanPhone = (formData.phone || '').trim();
+
+    if (!cleanName || cleanName.length < 2) {
+      return alert('Họ và tên phải có ít nhất 2 ký tự.');
+    }
+    if (/^\d+$/.test(cleanName)) {
+      return alert('Họ và tên không hợp lệ (không thể chỉ chứa chữ số).');
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return alert('Vui lòng nhập email đúng định dạng (ví dụ: ten@gmail.com).');
+    }
+    if (!editData && (!formData.password || formData.password.length < 6)) {
+      return alert('Mật khẩu cho tài khoản mới phải có ít nhất 6 ký tự.');
+    }
+    if (editData && formData.password && formData.password.length < 6) {
+      return alert('Mật khẩu mới phải có ít nhất 6 ký tự.');
+    }
+    if (!editData && !cleanPhone) {
+      return alert('Vui lòng nhập số điện thoại nhân viên.');
+    }
+    if (cleanPhone && !/^0(3|5|7|8|9)\d{8}$/.test(cleanPhone)) {
+      return alert('Số điện thoại phải gồm 10 chữ số hợp lệ tại Việt Nam (bắt đầu bằng 03, 05, 07, 08 hoặc 09).');
+    }
+    if (formData.date_of_birth) {
+      const dob = new Date(formData.date_of_birth);
+      const today = new Date();
+      if (isNaN(dob.getTime()) || dob > today) {
+        return alert('Ngày sinh không hợp lệ hoặc lớn hơn ngày hiện tại.');
+      }
+      let age = today.getFullYear() - dob.getFullYear();
+      const m = today.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        age--;
+      }
+      if (age < 18) {
+        return alert('Nhân viên phải đủ 18 tuổi trở lên.');
+      }
+    }
+
+    const submitPayload = {
+      ...formData,
+      full_name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone
+    };
 
     setIsSubmitting(true);
     try {
@@ -135,7 +179,7 @@ const HREmployeeManagement = () => {
         // Cập nhật
         const res = await axios.put(
           `http://localhost:5000/api/hr/employees/${editData.user_id}`,
-          formData,
+          submitPayload,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (res.data.success) {
@@ -147,7 +191,7 @@ const HREmployeeManagement = () => {
         // Thêm mới
         const res = await axios.post(
           'http://localhost:5000/api/hr/employees',
-          formData,
+          submitPayload,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (res.data.success) {
@@ -262,7 +306,10 @@ const HREmployeeManagement = () => {
                 type="text" 
                 name="full_name" 
                 value={formData.full_name} 
-                onChange={handleChange} 
+                onChange={handleChange}
+                minLength={2}
+                maxLength={100}
+                placeholder="Nhập họ và tên đầy đủ"
                 required 
               />
             </div>
@@ -274,30 +321,36 @@ const HREmployeeManagement = () => {
                 name="email" 
                 value={formData.email} 
                 onChange={handleChange} 
+                placeholder="example@gmail.com"
                 required 
                 disabled={!!editData} // Không cho đổi email của user đã có để tránh lỗi
               />
             </div>
 
             <div className="form-group">
-              <label>Mật khẩu {editData ? '(Bỏ trống nếu giữ nguyên)' : '*'}</label>
+              <label>Mật khẩu {editData ? '(Bỏ trống nếu giữ nguyên)' : '* (Tối thiểu 6 ký tự)'}</label>
               <input 
                 type="password" 
                 name="password" 
                 value={formData.password} 
                 onChange={handleChange} 
-                placeholder={editData ? '••••••' : 'Nhập mật khẩu'} 
+                minLength={6}
+                placeholder={editData ? '••••••' : 'Tối thiểu 6 ký tự'} 
                 required={!editData}
               />
             </div>
 
             <div className="form-group">
-              <label>Số điện thoại</label>
+              <label>Số điện thoại {editData ? '' : '*'}</label>
               <input 
-                type="text" 
+                type="tel" 
                 name="phone" 
                 value={formData.phone} 
-                onChange={handleChange} 
+                onChange={handleChange}
+                maxLength={10}
+                pattern="0[35789][0-9]{8}"
+                placeholder="VD: 0912345678"
+                required={!editData}
               />
             </div>
 
@@ -311,12 +364,13 @@ const HREmployeeManagement = () => {
             </div>
 
             <div className="form-group">
-              <label>Ngày sinh</label>
+              <label>Ngày sinh (Đủ 18 tuổi)</label>
               <input 
                 type="date" 
                 name="date_of_birth" 
                 value={formData.date_of_birth} 
-                onChange={handleChange} 
+                onChange={handleChange}
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split('T')[0]}
               />
             </div>
 

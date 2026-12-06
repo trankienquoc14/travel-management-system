@@ -88,6 +88,8 @@ const AdminUserManagement = () => {
         return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#f0f9ff', color: '#075985', border: '1px solid #bae6fd', fontWeight: '700', fontSize: '12px' }}>👤 Customer</span>;
       case 7:
         return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#fdf2f8', color: '#9d174d', border: '1px solid #fbcfe8', fontWeight: '700', fontSize: '12px' }}>🏪 Partner</span>;
+      case 8:
+        return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#ecfeff', color: '#0e7490', border: '1px solid #a5f3fc', fontWeight: '700', fontSize: '12px' }}>🚗 Driver</span>;
       default:
         return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', fontWeight: '700', fontSize: '12px' }}>Role {roleId}</span>;
     }
@@ -106,12 +108,13 @@ const AdminUserManagement = () => {
     }
   };
 
-  // Lọc người dùng
+  // Lọc người dùng (trừ Khách hàng role_id = 6)
   const filteredUsers = users.filter(u => {
-    const matchesSearch = 
-      (u.full_name && u.full_name.toLowerCase().includes(search.toLowerCase())) ||
-      (u.email && u.email.toLowerCase().includes(search.toLowerCase())) ||
-      (u.phone && u.phone.includes(search));
+    if (Number(u.role_id) === 6) return false;
+    const matchesSearch =
+      (u.full_name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (u.email || '').toLowerCase().includes(search.toLowerCase()) ||
+      (u.phone || '').includes(search);
 
     if (selectedRoleFilter === 'All') return matchesSearch;
     return matchesSearch && Number(u.role_id) === Number(selectedRoleFilter);
@@ -152,8 +155,8 @@ const AdminUserManagement = () => {
             { id: '3', label: '🗺️ Tour Manager' },
             { id: '4', label: '💼 Office Staff' },
             { id: '5', label: '🚩 Tour Guide' },
-            { id: '6', label: '👤 Customer' },
             { id: '7', label: '🏪 Partner' },
+            { id: '8', label: '🚗 Driver' },
           ].map(tab => (
             <button
               key={tab.id}
@@ -279,8 +282,8 @@ const AdminUserManagement = () => {
                   <option value={3}>🗺️ Tour Manager (Quản lý Tour & Vận hành)</option>
                   <option value={4}>💼 Office Staff (Nhân viên văn phòng / Điều hành)</option>
                   <option value={5}>🚩 Tour Guide (Hướng dẫn viên du lịch)</option>
-                  <option value={6}>👤 Customer (Khách hàng / Du khách)</option>
                   <option value={7}>🏪 Partner (Đối tác cung ứng dịch vụ)</option>
+                  <option value={8}>🚗 Driver (Tài xế dẫn đoàn)</option>
                 </select>
               </div>
 

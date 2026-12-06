@@ -129,6 +129,69 @@ exports.getAllEmployees = async (req, res) => {
   }
 };
 
+// Helper kiểm tra dữ liệu đầu vào khi thêm/cập nhật nhân sự
+const validateEmployeePayload = ({ full_name, email, password, phone, date_of_birth, status, isUpdate = false }) => {
+  const cleanName = String(full_name || '').trim();
+  if (!cleanName || cleanName.length < 2) {
+    return 'Họ và tên phải có ít nhất 2 ký tự!';
+  }
+  if (cleanName.length > 100) {
+    return 'Họ và tên không được vượt quá 100 ký tự!';
+  }
+  if (/^\d+$/.test(cleanName)) {
+    return 'Họ và tên không hợp lệ (không thể chỉ chứa chữ số)!';
+  }
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return 'Email không đúng định dạng!';
+  }
+
+  if (!isUpdate) {
+    if (!password || String(password).length < 6) {
+      return 'Mật khẩu phải có ít nhất 6 ký tự!';
+    }
+  } else if (password && String(password).length < 6) {
+    return 'Mật khẩu mới phải có ít nhất 6 ký tự!';
+  }
+
+  const cleanPhone = String(phone || '').trim();
+  if (!isUpdate && !cleanPhone) {
+    return 'Vui lòng nhập số điện thoại nhân viên!';
+  }
+  if (cleanPhone && !/^0(3|5|7|8|9)\d{8}$/.test(cleanPhone)) {
+    return 'Số điện thoại phải gồm 10 chữ số hợp lệ tại Việt Nam (bắt đầu bằng 03, 05, 07, 08, 09)!';
+  }
+
+  if (date_of_birth) {
+    const dob = new Date(date_of_birth);
+    const today = new Date();
+    if (isNaN(dob.getTime())) {
+      return 'Ngày sinh không hợp lệ!';
+    }
+    if (dob > today) {
+      return 'Ngày sinh không được lớn hơn ngày hiện tại!';
+    }
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+      age--;
+    }
+    if (age < 18) {
+      return 'Nhân viên phải đủ 18 tuổi trở lên!';
+    }
+    if (age > 100) {
+      return 'Ngày sinh không hợp lệ (tuổi vượt quá 100)!';
+    }
+  }
+
+  if (status && !['Active', 'Inactive', 'Blocked'].includes(status)) {
+    return 'Trạng thái tài khoản không hợp lệ!';
+  }
+
+  return null;
+};
+
 // 2. Thêm nhân viên mới
 exports.createEmployee = async (req, res) => {
   try {
@@ -143,27 +206,55 @@ exports.createEmployee = async (req, res) => {
       status = 'Active'
     } = req.body;
 
+    const validationError = validateEmployeePayload({
+      full_name,
+      email,
+      password,
+      phone,
+      date_of_birth,
+      status,
+      isUpdate: false
+    });
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
+    }
+
+    const cleanName = String(full_name).trim();
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+
     // Kiểm tra email tồn tại
     const [existing] = await sequelize.query(
-      'SELECT user_id FROM users WHERE email = ?',
-      { replacements: [email] }
+      'SELECT user_id FROM users WHERE LOWER(email) = ?',
+      { replacements: [cleanEmail] }
     );
 
     if (existing.length > 0) {
       return res.status(400).json({ success: false, message: 'Email đã tồn tại trên hệ thống!' });
     }
 
-    // Mã hóa mật khẩu
-    const password_hash = await bcrypt.hash(password || '123456', 10);
+    // Kiểm tra số điện thoại trùng lặp
+    if (cleanPhone) {
+      const [existingPhone] = await sequelize.query(
+        'SELECT user_id FROM users WHERE phone = ?',
+        { replacements: [cleanPhone] }
+      );
+      if (existingPhone.length > 0) {
+        return res.status(400).json({ success: false, message: 'Số điện thoại đã được sử dụng bởi tài khoản khác!' });
+      }
+    }
 
-    // Mặc định role_id = 4 (Office Staff) nếu HR không chọn/không có role_id
-    const targetRoleId = role_id ? Number(role_id) : 4;
+    // Mã hóa mật khẩu
+    const password_hash = await bcrypt.hash(password, 10);
+
+    // Mặc định role_id = 4 (Office Staff) nếu HR không chọn/không có role_id (không cho phép tạo Customer tại đây)
+    const targetRoleId = role_id && Number(role_id) !== 6 ? Number(role_id) : 4;
 
     await sequelize.query(`
       INSERT INTO users (role_id, full_name, email, password_hash, phone, gender, date_of_birth, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
     `, {
-      replacements: [targetRoleId, full_name, email, password_hash, phone || null, gender || null, date_of_birth || null, status]
+      replacements: [targetRoleId, cleanName, cleanEmail, password_hash, cleanPhone || null, gender || null, date_of_birth || null, status]
     });
 
     res.status(201).json({
@@ -190,14 +281,42 @@ exports.updateEmployee = async (req, res) => {
       status
     } = req.body;
 
+    const validationError = validateEmployeePayload({
+      full_name,
+      email,
+      password,
+      phone,
+      date_of_birth,
+      status,
+      isUpdate: true
+    });
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
+    }
+
+    const cleanName = String(full_name).trim();
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+
     // Kiểm tra email trùng lặp với người khác
     const [existing] = await sequelize.query(
-      'SELECT user_id, role_id FROM users WHERE email = ? AND user_id != ?',
-      { replacements: [email, id] }
+      'SELECT user_id, role_id FROM users WHERE LOWER(email) = ? AND user_id != ?',
+      { replacements: [cleanEmail, id] }
     );
 
     if (existing.length > 0) {
       return res.status(400).json({ success: false, message: 'Email đã được sử dụng bởi người dùng khác!' });
+    }
+
+    // Kiểm tra SĐT trùng lặp với người khác
+    if (cleanPhone) {
+      const [existingPhone] = await sequelize.query(
+        'SELECT user_id FROM users WHERE phone = ? AND user_id != ?',
+        { replacements: [cleanPhone, id] }
+      );
+      if (existingPhone.length > 0) {
+        return res.status(400).json({ success: false, message: 'Số điện thoại đã được sử dụng bởi người dùng khác!' });
+      }
     }
 
     if (password) {
@@ -208,7 +327,7 @@ exports.updateEmployee = async (req, res) => {
         SET role_id = COALESCE(?, role_id), full_name = ?, email = ?, password_hash = ?, phone = ?, gender = ?, date_of_birth = ?, status = ?, updated_at = NOW()
         WHERE user_id = ?
       `, {
-        replacements: [role_id || null, full_name, email, password_hash, phone || null, gender || null, date_of_birth || null, status, id]
+        replacements: [role_id || null, cleanName, cleanEmail, password_hash, cleanPhone || null, gender || null, date_of_birth || null, status, id]
       });
     } else {
       // Không cập nhật mật khẩu
@@ -217,7 +336,7 @@ exports.updateEmployee = async (req, res) => {
         SET role_id = COALESCE(?, role_id), full_name = ?, email = ?, phone = ?, gender = ?, date_of_birth = ?, status = ?, updated_at = NOW()
         WHERE user_id = ?
       `, {
-        replacements: [role_id || null, full_name, email, phone || null, gender || null, date_of_birth || null, status, id]
+        replacements: [role_id || null, cleanName, cleanEmail, cleanPhone || null, gender || null, date_of_birth || null, status, id]
       });
     }
 
