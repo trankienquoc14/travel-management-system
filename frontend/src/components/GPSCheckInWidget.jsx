@@ -28,6 +28,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const [cameraError, setCameraError] = useState('');
   const [faceProfile, setFaceProfile] = useState(null); // { avatar, full_name, email, has_face_profile }
   const [profileDescriptor, setProfileDescriptor] = useState(null); // Descriptor khuôn mặt gốc
+  const profileDescriptorRef = useRef(null);
   const [faceSnapshot, setFaceSnapshot] = useState(null); // Ảnh chụp từ camera
   const [faceVerified, setFaceVerified] = useState(false); // Đã xác thực đúng mặt chính chủ chưa
   const [confidenceScore, setConfidenceScore] = useState(0); // Tỷ lệ phần trăm khớp
@@ -98,6 +99,10 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
 
   // Cập nhật đồng hồ thời gian thực
+  useEffect(() => {
+    profileDescriptorRef.current = profileDescriptor;
+  }, [profileDescriptor]);
+
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -279,6 +284,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
               : userData.face_descriptor;
             if (Array.isArray(parsed) && parsed.length === 128) {
               loadedDescriptor = new Float32Array(parsed);
+              profileDescriptorRef.current = loadedDescriptor;
               setProfileDescriptor(loadedDescriptor);
             }
           } catch (dErr) {
@@ -492,8 +498,9 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       return;
     }
 
-    // 2. Kiểm tra hồ sơ nhân viên đã có khuôn mặt mẫu (FaceID profile) chưa
-    if (!profileDescriptor) {
+    // 2. Kiểm tra hồ sơ nhân viên đã có khuôn mặt mẫu (FaceID profile) chưa (dùng ref tránh stale closure trong setInterval)
+    const activeProfileDesc = profileDescriptorRef.current || profileDescriptor;
+    if (!activeProfileDesc) {
       verifiedLockUntilRef.current = 0;
       setFaceVerified(false);
       setScanStatus({
@@ -519,7 +526,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     // 4. Trích xuất đặc trưng sinh trắc học và đối soát với ảnh gốc
     const liveDescriptor = detection.descriptor;
-    const matchResult = compareFaceDescriptors(liveDescriptor, profileDescriptor);
+    const matchResult = compareFaceDescriptors(liveDescriptor, activeProfileDesc);
     const rawConf = matchResult.confidence;
 
     // 🌟 BỘ LỌC LÀM MỊN ĐIỂM SỐ EMA
@@ -986,6 +993,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         }));
 
         if (descriptorToSave) {
+          profileDescriptorRef.current = descriptorToSave;
           setProfileDescriptor(descriptorToSave);
         }
 
