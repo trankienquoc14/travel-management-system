@@ -869,9 +869,14 @@ const Dashboard = () => {
                     <span style={{ fontSize: '10px', color: '#64748b' }}>{isSystemGroupOpen ? '▲' : '▼'}</span>
                   </li>
                   {isSystemGroupOpen && (
-                    <li className={activeTab === 'users' ? 'active' : ''} onClick={() => setActiveTab('users')}>
-                      👥 Quản lý Người dùng
-                    </li>
+                    <>
+                      <li className={activeTab === 'users' ? 'active' : ''} onClick={() => setActiveTab('users')}>
+                        👥 Quản lý Người dùng
+                      </li>
+                      <li className={activeTab === 'places' ? 'active' : ''} onClick={() => setActiveTab('places')}>
+                        📍 Quản lý Địa điểm
+                      </li>
+                    </>
                   )}
                 </>
               )}
