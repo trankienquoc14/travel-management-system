@@ -259,6 +259,40 @@ export async function detectFaceInCanvas(input) {
 }
 
 /**
+ * Phát hiện nhanh khuôn mặt & 68 điểm mốc (không trích xuất vector 128D) để bắt chớp mắt siêu nhạy (~20-40ms/frame)
+ */
+export async function detectFaceLandmarksOnly(input) {
+  if (!input) {
+    return { detected: false, reason: 'INPUT_EMPTY' };
+  }
+  try {
+    const api = await initFaceModels();
+    const options = new api.TinyFaceDetectorOptions({
+      inputSize: 224,
+      scoreThreshold: 0.45
+    });
+    const result = await api.detectSingleFace(input, options).withFaceLandmarks(false);
+    if (!result) {
+      return { detected: false, reason: 'NO_FACE' };
+    }
+    const box = {
+      x: Math.round(result.detection.box.x),
+      y: Math.round(result.detection.box.y),
+      width: Math.round(result.detection.box.width),
+      height: Math.round(result.detection.box.height)
+    };
+    const leftEyePts = result.landmarks.positions.slice(36, 42);
+    const rightEyePts = result.landmarks.positions.slice(42, 48);
+    const ear = parseFloat(
+      ((calculateEyeAspectRatio(leftEyePts) + calculateEyeAspectRatio(rightEyePts)) / 2.0).toFixed(3)
+    );
+    return { detected: true, box, ear };
+  } catch (err) {
+    return { detected: false, reason: 'AI_ERROR' };
+  }
+}
+
+/**
  * 2. TRÍCH XUẤT ĐẶC TRƯNG SINH TRẮC HỌC (FEATURE VECTOR 128 CHIỀU)
  * @param {HTMLCanvasElement} canvas 
  * @param {Object} box 

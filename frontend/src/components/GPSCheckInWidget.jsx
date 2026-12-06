@@ -3,6 +3,7 @@ import axios from 'axios';
 import { 
   initFaceModels,
   detectFaceInCanvas, 
+  detectFaceLandmarksOnly,
   extractFaceDescriptor, 
   compareFaceDescriptors, 
   loadFaceDescriptorFromImage,
@@ -94,6 +95,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const blinkVerifiedRef = useRef(false);
   const maxEarRef = useRef(0);
   const noFaceCountRef = useRef(0);
+  const waitingBlinkRef = useRef(false);
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
@@ -375,6 +377,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     blinkVerifiedRef.current = false;
     maxEarRef.current = 0;
     noFaceCountRef.current = 0;
+    waitingBlinkRef.current = false;
     if (autoTriggerTimeoutRef.current) {
       clearTimeout(autoTriggerTimeoutRef.current);
       autoTriggerTimeoutRef.current = null;
@@ -426,6 +429,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     blinkVerifiedRef.current = false;
     maxEarRef.current = 0;
     noFaceCountRef.current = 0;
+    waitingBlinkRef.current = false;
   };
 
   // VÒNG LẶP QUÉT VÀ ĐỐI SOÁT FACEID LIÊN TỤC KHI CAMERA HOẠT ĐỘNG (200ms/lần siêu mượt qua AI)
@@ -439,7 +443,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       } finally {
         isScanningRef.current = false;
       }
-    }, 90);
+    }, 50);
   };
 
   const stopLiveScanningLoop = () => {
@@ -469,6 +473,40 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     ctx.drawImage(video, 0, 0, w, h);
     ctx.restore();
 
+    // Chế độ bắt chớp mắt siêu nhạy (~25ms/frame, không chạy vector 128D nặng khi đang chờ chớp mắt)
+    if (waitingBlinkRef.current && !blinkVerifiedRef.current) {
+      const fastDet = await detectFaceLandmarksOnly(canvas);
+      if (!fastDet.detected) {
+        noFaceCountRef.current += 1;
+        if (noFaceCountRef.current >= 6) {
+          waitingBlinkRef.current = false;
+          eyeClosedSeenRef.current = false;
+          maxEarRef.current = 0;
+        }
+        return;
+      }
+      noFaceCountRef.current = 0;
+      const ear = typeof fastDet.ear === 'number' ? fastDet.ear : 0.3;
+      if (ear > maxEarRef.current) maxEarRef.current = ear;
+      const isBlinkFrame = ear < 0.23 || (maxEarRef.current >= 0.20 && ear <= maxEarRef.current * 0.88);
+      if (isBlinkFrame) {
+        eyeClosedSeenRef.current = true;
+        setScanStatus((prev) => ({
+          ...prev,
+          status: 'SCANNING',
+          message: '👁️ Đã nhận diện nhắm mắt — Mở mắt ra để hoàn tất!',
+          box: fastDet.box || prev.box
+        }));
+        return;
+      } else if (eyeClosedSeenRef.current) {
+        blinkVerifiedRef.current = true;
+        waitingBlinkRef.current = false;
+        // Rơi xuống chạy full detectFaceInCanvas ngay bên dưới để chốt xác thực danh tính
+      } else {
+        return;
+      }
+    }
+
     // 1. Phát hiện khuôn mặt bằng AI Deep Learning
     const detection = await detectFaceInCanvas(canvas);
 
@@ -488,6 +526,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         eyeClosedSeenRef.current = false;
         blinkVerifiedRef.current = false;
         maxEarRef.current = 0;
+        waitingBlinkRef.current = false;
       }
       setScanStatus({
         status: detection.reason === 'FACE_OCCLUDED' ? 'OCCLUDED' : 'NO_FACE',
@@ -517,11 +556,12 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     noFaceCountRef.current = 0;
     const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
     if (ear > maxEarRef.current) maxEarRef.current = ear;
-    const isBlinkFrame = ear < 0.22 || (maxEarRef.current >= 0.22 && ear <= maxEarRef.current * 0.84);
+    const isBlinkFrame = ear < 0.23 || (maxEarRef.current >= 0.20 && ear <= maxEarRef.current * 0.88);
     if (isBlinkFrame) {
       eyeClosedSeenRef.current = true;
     } else if (eyeClosedSeenRef.current) {
       blinkVerifiedRef.current = true;
+      waitingBlinkRef.current = false;
     }
 
     // 4. Trích xuất đặc trưng sinh trắc học và đối soát với ảnh gốc
@@ -542,6 +582,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       consecutiveMatchesRef.current += 1;
 
       if (!blinkVerifiedRef.current) {
+        waitingBlinkRef.current = true;
         setConfidenceScore(finalScore);
         setScanStatus({
           status: 'SCANNING',
@@ -554,8 +595,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         return;
       }
 
-      // Bắt buộc giữ ổn định ít nhất 3 frame liên tiếp (khoảng 0.6s)
-      if (consecutiveMatchesRef.current < 3) {
+      // Bắt buộc giữ ổn định ít nhất 2 frame liên tiếp sau khi chớp mắt
+      if (consecutiveMatchesRef.current < 2) {
         setConfidenceScore(finalScore);
         setScanStatus({
           status: 'SCANNING',
@@ -607,6 +648,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         eyeClosedSeenRef.current = false;
         blinkVerifiedRef.current = false;
         maxEarRef.current = 0;
+        waitingBlinkRef.current = false;
       }
       setConfidenceScore(finalScore);
       setScanStatus({
@@ -720,6 +762,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         eyeClosedSeenRef.current = false;
         blinkVerifiedRef.current = false;
         maxEarRef.current = 0;
+        waitingBlinkRef.current = false;
         await fetchMyStatus();
         if (onCheckInSuccess) onCheckInSuccess();
         setTimeout(() => {
