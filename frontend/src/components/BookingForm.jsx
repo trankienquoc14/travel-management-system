@@ -1749,7 +1749,9 @@ const BookingFormInner = () => {
 
                         {/* Title & Booking Code (Bước 10, 11, 12) */}
                         <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', margin: '0 0 8px 0' }}>
-                            Khởi Tạo Đơn Đặt Tour - Giữ Chỗ Tạm Thời
+                            {successModal.paymentMethod === 'Cash'
+                                ? 'Khởi Tạo Đơn Đặt Tour Thành Công'
+                                : 'Khởi Tạo Đơn Đặt Tour - Giữ Chỗ Tạm Thời'}
                         </h2>
                         {successModal.bookingId && (
                             <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
@@ -1776,10 +1778,12 @@ const BookingFormInner = () => {
                             flexDirection: 'column',
                             gap: '8px'
                         }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                <span style={{ color: '#64748b' }}>⏱️ Thời hạn giữ chỗ tạm thời:</span>
-                                <strong style={{ color: '#dc2626' }}>10 phút ({Math.round((successModal.holdExpiresSeconds || 600) / 60)} phút)</strong>
-                            </div>
+                            {successModal.paymentMethod !== 'Cash' && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span style={{ color: '#64748b' }}>⏱️ Thời hạn giữ chỗ tạm thời:</span>
+                                    <strong style={{ color: '#dc2626' }}>10 phút ({Math.round((successModal.holdExpiresSeconds || 600) / 60)} phút)</strong>
+                                </div>
+                            )}
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: '#64748b' }}>👥 Số lượng hành khách:</span>
                                 <strong>{successModal.totalPax || totalPax} hành khách</strong>
