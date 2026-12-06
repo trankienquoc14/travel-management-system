@@ -2756,7 +2756,7 @@ exports.checkSepayPaymentStatus = async (req, res) => {
 
             // 4. Kiểm tra số tiền chuyển khoản:
             // Chấp nhận đủ tiền đơn hàng, hoặc nếu là giao dịch thực tế qua app (>= 1.000đ)
-            const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT !== 'false';
+            const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT === 'true';
             return (amountIn >= expectedAmount) || (allowDemo && amountIn >= 1000);
         });
 
@@ -2952,7 +2952,7 @@ exports.checkReschedulePaymentStatus = async (req, res) => {
             const isCodeMatched = pattern.test(cleanContent) || cleanContent.includes(`DOILICH${bookingId}`) || cleanContent.includes(`DL${bookingId}`);
             if (!isCodeMatched) return false;
 
-            const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT !== 'false';
+            const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT === 'true';
             return (amountIn >= expectedFee) || (allowDemo && amountIn >= 1000);
         });
 
@@ -3065,7 +3065,7 @@ exports.sepayWebhook = async (req, res) => {
         }
 
         const cleanContent = rawContent.replace(/[^a-zA-Z0-9]/g, '');
-        const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT !== 'false';
+        const allowDemo = process.env.SEPAY_ALLOW_DEMO_AMOUNT === 'true';
 
         // 1. Kiểm tra đơn Dịch vụ lẻ (THANHTOANSRV{id} / SRV{id})
         const srvMatch = cleanContent.match(/(?:THANHTOANSRV|SRV)0*(\d+)/i);
