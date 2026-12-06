@@ -104,7 +104,7 @@ exports.createService = async (req, res) => {
         await t.commit();
         res.status(201).json({ success: true, message: 'Thêm Dịch vụ thành công!' });
     } catch (error) {
-        await t.rollback();
+        try { await t.rollback(); } catch {}
         res.status(500).json({ success: false, message: error.message });
     }
 };
@@ -165,7 +165,7 @@ exports.updateService = async (req, res) => {
         await t.commit();
         res.status(200).json({ success: true, message: 'Cập nhật Dịch vụ thành công!' });
     } catch (error) {
-        await t.rollback();
+        try { await t.rollback(); } catch {}
         res.status(500).json({ success: false, message: error.message });
     }
 };

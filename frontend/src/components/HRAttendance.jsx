@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import GPSCheckInWidget from './GPSCheckInWidget';
 import HRLeaveRequest from './HRLeaveRequest';
-import { getBaseApiUrl } from '../utils/imageUrl';
+import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
 
 const HRAttendance = () => {
   const API_BASE = getBaseApiUrl();
@@ -802,7 +802,7 @@ const HRAttendance = () => {
                           title="Bấm để xem ảnh phóng to và chi tiết đối soát FaceID"
                         >
                           <img 
-                            src={emp.face_image_url.startsWith('http') ? emp.face_image_url : `${API_BASE}${emp.face_image_url}`} 
+                            src={getImageUrl(emp.face_image_url)} 
                             alt="Selfie Checkin" 
                             style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} 
                           />
@@ -1407,7 +1407,7 @@ const HRAttendance = () => {
             {selectedFaceModal.face_image_url && (
               <div style={{ width: '220px', height: '220px', margin: '0 auto 16px auto', borderRadius: '50%', overflow: 'hidden', border: '4px solid #10b981', boxShadow: '0 8px 20px rgba(16,185,129,0.35)' }}>
                 <img 
-                  src={selectedFaceModal.face_image_url.startsWith('http') ? selectedFaceModal.face_image_url : `${API_BASE}${selectedFaceModal.face_image_url}`} 
+                  src={getImageUrl(selectedFaceModal.face_image_url)} 
                   alt="Full Selfie FaceID" 
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                 />

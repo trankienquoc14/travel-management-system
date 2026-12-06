@@ -33,6 +33,14 @@ app.use('/api/partner-services', partnerServiceRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
+// Global error handler (trả về JSON rõ ràng cho lỗi Multer / middleware)
+app.use((err, req, res, next) => {
+  console.error('❌ [HR Service] Middleware Error:', err.message);
+  const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 400 : (err.status || 500);
+  const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Kích thước ảnh vượt quá giới hạn 15MB!' : (err.message || 'Lỗi máy chủ HR Service');
+  res.status(statusCode).json({ success: false, message: msg });
+});
+
 const PORT = process.env.HR_SERVICE_PORT || 5004;
 
 sequelize.authenticate()
