@@ -86,7 +86,10 @@ async function getOfficeSettingsHelper() {
   try {
     const [rows] = await sequelize.query(`
       SELECT setting_key, setting_value FROM company_settings 
-      WHERE setting_key IN ('office_address', 'office_latitude', 'office_longitude', 'office_radius')
+      WHERE setting_key IN (
+        'office_address', 'office_latitude', 'office_longitude', 'office_radius',
+        'work_start_time', 'late_grace_minutes', 'work_end_time', 'earliest_checkin_time', 'working_days'
+      )
     `);
     const map = {};
     if (rows && rows.length > 0) {
@@ -96,14 +99,24 @@ async function getOfficeSettingsHelper() {
       address: map.office_address || '190 Pasteur, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
       latitude: map.office_latitude ? parseFloat(map.office_latitude) : 10.784507,
       longitude: map.office_longitude ? parseFloat(map.office_longitude) : 106.690842,
-      radius: map.office_radius ? parseInt(map.office_radius, 10) : 500
+      radius: map.office_radius ? parseInt(map.office_radius, 10) : 500,
+      work_start_time: map.work_start_time || '08:00:00',
+      late_grace_minutes: map.late_grace_minutes !== undefined ? parseInt(map.late_grace_minutes, 10) : 15,
+      work_end_time: map.work_end_time || '17:00:00',
+      earliest_checkin_time: map.earliest_checkin_time || '06:30:00',
+      working_days: map.working_days || '1,2,3,4,5,6'
     };
   } catch (err) {
     return {
       address: '190 Pasteur, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
       latitude: 10.784507,
       longitude: 106.690842,
-      radius: 500
+      radius: 500,
+      work_start_time: '08:00:00',
+      late_grace_minutes: 15,
+      work_end_time: '17:00:00',
+      earliest_checkin_time: '06:30:00',
+      working_days: '1,2,3,4,5,6'
     };
   }
 }
@@ -1304,6 +1317,7 @@ exports.gpsCheckIn = async (req, res) => {
     // Khối văn phòng (Office Staff: 4, HR Manager: 2, Admin: 1): Bắt buộc ở trong bán kính văn phòng cấu hình
     // Khối hiện trường (Tour Guide: 5, Driver: 8): Được tự do chấm công hiện trường theo tour/điểm đón
     const isStrictOfficeStaff = (Number(userRole) === 4 || Number(userRole) === 3 || Number(userRole) === 2 || Number(userRole) === 1);
+    const officeConfig = await getOfficeSettingsHelper();
     let currentDistance = null;
 
     if (isStrictOfficeStaff) {
@@ -1314,7 +1328,6 @@ exports.gpsCheckIn = async (req, res) => {
         });
       }
 
-      const officeConfig = await getOfficeSettingsHelper();
       currentDistance = calculateDistanceMeters(
         parseFloat(latitude), 
         parseFloat(longitude), 
@@ -1342,11 +1355,26 @@ exports.gpsCheckIn = async (req, res) => {
       SELECT * FROM timekeeping WHERE employee_id = ? AND work_date = ?
     `, { replacements: [userId, today] });
 
+    const toSec = (t) => {
+      const [hh = 0, mm = 0, ss = 0] = String(t || '').split(':').map(Number);
+      return hh * 3600 + mm * 60 + ss;
+    };
+    const lateDeadlineSec = toSec(officeConfig.work_start_time) + (Number(officeConfig.late_grace_minutes) || 0) * 60;
+    const vnWeekday = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' })).getDay();
+    const workingDaysSet = String(officeConfig.working_days || '1,2,3,4,5,6')
+      .split(',')
+      .map(s => Number(s.trim()))
+      .filter(n => !Number.isNaN(n));
+    const isScheduledWorkDay = workingDaysSet.includes(vnWeekday);
+
     if (existing.length === 0) {
-      // 🚀 CHƯA CHẤM CÔNG HÔM NAY -> CHECK-IN VÀO CA
-      const status = nowTime <= '08:15:00' ? 'Present' : 'Late';
+      // 🚀 CHƯA CHẤM CÔNG HÔM NAY -> CHECK-IN VÀO CA (tính theo lịch cố định cho khối văn phòng)
+      const status = isStrictOfficeStaff
+        ? (toSec(nowTime) <= lateDeadlineSec ? 'Present' : 'Late')
+        : 'Present';
       const locNote = currentDistance !== null ? ` (Tại văn phòng ${currentDistance}m)` : '';
-      const defaultNote = (notes || `Điểm danh FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote} Check-in lúc ${nowTime}`).slice(0, 245);
+      const dayNote = (isStrictOfficeStaff && !isScheduledWorkDay) ? ' [Ngoài lịch T2-T7]' : '';
+      const defaultNote = (notes || `Điểm danh FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote}${dayNote} Check-in lúc ${nowTime}`).slice(0, 245);
 
       await sequelize.query(`
         INSERT INTO timekeeping (
@@ -1386,10 +1414,6 @@ exports.gpsCheckIn = async (req, res) => {
 
     } else {
       // 🚀 ĐÃ CHẤM CÔNG VÀO CA -> CHECK-OUT RA CA (chống gửi đúp / tự check-out ngay sau khi check-in < 60 giây)
-      const toSec = (t) => {
-        const [hh = 0, mm = 0, ss = 0] = String(t || '').split(':').map(Number);
-        return hh * 3600 + mm * 60 + ss;
-      };
       const diffSec = toSec(nowTime) - toSec(existing[0].check_in);
       if (diffSec >= 0 && diffSec < 60) {
         return res.status(429).json({
@@ -1398,8 +1422,10 @@ exports.gpsCheckIn = async (req, res) => {
         });
       }
 
+      const isEarlyCheckout = isStrictOfficeStaff && toSec(nowTime) < toSec(officeConfig.work_end_time);
+      const earlyNote = isEarlyCheckout ? ` [Về sớm trước ${String(officeConfig.work_end_time).slice(0, 5)}]` : '';
       const locNote = currentDistance !== null ? ` (Tại văn phòng ${currentDistance}m)` : '';
-      const checkoutNote = (notes || `Ra ca FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote} Check-out lúc ${nowTime}`).slice(0, 245);
+      const checkoutNote = (notes || `Ra ca FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote}${earlyNote} Check-out lúc ${nowTime}`).slice(0, 245);
 
       await sequelize.query(`
         UPDATE timekeeping 
@@ -1893,22 +1919,44 @@ exports.getOfficeLocationSettings = async (req, res) => {
 exports.updateOfficeLocationSettings = async (req, res) => {
   try {
     await ensureBiometricAndAttendanceSchema();
-    const { address, latitude, longitude, radius } = req.body;
+    const {
+      address, latitude, longitude, radius,
+      work_start_time, late_grace_minutes, work_end_time, earliest_checkin_time, working_days
+    } = req.body;
 
     if (!latitude || !longitude) {
       return res.status(400).json({ success: false, message: 'Tọa độ vĩ độ và kinh độ không được để trống!' });
     }
 
+    const currentSettings = await getOfficeSettingsHelper();
+    const normalizeTime = (val, fallback) => {
+      if (!val) return fallback;
+      const clean = String(val).trim();
+      return clean.length === 5 ? `${clean}:00` : clean;
+    };
+
     const latVal = parseFloat(latitude);
     const lngVal = parseFloat(longitude);
     const radVal = parseInt(radius, 10) || 500;
     const addrVal = (address || '').trim() || 'Trụ sở công ty';
+    const startVal = normalizeTime(work_start_time, currentSettings.work_start_time);
+    const endVal = normalizeTime(work_end_time, currentSettings.work_end_time);
+    const earlyVal = normalizeTime(earliest_checkin_time, currentSettings.earliest_checkin_time);
+    const graceVal = late_grace_minutes !== undefined && late_grace_minutes !== ''
+      ? Math.max(0, parseInt(late_grace_minutes, 10) || 0)
+      : currentSettings.late_grace_minutes;
+    const daysVal = working_days ? String(working_days).trim() : currentSettings.working_days;
 
     const queries = [
       { key: 'office_address', val: addrVal, desc: 'Địa chỉ trụ sở văn phòng' },
       { key: 'office_latitude', val: latVal.toString(), desc: 'Vĩ độ GPS trụ sở' },
       { key: 'office_longitude', val: lngVal.toString(), desc: 'Kinh độ GPS trụ sở' },
-      { key: 'office_radius', val: radVal.toString(), desc: 'Bán kính chấm công tối đa (mét)' }
+      { key: 'office_radius', val: radVal.toString(), desc: 'Bán kính chấm công tối đa (mét)' },
+      { key: 'work_start_time', val: startVal, desc: 'Giờ vào ca cố định' },
+      { key: 'late_grace_minutes', val: graceVal.toString(), desc: 'Số phút cho phép đi muộn' },
+      { key: 'work_end_time', val: endVal, desc: 'Giờ tan ca cố định' },
+      { key: 'earliest_checkin_time', val: earlyVal, desc: 'Giờ mở cổng chấm công sớm nhất' },
+      { key: 'working_days', val: daysVal, desc: 'Các ngày làm việc cố định trong tuần (0=CN, 1=T2..6=T7)' }
     ];
 
     for (const q of queries) {
@@ -1921,12 +1969,17 @@ exports.updateOfficeLocationSettings = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: '✅ Cập nhật cấu hình vị trí văn phòng & bán kính chấm công thành công!',
+      message: '✅ Cập nhật cấu hình vị trí văn phòng & lịch làm việc cố định thành công!',
       data: {
         address: addrVal,
         latitude: latVal,
         longitude: lngVal,
-        radius: radVal
+        radius: radVal,
+        work_start_time: startVal,
+        late_grace_minutes: graceVal,
+        work_end_time: endVal,
+        earliest_checkin_time: earlyVal,
+        working_days: daysVal
       }
     });
   } catch (error) {

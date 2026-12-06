@@ -45,12 +45,17 @@ const HRAttendance = () => {
   // Mẫu Đơn nghỉ phép
   const [leaveRequests, setLeaveRequests] = useState([]);
 
-  // States cho Cấu hình Vị trí Trụ sở Văn phòng & Bán kính GPS (Geofencing)
+  // States cho Cấu hình Vị trí Trụ sở Văn phòng & Bán kính GPS (Geofencing) + Lịch làm việc cố định
   const [officeSettings, setOfficeSettings] = useState({
     address: '190 Pasteur, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
     latitude: 10.784507,
     longitude: 106.690842,
-    radius: 500
+    radius: 500,
+    work_start_time: '08:00:00',
+    late_grace_minutes: 15,
+    work_end_time: '17:00:00',
+    earliest_checkin_time: '06:30:00',
+    working_days: '1,2,3,4,5,6'
   });
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -99,7 +104,7 @@ const HRAttendance = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data?.success && res.data?.data) {
-        setOfficeSettings(res.data.data);
+        setOfficeSettings(prev => ({ ...prev, ...res.data.data }));
       }
     } catch (err) {
       console.warn("Lỗi tải cấu hình vị trí văn phòng:", err.message);
@@ -1183,6 +1188,103 @@ const HRAttendance = () => {
                   </ul>
                 </div>
 
+                {/* CẤU HÌNH LỊCH LÀM VIỆC CỐ ĐỊNH (THỨ 2 - THỨ 7) */}
+                <div style={{ marginTop: '20px', padding: '18px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px' }}>
+                  <div style={{ fontWeight: '800', fontSize: '15px', color: '#0f172a', marginBottom: '4px' }}>
+                    ⏰ Cấu Hình Lịch Chấm Công Cố Định (Khối Văn Phòng)
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '14px' }}>
+                    Mặc định Thứ 2 – Thứ 7 (08:00 – 17:00). Hướng dẫn viên & Tài xế vẫn chấm công linh hoạt theo lịch tour.
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                        Giờ vào ca chuẩn
+                      </label>
+                      <input
+                        type="time"
+                        value={String(officeSettings.work_start_time || '08:00').slice(0, 5)}
+                        onChange={(e) => setOfficeSettings({ ...officeSettings, work_start_time: `${e.target.value}:00` })}
+                        style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                        Giờ tan ca chuẩn
+                      </label>
+                      <input
+                        type="time"
+                        value={String(officeSettings.work_end_time || '17:00').slice(0, 5)}
+                        onChange={(e) => setOfficeSettings({ ...officeSettings, work_end_time: `${e.target.value}:00` })}
+                        style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                        Ân hạn đi muộn (phút)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="120"
+                        value={officeSettings.late_grace_minutes ?? 15}
+                        onChange={(e) => setOfficeSettings({ ...officeSettings, late_grace_minutes: e.target.value })}
+                        style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
+                      Ngày làm việc trong tuần
+                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {[
+                        { val: '1', label: 'Thứ 2' },
+                        { val: '2', label: 'Thứ 3' },
+                        { val: '3', label: 'Thứ 4' },
+                        { val: '4', label: 'Thứ 5' },
+                        { val: '5', label: 'Thứ 6' },
+                        { val: '6', label: 'Thứ 7' },
+                        { val: '0', label: 'Chủ nhật' }
+                      ].map(day => {
+                        const activeList = String(officeSettings.working_days || '1,2,3,4,5,6')
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean);
+                        const isSelected = activeList.includes(day.val);
+                        return (
+                          <button
+                            key={day.val}
+                            type="button"
+                            onClick={() => {
+                              const next = isSelected
+                                ? activeList.filter(d => d !== day.val)
+                                : [...activeList, day.val];
+                              setOfficeSettings({ ...officeSettings, working_days: next.join(',') });
+                            }}
+                            style={{
+                              padding: '7px 14px',
+                              borderRadius: '8px',
+                              border: isSelected ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                              background: isSelected ? '#eff6ff' : '#ffffff',
+                              color: isSelected ? '#1d4ed8' : '#64748b',
+                              fontWeight: '700',
+                              fontSize: '13px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {isSelected ? '✓ ' : ''}{day.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 <div style={{ marginTop: '20px' }}>
                   <button
                     type="submit"
@@ -1205,7 +1307,7 @@ const HRAttendance = () => {
                       gap: '8px'
                     }}
                   >
-                    {savingSettings ? '⏳ Đang lưu cấu hình...' : '💾 Lưu Cấu Hình Vị Trí & Bán Kính'}
+                    {savingSettings ? '⏳ Đang lưu cấu hình...' : '💾 Lưu Cấu Hình Vị Trí & Lịch Làm Việc'}
                   </button>
                 </div>
               </div>
