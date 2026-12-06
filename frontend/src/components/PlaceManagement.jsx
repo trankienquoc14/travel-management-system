@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Search, MapPin, Building2, Plus, Edit2, Trash2, RefreshCw, LayoutGrid, List } from 'lucide-react';
+import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
 import '../styles/PlaceManagement.css'; // MỚI: Dùng CSS tùy chỉnh thay vì Tailwind
 
 const PlaceManagement = () => {
@@ -42,10 +43,11 @@ const PlaceManagement = () => {
             const token = localStorage.getItem('token');
             const config = { headers: { Authorization: `Bearer ${token}` } };
             
+            const baseUrl = getBaseApiUrl();
             const [resPlaces, resDest, resPartners] = await Promise.all([
-                axios.get('http://localhost:5000/api/places/all', config),
-                axios.get('http://localhost:5000/api/destinations', config),
-                axios.get('http://localhost:5000/api/partners', config)
+                axios.get(`${baseUrl}/api/places/all`, config),
+                axios.get(`${baseUrl}/api/destinations`, config),
+                axios.get(`${baseUrl}/api/partners`, config)
             ]);
 
             if (resPlaces.data.success) setPlaces(resPlaces.data.data);
@@ -91,7 +93,7 @@ const PlaceManagement = () => {
             existing_image_url: place.image_url || ''
         });
         setImageFile(null);
-        setImagePreview(place.image_url ? `http://localhost:5000${place.image_url}` : null);
+        setImagePreview(place.image_url ? getImageUrl(place.image_url) : null);
         setEditId(place.place_id);
         setShowForm(true);
     };
@@ -112,14 +114,17 @@ const PlaceManagement = () => {
                 data.append('image', imageFile);
             }
 
+            const baseUrl = getBaseApiUrl();
             if (editId) {
-                await axios.put(`http://localhost:5000/api/places/${editId}`, data, config);
+                await axios.put(`${baseUrl}/api/places/${editId}`, data, config);
             } else {
-                await axios.post('http://localhost:5000/api/places', data, config);
+                await axios.post(`${baseUrl}/api/places`, data, config);
             }
 
+            setImageFile(null);
+            setImagePreview(null);
             setShowForm(false);
-            fetchData();
+            await fetchData();
         } catch (error) {
             alert('Lỗi: ' + (error.response?.data?.message || error.message));
         }
@@ -137,10 +142,10 @@ const PlaceManagement = () => {
         if (window.confirm('Bạn có chắc muốn xóa địa điểm này?')) {
             try {
                 const token = localStorage.getItem('token');
-                await axios.delete(`http://localhost:5000/api/places/${id}`, {
+                await axios.delete(`${getBaseApiUrl()}/api/places/${id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
-                fetchData();
+                await fetchData();
             } catch (error) {
                 alert('Lỗi khi xóa địa điểm');
             }
@@ -556,7 +561,7 @@ const PlaceManagement = () => {
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                         {place.image_url && (
                                                             <img
-                                                                src={`http://localhost:5000${place.image_url}`}
+                                                                src={getImageUrl(place.image_url)}
                                                                 alt={place.place_name}
                                                                 style={{ width: '40px', height: '32px', objectFit: 'cover', borderRadius: '6px', flexShrink: 0 }}
                                                             />
@@ -671,7 +676,7 @@ const PlaceManagement = () => {
                                         {/* Optional Cover Image (only rendered when image_url exists) */}
                                         {place.image_url && (
                                             <img
-                                                src={`http://localhost:5000${place.image_url}`}
+                                                src={getImageUrl(place.image_url)}
                                                 alt={place.place_name}
                                                 style={{
                                                     width: '100%',
