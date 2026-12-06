@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Search, MapPin, Building2, Plus, Edit2, Trash2, Tag, DollarSign, Package } from 'lucide-react';
 import '../styles/PlaceManagement.css'; // Dùng chung CSS với PlaceManagement để đồng bộ thiết kế
+import { getImageUrl } from '../utils/imageUrl';
 
 const ServiceManagement = () => {
     const [services, setServices] = useState([]);
@@ -110,7 +111,7 @@ const ServiceManagement = () => {
             proposed_cost: service.proposed_cost || null
         });
         setImageFile(null);
-        setImagePreview(service.image_url ? `http://localhost:5000${service.image_url}` : null);
+        setImagePreview(service.image_url ? getImageUrl(service.image_url) : null);
         setEditId(service.service_id);
         setShowForm(true);
     };
@@ -438,7 +439,7 @@ const ServiceManagement = () => {
                                         className="pm-card-header" 
                                         style={{ 
                                             backgroundColor: service.image_url ? 'transparent' : `${getCategoryColor(service.service_type)}15`,
-                                            backgroundImage: service.image_url ? `url("http://localhost:5000${service.image_url}")` : 'none'
+                                            backgroundImage: service.image_url ? `url("${getImageUrl(service.image_url)}")` : 'none'
                                         }}
                                     >
                                         <div className="pm-badge" style={{ color: getCategoryColor(service.service_type) }}>

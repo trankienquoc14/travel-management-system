@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { getImageUrl } from "../utils/imageUrl";
 
 const ServiceForm = ({ editData, onBack }) => {
     const [formData, setFormData] = useState({
@@ -38,7 +39,7 @@ const ServiceForm = ({ editData, onBack }) => {
                 existing_image_url: editData.image_url || ""
             });
             if (editData.image_url) {
-                setImagePreview(`http://localhost:5000${editData.image_url}`);
+                setImagePreview(getImageUrl(editData.image_url));
             }
         }
     }, [editData]);

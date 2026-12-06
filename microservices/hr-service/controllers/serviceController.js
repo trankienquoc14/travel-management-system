@@ -9,6 +9,7 @@ function normalizeServiceType(type) {
     return t;
 }
 const sequelize = require('../config/database');
+const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
 // API nhỏ: Lấy danh sách Nhà cung cấp để hiển thị trong thẻ Select
 exports.getAllPartners = async (req, res) => {
@@ -57,7 +58,7 @@ exports.createService = async (req, res) => {
         const { service_name, service_type, description, status, partner_id, destination_id, unit, base_cost, selling_price, capacity, total_quantity, attributes, max_adults, max_children, max_infants, min_adults, single_room_allowed, single_room_supplement } = req.body;
 
         let finalImageUrl = '';
-        if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+        if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
         let parsedPartnerId = partner_id;
         if (parsedPartnerId === 'null' || parsedPartnerId === 'undefined' || parsedPartnerId === '' || parsedPartnerId === undefined) parsedPartnerId = null;
@@ -115,7 +116,7 @@ exports.updateService = async (req, res) => {
         const { service_name, service_type, description, status, partner_id, destination_id, unit, base_cost, selling_price, capacity, total_quantity, attributes, existing_image_url, max_adults, max_children, max_infants, min_adults, single_room_allowed, single_room_supplement } = req.body;
 
         let finalImageUrl = existing_image_url || '';
-        if (req.file) finalImageUrl = `/uploads/${req.file.filename}`;
+        if (req.file) finalImageUrl = resolveUploadedFileUrl(req.file);
 
         let parsedPartnerId = partner_id;
         if (parsedPartnerId === 'null' || parsedPartnerId === 'undefined' || parsedPartnerId === '' || parsedPartnerId === undefined) parsedPartnerId = null;
