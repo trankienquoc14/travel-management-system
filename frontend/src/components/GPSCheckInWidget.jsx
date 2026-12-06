@@ -92,6 +92,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const eyeClosedSeenRef = useRef(false);
   const blinkVerifiedRef = useRef(false);
   const maxEarRef = useRef(0);
+  const noFaceCountRef = useRef(0);
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
@@ -367,6 +368,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     eyeClosedSeenRef.current = false;
     blinkVerifiedRef.current = false;
     maxEarRef.current = 0;
+    noFaceCountRef.current = 0;
     if (autoTriggerTimeoutRef.current) {
       clearTimeout(autoTriggerTimeoutRef.current);
       autoTriggerTimeoutRef.current = null;
@@ -417,6 +419,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     eyeClosedSeenRef.current = false;
     blinkVerifiedRef.current = false;
     maxEarRef.current = 0;
+    noFaceCountRef.current = 0;
   };
 
   // VÒNG LẶP QUÉT VÀ ĐỐI SOÁT FACEID LIÊN TỤC KHI CAMERA HOẠT ĐỘNG (200ms/lần siêu mượt qua AI)
@@ -474,9 +477,12 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       setFaceVerified(false);
       setFaceSnapshot(null);
       smoothedScoreRef.current = 0;
-      eyeClosedSeenRef.current = false;
-      blinkVerifiedRef.current = false;
-      maxEarRef.current = 0;
+      noFaceCountRef.current += 1;
+      if (noFaceCountRef.current >= 4) {
+        eyeClosedSeenRef.current = false;
+        blinkVerifiedRef.current = false;
+        maxEarRef.current = 0;
+      }
       setScanStatus({
         status: detection.reason === 'FACE_OCCLUDED' ? 'OCCLUDED' : 'NO_FACE',
         message: detection.message || '⚠️ Không phát hiện khuôn mặt trước camera',
@@ -499,7 +505,19 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       return;
     }
 
-    // 3. Trích xuất đặc trưng sinh trắc học và đối soát với ảnh gốc
+    // 3. Theo dõi thực thể sống (EAR Blink Liveness Check) trên mọi frame có khuôn mặt
+    // (Đặt trước if(isMatchNow) để không bị mất dấu khi nhắm mắt làm điểm khớp giảm nhẹ 1-2 frame)
+    noFaceCountRef.current = 0;
+    const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
+    if (ear > maxEarRef.current) maxEarRef.current = ear;
+    const isBlinkFrame = ear < 0.22 || (maxEarRef.current >= 0.22 && ear <= maxEarRef.current * 0.84);
+    if (isBlinkFrame) {
+      eyeClosedSeenRef.current = true;
+    } else if (eyeClosedSeenRef.current) {
+      blinkVerifiedRef.current = true;
+    }
+
+    // 4. Trích xuất đặc trưng sinh trắc học và đối soát với ảnh gốc
     const liveDescriptor = detection.descriptor;
     const matchResult = compareFaceDescriptors(liveDescriptor, profileDescriptor);
     const rawConf = matchResult.confidence;
@@ -515,16 +533,6 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     if (isMatchNow) {
       consecutiveMatchesRef.current += 1;
-
-      // Kiểm tra thực thể sống (EAR Blink Liveness Check) chống giả mạo ảnh tĩnh
-      const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
-      if (ear > maxEarRef.current) maxEarRef.current = ear;
-      const isBlinkFrame = ear < 0.22 || (maxEarRef.current >= 0.22 && ear <= maxEarRef.current * 0.82);
-      if (isBlinkFrame) {
-        eyeClosedSeenRef.current = true;
-      } else if (eyeClosedSeenRef.current) {
-        blinkVerifiedRef.current = true;
-      }
 
       if (!blinkVerifiedRef.current) {
         setConfidenceScore(finalScore);
@@ -588,9 +596,11 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       verifiedLockUntilRef.current = 0;
       setFaceVerified(false);
       setFaceSnapshot(null); // XÓA NGAY ẢNH CŨ KHÔNG ĐỂ RÒ RỈ
-      eyeClosedSeenRef.current = false;
-      blinkVerifiedRef.current = false;
-      maxEarRef.current = 0;
+      if (mismatchCountRef.current >= 6) {
+        eyeClosedSeenRef.current = false;
+        blinkVerifiedRef.current = false;
+        maxEarRef.current = 0;
+      }
       setConfidenceScore(finalScore);
       setScanStatus({
         status: 'MISMATCHED',
