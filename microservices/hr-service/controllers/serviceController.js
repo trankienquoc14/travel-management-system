@@ -31,27 +31,45 @@ exports.getAllServices = async (req, res) => {
         if (servicesListCache.data && Date.now() < servicesListCache.expiresAt) {
             return res.status(200).json({ success: true, data: servicesListCache.data, cached: true });
         }
-        const [services] = await sequelize.query(`
-            SELECT s.*, p.partner_name, d.destination_name, s.base_cost as proposed_cost,
-                   vsd.vehicle_service_id, vsd.seat_capacity as capacity, vsd.vehicle_type as vehicle_detail_type, vsd.vehicle_model,
-                   vsd.total_quantity,
-                   hsd.max_adults, hsd.max_children, hsd.max_infants, hsd.min_adults, hsd.single_room_allowed, hsd.single_room_supplement,
-                   (
-                       SELECT COUNT(*) FROM travel_management.vehicles v 
-                       WHERE (v.service_id = s.service_id OR (v.service_id IS NULL AND v.seat_capacity = vsd.seat_capacity))
-                       AND v.status = 'AVAILABLE'
-                   ) as available_vehicles_count,
-                   (
-                       SELECT COUNT(*) FROM travel_management.vehicles v 
-                       WHERE (v.service_id = s.service_id OR (v.service_id IS NULL AND v.seat_capacity = vsd.seat_capacity))
-                   ) as total_vehicles_count
-            FROM services s
-            LEFT JOIN partners p ON s.partner_id = p.partner_id
-            LEFT JOIN travel_management.destinations d ON s.destination_id = d.destination_id
-            LEFT JOIN vehicle_service_details vsd ON s.service_id = vsd.service_id
-            LEFT JOIN hotel_service_details hsd ON s.service_id = hsd.service_id
-            ORDER BY s.service_id DESC
-        `);
+        const [[rawServices], [vehicleRows]] = await Promise.all([
+            sequelize.query(`
+                SELECT s.*, p.partner_name, d.destination_name, s.base_cost as proposed_cost,
+                       vsd.vehicle_service_id, vsd.seat_capacity as capacity, vsd.vehicle_type as vehicle_detail_type, vsd.vehicle_model,
+                       vsd.total_quantity,
+                       hsd.max_adults, hsd.max_children, hsd.max_infants, hsd.min_adults, hsd.single_room_allowed, hsd.single_room_supplement
+                FROM services s
+                LEFT JOIN partners p ON s.partner_id = p.partner_id
+                LEFT JOIN travel_management.destinations d ON s.destination_id = d.destination_id
+                LEFT JOIN vehicle_service_details vsd ON s.service_id = vsd.service_id
+                LEFT JOIN hotel_service_details hsd ON s.service_id = hsd.service_id
+                ORDER BY s.service_id DESC
+            `),
+            sequelize.query(`
+                SELECT service_id, seat_capacity,
+                       COUNT(*) AS total_cnt,
+                       SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) AS avail_cnt
+                FROM travel_management.vehicles
+                GROUP BY service_id, seat_capacity
+            `).catch(() => [[]])
+        ]);
+
+        const services = rawServices.map(s => {
+            let availCount = 0;
+            let totalCount = 0;
+            for (const v of vehicleRows) {
+                const matchByService = v.service_id !== null && Number(v.service_id) === Number(s.service_id);
+                const matchBySeat = v.service_id === null && s.capacity !== null && s.capacity !== undefined && Number(v.seat_capacity) === Number(s.capacity);
+                if (matchByService || matchBySeat) {
+                    availCount += Number(v.avail_cnt || 0);
+                    totalCount += Number(v.total_cnt || 0);
+                }
+            }
+            return {
+                ...s,
+                available_vehicles_count: availCount,
+                total_vehicles_count: totalCount
+            };
+        });
 
         servicesListCache = { data: services, expiresAt: Date.now() + 30 * 1000 };
         res.status(200).json({ success: true, data: services });

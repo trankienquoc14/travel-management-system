@@ -63,55 +63,52 @@ exports.getAllTours = async (req, res) => {
     if (toursListCache.data && Date.now() < toursListCache.expiresAt) {
       return res.status(200).json({ success: true, data: toursListCache.data, cached: true });
     }
-    const [tours] = await sequelize.query(`
-      SELECT t.*,
-        (
-          SELECT MIN(d.departure_date)
-          FROM departures d
-          WHERE d.tour_id = t.tour_id
-            AND d.status = 'Open'
-            AND d.available_slots > 0
-            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
-        ) AS next_departure_date,
-        (
-          SELECT COUNT(*)
-          FROM departures d
-          WHERE d.tour_id = t.tour_id
-            AND d.status = 'Open'
-            AND d.available_slots > 0
-            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
-        ) AS upcoming_departures_count,
-        (
-          SELECT COALESCE(SUM(d.available_slots), 0)
-          FROM departures d
-          WHERE d.tour_id = t.tour_id
-            AND d.status = 'Open'
-            AND d.available_slots > 0
-            AND DATEDIFF(d.departure_date, CURDATE()) >= 30
-        ) AS total_available_slots,
-        (
-          SELECT MIN(d.departure_date)
-          FROM departures d
-          WHERE d.tour_id = t.tour_id
-            AND d.status = 'Open'
-            AND d.available_slots > 0
-            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
-        ) AS promo_departure_date,
-        CASE WHEN EXISTS (
-          SELECT 1
-          FROM departures d
-          WHERE d.tour_id = t.tour_id
-            AND d.status = 'Open'
-            AND d.available_slots > 0
-            AND DATEDIFF(d.departure_date, CURDATE()) BETWEEN 30 AND 45
-        ) THEN 10 ELSE 0 END AS promo_discount_percent
-      FROM tours t
-      WHERE t.status = 'Active' AND t.is_custom = 0
-      ORDER BY
-        CASE WHEN next_departure_date IS NOT NULL THEN 0 ELSE 1 END ASC,
-        next_departure_date ASC,
-        t.tour_id DESC
-    `);
+    const [[rawTours], [depStats]] = await Promise.all([
+      sequelize.query(`
+        SELECT t.*
+        FROM tours t
+        WHERE t.status = 'Active' AND t.is_custom = 0
+      `),
+      sequelize.query(`
+        SELECT
+          tour_id,
+          MIN(departure_date) AS next_departure_date,
+          COUNT(*) AS upcoming_departures_count,
+          COALESCE(SUM(available_slots), 0) AS total_available_slots,
+          MIN(CASE WHEN DATEDIFF(departure_date, CURDATE()) BETWEEN 30 AND 45 THEN departure_date END) AS promo_departure_date
+        FROM departures
+        WHERE status = 'Open'
+          AND available_slots > 0
+          AND DATEDIFF(departure_date, CURDATE()) >= 30
+        GROUP BY tour_id
+      `)
+    ]);
+
+    const statsMap = new Map();
+    for (const row of depStats) {
+      statsMap.set(Number(row.tour_id), row);
+    }
+
+    const tours = rawTours.map(t => {
+      const stat = statsMap.get(Number(t.tour_id));
+      return {
+        ...t,
+        next_departure_date: stat ? stat.next_departure_date : null,
+        upcoming_departures_count: stat ? Number(stat.upcoming_departures_count || 0) : 0,
+        total_available_slots: stat ? Number(stat.total_available_slots || 0) : 0,
+        promo_departure_date: stat ? stat.promo_departure_date : null,
+        promo_discount_percent: stat && stat.promo_departure_date ? 10 : 0
+      };
+    }).sort((a, b) => {
+      const aHas = a.next_departure_date ? 0 : 1;
+      const bHas = b.next_departure_date ? 0 : 1;
+      if (aHas !== bHas) return aHas - bHas;
+      if (a.next_departure_date && b.next_departure_date) {
+        const cmp = new Date(a.next_departure_date).getTime() - new Date(b.next_departure_date).getTime();
+        if (cmp !== 0) return cmp;
+      }
+      return Number(b.tour_id) - Number(a.tour_id);
+    });
     toursListCache = { data: tours, expiresAt: Date.now() + 30 * 1000 };
     res.status(200).json({ success: true, data: tours });
   } catch (error) {

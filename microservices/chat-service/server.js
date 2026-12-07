@@ -82,6 +82,8 @@ const pool = mysql.createPool({
   } : undefined,
   waitForConnections: true,
   connectionLimit: 15,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
   queueLimit: 0
 });
 
