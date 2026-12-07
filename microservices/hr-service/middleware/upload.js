@@ -20,11 +20,12 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-    // Chỉ chấp nhận ảnh
-    if (file.mimetype && file.mimetype.startsWith('image/')) {
+    // Chỉ chấp nhận ảnh an toàn (chặn SVG để tránh Stored XSS)
+    const isSvg = (file.mimetype || '').toLowerCase() === 'image/svg+xml' || /\.svg$/i.test(file.originalname || '');
+    if (file.mimetype && file.mimetype.startsWith('image/') && !isSvg) {
         cb(null, true);
     } else {
-        cb(new Error('Chỉ cho phép tải lên file ảnh'), false);
+        cb(new Error('Chỉ cho phép tải lên file ảnh hợp lệ (JPG, PNG, WEBP, GIF)'), false);
     }
 };
 

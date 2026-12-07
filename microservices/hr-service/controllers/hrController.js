@@ -262,6 +262,10 @@ exports.createEmployee = async (req, res) => {
 
     // Mặc định role_id = 4 (Office Staff) nếu HR không chọn/không có role_id (không cho phép tạo Customer tại đây)
     const targetRoleId = role_id && Number(role_id) !== 6 ? Number(role_id) : 4;
+    const actorRoleId = Number(req.user?.role_id || req.user?.role || 0);
+    if (actorRoleId !== 1 && targetRoleId === 1) {
+      return res.status(403).json({ success: false, message: 'Chỉ Administrator mới có quyền tạo tài khoản Admin!' });
+    }
 
     await sequelize.query(`
       INSERT INTO users (role_id, full_name, email, password_hash, phone, gender, date_of_birth, status, created_at, updated_at)
@@ -310,6 +314,16 @@ exports.updateEmployee = async (req, res) => {
     const cleanName = String(full_name).trim();
     const cleanEmail = String(email).trim().toLowerCase();
     const cleanPhone = String(phone || '').trim();
+
+    // Kiểm tra quyền HR Manager không được sửa tài khoản Admin hoặc nâng cấp lên Admin
+    const actorRoleId = Number(req.user?.role_id || req.user?.role || 0);
+    const [targetUserRows] = await sequelize.query('SELECT role_id FROM users WHERE user_id = ? LIMIT 1', { replacements: [id] });
+    if (targetUserRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy nhân viên!' });
+    }
+    if (actorRoleId !== 1 && (Number(targetUserRows[0].role_id) === 1 || Number(role_id) === 1)) {
+      return res.status(403).json({ success: false, message: 'Chỉ Administrator mới có quyền chỉnh sửa tài khoản Admin!' });
+    }
 
     // Kiểm tra email trùng lặp với người khác
     const [existing] = await sequelize.query(
@@ -370,6 +384,12 @@ exports.deleteEmployee = async (req, res) => {
     // Kiểm tra nếu xóa chính mình
     if (Number(id) === Number(req.user.user_id)) {
       return res.status(400).json({ success: false, message: 'Bạn không thể tự xóa tài khoản của chính mình!' });
+    }
+
+    const actorRoleId = Number(req.user?.role_id || req.user?.role || 0);
+    const [targetUserRows] = await sequelize.query('SELECT role_id FROM users WHERE user_id = ? LIMIT 1', { replacements: [id] });
+    if (targetUserRows.length > 0 && actorRoleId !== 1 && Number(targetUserRows[0].role_id) === 1) {
+      return res.status(403).json({ success: false, message: 'Chỉ Administrator mới có quyền xóa tài khoản Admin!' });
     }
 
     await sequelize.query('DELETE FROM users WHERE user_id = ?', {
@@ -1367,7 +1387,14 @@ exports.gpsCheckIn = async (req, res) => {
       .filter(n => !Number.isNaN(n));
     const isScheduledWorkDay = workingDaysSet.includes(vnWeekday);
 
-    if (existing.length === 0) {
+    if (existing.length > 0 && existing[0].status === 'Leave' && !existing[0].check_in) {
+      return res.status(400).json({
+        success: false,
+        message: 'Hôm nay bạn đang có đơn nghỉ phép đã được duyệt. Không cần chấm công!'
+      });
+    }
+
+    if (existing.length === 0 || !existing[0].check_in) {
       // 🚀 CHƯA CHẤM CÔNG HÔM NAY -> CHECK-IN VÀO CA (chặn cứng theo lịch cố định cho khối văn phòng)
       if (isStrictOfficeStaff) {
         if (!isScheduledWorkDay) {
@@ -1400,24 +1427,38 @@ exports.gpsCheckIn = async (req, res) => {
       const dayNote = (isStrictOfficeStaff && !isScheduledWorkDay) ? ' [Ngoài lịch T2-T7]' : '';
       const defaultNote = (notes || `Điểm danh FaceID chính chủ (${confidenceScore.toFixed(1)}%)${locNote}${dayNote} Check-in lúc ${nowTime}`).slice(0, 245);
 
-      await sequelize.query(`
-        INSERT INTO timekeeping (
-          employee_id, work_date, status, check_in, 
-          latitude, longitude, location_address, device_info, 
-          face_image_url, face_verified, match_confidence, notes
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-      `, {
-        replacements: [
-          userId, today, status, nowTime,
-          latitude || null, longitude || null,
-          safeAddress,
-          safeDevice,
-          face_image_url,
-          confidenceScore,
-          defaultNote
-        ]
-      });
+      if (existing.length === 0) {
+        await sequelize.query(`
+          INSERT INTO timekeeping (
+            employee_id, work_date, status, check_in, 
+            latitude, longitude, location_address, device_info, 
+            face_image_url, face_verified, match_confidence, notes
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        `, {
+          replacements: [
+            userId, today, status, nowTime,
+            latitude || null, longitude || null,
+            safeAddress,
+            safeDevice,
+            face_image_url,
+            confidenceScore,
+            defaultNote
+          ]
+        });
+      } else {
+        await sequelize.query(`
+          UPDATE timekeeping
+          SET status = ?, check_in = ?, latitude = ?, longitude = ?, location_address = ?,
+              device_info = ?, face_image_url = ?, face_verified = 1, match_confidence = ?, notes = ?
+          WHERE timekeeping_id = ?
+        `, {
+          replacements: [
+            status, nowTime, latitude || null, longitude || null, safeAddress,
+            safeDevice, face_image_url, confidenceScore, defaultNote, existing[0].timekeeping_id
+          ]
+        });
+      }
 
       return res.status(200).json({
         success: true,
@@ -1437,6 +1478,12 @@ exports.gpsCheckIn = async (req, res) => {
       });
 
     } else {
+      if (existing[0].check_out) {
+        return res.status(400).json({
+          success: false,
+          message: `Bạn đã hoàn tất chấm công ra ca hôm nay lúc ${existing[0].check_out} rồi!`
+        });
+      }
       // 🚀 ĐÃ CHẤM CÔNG VÀO CA -> CHECK-OUT RA CA (chống gửi đúp / tự check-out ngay sau khi check-in < 60 giây)
       const diffSec = toSec(nowTime) - toSec(existing[0].check_in);
       if (diffSec >= 0 && diffSec < 60) {

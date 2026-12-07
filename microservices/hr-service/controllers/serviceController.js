@@ -77,13 +77,12 @@ exports.createService = async (req, res) => {
         ], transaction: t });
         
         const serviceId = insertResult;
-        
         if (service_type === 'Hotel' || service_type === 'Khách sạn' || service_type === 'Accommodation') {
             await sequelize.query(`
                 INSERT INTO hotel_service_details (service_id, max_adults, max_children, max_infants, min_adults, single_room_allowed, single_room_supplement, room_type)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `, { replacements: [
-                serviceId, 
+                serviceId,
                 max_adults !== undefined ? max_adults : 2,
                 max_children !== undefined ? max_children : 2,
                 max_infants !== undefined ? max_infants : 1,
@@ -136,19 +135,24 @@ exports.updateService = async (req, res) => {
         ], transaction: t });
         
         if (service_type === 'Hotel' || service_type === 'Khách sạn' || service_type === 'Accommodation') {
+            const [existingHotelRows] = await sequelize.query(
+                `SELECT * FROM hotel_service_details WHERE service_id = ? LIMIT 1`,
+                { replacements: [id], transaction: t }
+            );
+            const cur = existingHotelRows[0] || {};
             await sequelize.query(`
                 INSERT INTO hotel_service_details (service_id, max_adults, max_children, max_infants, min_adults, single_room_allowed, single_room_supplement, room_type)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE max_adults=VALUES(max_adults), max_children=VALUES(max_children), max_infants=VALUES(max_infants), min_adults=VALUES(min_adults), single_room_allowed=VALUES(single_room_allowed), single_room_supplement=VALUES(single_room_supplement)
             `, { replacements: [
                 id, 
-                max_adults !== undefined ? max_adults : 2,
-                max_children !== undefined ? max_children : 2,
-                max_infants !== undefined ? max_infants : 1,
-                min_adults !== undefined ? min_adults : 1,
-                single_room_allowed !== undefined ? single_room_allowed : 1,
-                single_room_supplement || 0,
-                service_name || 'Standard'
+                max_adults !== undefined ? max_adults : (cur.max_adults ?? 2),
+                max_children !== undefined ? max_children : (cur.max_children ?? 2),
+                max_infants !== undefined ? max_infants : (cur.max_infants ?? 1),
+                min_adults !== undefined ? min_adults : (cur.min_adults ?? 1),
+                single_room_allowed !== undefined ? single_room_allowed : (cur.single_room_allowed ?? 1),
+                single_room_supplement !== undefined ? single_room_supplement : (cur.single_room_supplement ?? 0),
+                service_name || cur.room_type || 'Standard'
             ], transaction: t });
         } else if (service_type === 'Vehicle' || service_type === 'Transport' || service_type === 'Xe vận chuyển') {
             await sequelize.query(`

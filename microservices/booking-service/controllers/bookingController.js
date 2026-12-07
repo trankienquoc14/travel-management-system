@@ -2130,19 +2130,30 @@ exports.updateBookingStatus = async (req, res) => {
 
 exports.bookStandaloneService = async (req, res) => {
     try {
-        const customer_id = req.user.user_id;
+        const customer_id = req.user.user_id || req.user.id;
         const { service_id, quantity, usage_date, total_amount, payment_method, notes } = req.body;
+        const qty = parseInt(quantity, 10);
 
-        if (!service_id || !quantity || !usage_date || !total_amount) {
-            return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đủ thông tin đặt dịch vụ' });
+        if (!service_id || !Number.isFinite(qty) || qty < 1 || !usage_date) {
+            return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đủ thông tin đặt dịch vụ hợp lệ' });
         }
 
-        // Lấy thông tin partner_id từ bảng services
-        const [serviceData] = await sequelize.query('SELECT partner_id FROM travel_management.services WHERE service_id = ?', {
-            replacements: [service_id]
-        });
+        // Lấy thông tin partner_id và đơn giá thực tế từ bảng services (chống sửa giá từ client)
+        const [serviceData] = await sequelize.query(
+            'SELECT partner_id, selling_price, base_cost FROM travel_management.services WHERE service_id = ?',
+            { replacements: [service_id] }
+        );
+        if (serviceData.length === 0) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy dịch vụ!' });
+        }
 
-        const partner_id = serviceData[0] ? serviceData[0].partner_id : null;
+        const unitPrice = Number(serviceData[0].selling_price || serviceData[0].base_cost || 0);
+        const serverTotalAmount = unitPrice > 0 ? Math.round(unitPrice * qty) : Math.round(Number(total_amount || 0));
+        if (!Number.isFinite(serverTotalAmount) || serverTotalAmount <= 0) {
+            return res.status(400).json({ success: false, message: 'Tổng tiền dịch vụ không hợp lệ!' });
+        }
+
+        const partner_id = serviceData[0].partner_id || null;
         const initialStatus = partner_id ? 'SentToPartner' : 'Pending';
 
         const [result] = await sequelize.query(`
@@ -2150,19 +2161,19 @@ exports.bookStandaloneService = async (req, res) => {
             (customer_id, service_id, quantity, usage_date, total_amount, payment_method, status, notes)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `, {
-            replacements: [customer_id, service_id, quantity, usage_date, total_amount, payment_method || 'Prepaid', initialStatus, notes || '']
+            replacements: [customer_id, service_id, qty, usage_date, serverTotalAmount, payment_method || 'Prepaid', initialStatus, notes || '']
         });
 
         const newBookingId = result;
 
         // Nếu có đối tác, tự động gửi yêu cầu sang cho đối tác luôn (bỏ qua NV Văn phòng)
         if (partner_id) {
-            const content = `Khách hàng đặt: Ngày ${usage_date} - Số lượng: ${quantity}`;
+            const content = `Khách hàng đặt: Ngày ${usage_date} - Số lượng: ${qty}`;
             await sequelize.query(`
                 INSERT INTO service_requests (service_booking_id, partner_id, requested_by, request_content, status, agreed_price)
                 VALUES (?, ?, ?, ?, 'Pending', ?)
             `, {
-                replacements: [newBookingId, partner_id, customer_id, content, total_amount]
+                replacements: [newBookingId, partner_id, customer_id, content, serverTotalAmount]
             });
         }
 
@@ -2352,6 +2363,24 @@ exports.updatePartnerRequestStatus = async (req, res) => {
     try {
         const { id } = req.params; // request_id
         const { status } = req.body; // 'Accepted' hoặc 'Rejected'
+        if (!['Accepted', 'Rejected'].includes(status)) {
+            return res.status(400).json({ success: false, message: 'Trạng thái phản hồi không hợp lệ!' });
+        }
+
+        const roleId = Number(req.user?.role_id || req.user?.role || 0);
+        if (roleId === 7) {
+            const userId = req.user?.user_id || req.user?.id || req.user?.userId;
+            const [owned] = await sequelize.query(`
+                SELECT sr.request_id
+                FROM service_requests sr
+                JOIN partners p ON sr.partner_id = p.partner_id
+                JOIN users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(p.email))
+                WHERE sr.request_id = ? AND u.user_id = ?
+            `, { replacements: [id, userId] });
+            if (owned.length === 0) {
+                return res.status(403).json({ success: false, message: 'Bạn không có quyền phản hồi yêu cầu này!' });
+            }
+        }
         
         await sequelize.query(`
             UPDATE service_requests 

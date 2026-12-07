@@ -1205,7 +1205,7 @@ const HRAttendance = () => {
                       <input
                         type="time"
                         value={String(officeSettings.earliest_checkin_time || '06:30').slice(0, 5)}
-                        onChange={(e) => setOfficeSettings({ ...officeSettings, earliest_checkin_time: `${e.target.value}:00` })}
+                        onChange={(e) => { if (e.target.value) setOfficeSettings({ ...officeSettings, earliest_checkin_time: `${e.target.value}:00` }); }}
                         style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
                       />
                     </div>
@@ -1217,7 +1217,7 @@ const HRAttendance = () => {
                       <input
                         type="time"
                         value={String(officeSettings.work_start_time || '08:00').slice(0, 5)}
-                        onChange={(e) => setOfficeSettings({ ...officeSettings, work_start_time: `${e.target.value}:00` })}
+                        onChange={(e) => { if (e.target.value) setOfficeSettings({ ...officeSettings, work_start_time: `${e.target.value}:00` }); }}
                         style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
                       />
                     </div>
@@ -1229,7 +1229,7 @@ const HRAttendance = () => {
                       <input
                         type="time"
                         value={String(officeSettings.work_end_time || '17:00').slice(0, 5)}
-                        onChange={(e) => setOfficeSettings({ ...officeSettings, work_end_time: `${e.target.value}:00` })}
+                        onChange={(e) => { if (e.target.value) setOfficeSettings({ ...officeSettings, work_end_time: `${e.target.value}:00` }); }}
                         style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
                       />
                     </div>

@@ -694,7 +694,7 @@ async function prepareCustomTourDraft(pool, args = {}) {
   const rawActivities = Array.isArray(args.activityKeywords) ? args.activityKeywords : [];
   if (matchedDestinationId) {
     const [placeRows] = await pool.query(
-      `SELECT place_id, place_name AS name FROM places WHERE destination_id = ? ORDER BY place_id ASC`,
+      `SELECT place_id, place_name AS name FROM places WHERE destination_id = ? AND LOWER(COALESCE(category, '')) NOT IN ('ăn uống', 'nhà hàng', 'ẩm thực', 'restaurant', 'dining') ORDER BY place_id ASC`,
       [matchedDestinationId]
     );
     if (rawActivities.length > 0) {

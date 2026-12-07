@@ -123,18 +123,21 @@ const ServiceManagement = () => {
         setFormData({ ...formData, [name]: value });
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    const handleSubmit = async (e, overrideStatus = null) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (overrideStatus && e && typeof e.preventDefault === 'function') { /* no-op */ }
         try {
             const token = localStorage.getItem('token');
             const config = { headers: { Authorization: `Bearer ${token}` } }; 
 
             const data = new FormData();
-            if (formData.selling_price) formData.selling_price = parseInt(formData.selling_price, 10);
-            if (formData.base_cost) formData.base_cost = parseInt(formData.base_cost, 10);
-            Object.keys(formData).forEach(key => {
-                if (formData[key] !== null && formData[key] !== "") {
-                    let value = formData[key];
+            const payload = { ...formData };
+            if (overrideStatus) payload.status = overrideStatus;
+            if (payload.selling_price) payload.selling_price = parseInt(payload.selling_price, 10);
+            if (payload.base_cost) payload.base_cost = parseInt(payload.base_cost, 10);
+            Object.keys(payload).forEach(key => {
+                if (payload[key] !== null && payload[key] !== "") {
+                    let value = payload[key];
                     if (typeof value === 'object' && !(value instanceof File)) {
                         value = JSON.stringify(value);
                     }
@@ -364,7 +367,7 @@ const ServiceManagement = () => {
 
                         <div className="pm-form-footer">
                             {formData.status === 'Pending' ? (
-                                <button type="button" onClick={() => { setFormData({...formData, status: 'Active'}); handleSubmit({preventDefault: () => {}}); }} className="pm-form-submit" style={{ backgroundColor: '#10b981' }}>
+                                <button type="button" onClick={() => handleSubmit(null, 'Active')} className="pm-form-submit" style={{ backgroundColor: '#10b981' }}>
                                     ✅ Duyệt & Đăng Bán
                                 </button>
                             ) : (
