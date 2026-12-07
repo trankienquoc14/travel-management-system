@@ -601,7 +601,11 @@ const CustomerTourBuilder = () => {
             // Fetch Places & Hotels
             try {
                 const placeRes = await axios.get(`http://localhost:5000/api/places?destination_id=${selectedDest.destination_id}`);
-                const destPlaces = placeRes.data?.success && Array.isArray(placeRes.data.data) ? placeRes.data.data : [];
+                const rawPlaces = placeRes.data?.success && Array.isArray(placeRes.data.data) ? placeRes.data.data : [];
+                const destPlaces = rawPlaces.filter(p => {
+                    const cat = String(p.category || '').trim().toLowerCase();
+                    return !['ăn uống', 'nhà hàng', 'ẩm thực', 'restaurant', 'dining'].includes(cat);
+                });
                 if (placeRes.data.success) setAvailablePlaces(destPlaces);
 
                 let loadedHotels = [];
