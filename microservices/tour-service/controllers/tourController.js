@@ -747,6 +747,47 @@ exports.saveFixedTourDesign = async (req, res) => {
         }
 
         if (targetTourId) {
+            const [existingTours] = await sequelize.query(
+                `SELECT status, duration_days, base_price FROM tours WHERE tour_id = ? LIMIT 1`,
+                { replacements: [targetTourId], transaction }
+            );
+            if (existingTours.length === 0) {
+                await transaction.rollback();
+                return res.status(404).json({ success: false, message: 'Không tìm thấy bản thiết kế tour!' });
+            }
+
+            const existingTour = existingTours[0];
+            const actorRoleId = Number(req.user?.role_id || req.user?.role || 0);
+            if (existingTour.status === 'Active') {
+                if (actorRoleId === 4) {
+                    await transaction.rollback();
+                    return res.status(403).json({
+                        success: false,
+                        message: 'Tour đang mở bán (Active) không được phép chỉnh sửa trực tiếp. Vui lòng tạo bản thiết kế mới hoặc liên hệ Quản lý Tour!'
+                    });
+                }
+
+                // Với Admin / Tour Manager: nếu tour đang bán đã có khách đặt vé, cấm sửa số ngày hoặc giá gốc làm sai lệch đơn cũ
+                const [bookingCountRows] = await sequelize.query(
+                    `SELECT COUNT(*) AS cnt
+                     FROM bookings b
+                     INNER JOIN departures d ON b.departure_id = d.departure_id
+                     WHERE d.tour_id = ? AND b.booking_status != 'Cancelled'`,
+                    { replacements: [targetTourId], transaction }
+                );
+                const activeBookings = Number(bookingCountRows[0]?.cnt || 0);
+                if (
+                    activeBookings > 0 &&
+                    (Number(duration_days) !== Number(existingTour.duration_days) || Number(base_price) !== Number(existingTour.base_price))
+                ) {
+                    await transaction.rollback();
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Tour đang mở bán và đã có khách đặt vé! Không thể thay đổi số ngày hoặc giá gốc của tour.'
+                    });
+                }
+            }
+
             await sequelize.query(`
                 UPDATE tours 
                 SET tour_name=?, destination=?, duration_days=?, base_price=?, base_cost=?, markup_percent=?, description=?, image_url=?, status=?, design_data=? 

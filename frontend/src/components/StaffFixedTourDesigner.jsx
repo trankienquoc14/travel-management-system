@@ -52,6 +52,14 @@ export const getInitialCostConfig = () => ({
 });
 
 const StaffFixedTourDesigner = ({ editTourData }) => {
+    const isOfficeStaffRole = (() => {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || '{}');
+            return Number(u.role_id || u.role) === 4;
+        } catch {
+            return false;
+        }
+    })();
     const [tours, setTours] = useState([]);
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -397,6 +405,10 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
     };
 
     const handleEditTour = async (tour) => {
+        if (isOfficeStaffRole && String(tour?.status || '').toLowerCase() === 'active') {
+            alert('Tour đang mở bán (Active) không thể chỉnh sửa trực tiếp. Vui lòng tạo bản thiết kế mới hoặc liên hệ Quản lý Tour!');
+            return;
+        }
         try {
             const token = localStorage.getItem('token');
             const res = await axios.get(`http://localhost:5000/api/tours/staff/tours/${tour.tour_id}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -1248,36 +1260,56 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
                                                 </strong>
                                             </div>
 
-                                            <button
-                                                onClick={() => handleEditTour(t)}
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px',
-                                                    padding: '8px 14px',
-                                                    backgroundColor: '#f8fafc',
-                                                    border: '1px solid #cbd5e1',
-                                                    borderRadius: '8px',
-                                                    color: '#0f172a',
-                                                    fontSize: '13px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.15s ease'
-                                                }}
-                                                onMouseEnter={(e) => {
-                                                    e.currentTarget.style.backgroundColor = '#0194f3';
-                                                    e.currentTarget.style.color = '#ffffff';
-                                                    e.currentTarget.style.borderColor = '#0194f3';
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    e.currentTarget.style.backgroundColor = '#f8fafc';
-                                                    e.currentTarget.style.color = '#0f172a';
-                                                    e.currentTarget.style.borderColor = '#cbd5e1';
-                                                }}
-                                            >
-                                                <Edit3 size={14} />
-                                                <span>Chỉnh sửa</span>
-                                            </button>
+                                            {isOfficeStaffRole && String(t.status || '').toLowerCase() === 'active' ? (
+                                                <span
+                                                    title="Tour đang mở bán không thể chỉnh sửa trực tiếp"
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px',
+                                                        padding: '7px 12px',
+                                                        backgroundColor: '#f1f5f9',
+                                                        border: '1px solid #cbd5e1',
+                                                        borderRadius: '8px',
+                                                        color: '#64748b',
+                                                        fontSize: '12.5px',
+                                                        fontWeight: '600'
+                                                    }}
+                                                >
+                                                    🔒 Đang mở bán
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    onClick={() => handleEditTour(t)}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px',
+                                                        padding: '8px 14px',
+                                                        backgroundColor: '#f8fafc',
+                                                        border: '1px solid #cbd5e1',
+                                                        borderRadius: '8px',
+                                                        color: '#0f172a',
+                                                        fontSize: '13px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.15s ease'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        e.currentTarget.style.backgroundColor = '#0194f3';
+                                                        e.currentTarget.style.color = '#ffffff';
+                                                        e.currentTarget.style.borderColor = '#0194f3';
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        e.currentTarget.style.backgroundColor = '#f8fafc';
+                                                        e.currentTarget.style.color = '#0f172a';
+                                                        e.currentTarget.style.borderColor = '#cbd5e1';
+                                                    }}
+                                                >
+                                                    <Edit3 size={14} />
+                                                    <span>Chỉnh sửa</span>
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -1385,36 +1417,56 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
                                                     </span>
                                                 </td>
                                                 <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                                                    <button
-                                                        onClick={() => handleEditTour(t)}
-                                                        style={{
-                                                            display: 'inline-flex',
-                                                            alignItems: 'center',
-                                                            gap: '4px',
-                                                            padding: '6px 12px',
-                                                            backgroundColor: '#ffffff',
-                                                            border: '1px solid #cbd5e1',
-                                                            borderRadius: '6px',
-                                                            color: '#0f172a',
-                                                            fontSize: '12.5px',
-                                                            fontWeight: '600',
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.15s ease'
-                                                        }}
-                                                        onMouseEnter={(e) => {
-                                                            e.currentTarget.style.backgroundColor = '#0194f3';
-                                                            e.currentTarget.style.color = '#ffffff';
-                                                            e.currentTarget.style.borderColor = '#0194f3';
-                                                        }}
-                                                        onMouseLeave={(e) => {
-                                                            e.currentTarget.style.backgroundColor = '#ffffff';
-                                                            e.currentTarget.style.color = '#0f172a';
-                                                            e.currentTarget.style.borderColor = '#cbd5e1';
-                                                        }}
-                                                    >
-                                                        <Edit3 size={13} />
-                                                        <span>Sửa</span>
-                                                    </button>
+                                                    {isOfficeStaffRole && String(t.status || '').toLowerCase() === 'active' ? (
+                                                        <span
+                                                            title="Tour đang mở bán không thể chỉnh sửa trực tiếp"
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '5px 10px',
+                                                                backgroundColor: '#f1f5f9',
+                                                                border: '1px solid #cbd5e1',
+                                                                borderRadius: '6px',
+                                                                color: '#64748b',
+                                                                fontSize: '12px',
+                                                                fontWeight: '600'
+                                                            }}
+                                                        >
+                                                            🔒 Đang bán
+                                                        </span>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => handleEditTour(t)}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '6px 12px',
+                                                                backgroundColor: '#ffffff',
+                                                                border: '1px solid #cbd5e1',
+                                                                borderRadius: '6px',
+                                                                color: '#0f172a',
+                                                                fontSize: '12.5px',
+                                                                fontWeight: '600',
+                                                                cursor: 'pointer',
+                                                                transition: 'all 0.15s ease'
+                                                            }}
+                                                            onMouseEnter={(e) => {
+                                                                e.currentTarget.style.backgroundColor = '#0194f3';
+                                                                e.currentTarget.style.color = '#ffffff';
+                                                                e.currentTarget.style.borderColor = '#0194f3';
+                                                            }}
+                                                            onMouseLeave={(e) => {
+                                                                e.currentTarget.style.backgroundColor = '#ffffff';
+                                                                e.currentTarget.style.color = '#0f172a';
+                                                                e.currentTarget.style.borderColor = '#cbd5e1';
+                                                            }}
+                                                        >
+                                                            <Edit3 size={13} />
+                                                            <span>Sửa</span>
+                                                        </button>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
