@@ -873,6 +873,7 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 5 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
+            AND (d.status IS NULL OR d.status != 'Cancelled')
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 
@@ -916,6 +917,7 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 8 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
+            AND (d.status IS NULL OR d.status != 'Cancelled')
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 
@@ -975,7 +977,7 @@ exports.getPayroll = async (req, res) => {
         const totalDriverTripPay = myDriverTrips.reduce((acc, t) => acc + t.trip_pay, 0);
 
         let defaultBase = 8000000.00;
-        let defaultDays = workDaysMap[emp.user_id] !== undefined ? workDaysMap[emp.user_id] : 26.0;
+        let defaultDays = workDaysMap[emp.user_id] !== undefined ? workDaysMap[emp.user_id] : 0.0;
         let defaultAllowance = 0.00;
         let defaultNet = 0;
         let defaultNotes = '';
@@ -995,7 +997,7 @@ exports.getPayroll = async (req, res) => {
           salaryType = 'driver';
           // Đối với Tài xế: Đề xuất Lương cứng 5.000.000 ₫ + Công tác phí chạy tour 400.000 ₫/ngày tour
           defaultBase = 5000000.00;
-          defaultDays = totalDriverDays > 0 ? totalDriverDays : defaultDays;
+          defaultDays = totalDriverDays;
           defaultAllowance = totalDriverTripPay;
           defaultNet = defaultBase + totalDriverTripPay;
           defaultNotes = totalDriverDays > 0 
@@ -1018,13 +1020,13 @@ exports.getPayroll = async (req, res) => {
 
         let net_salary = 0;
         if (saved.net_salary !== undefined) {
-          net_salary = parseFloat(saved.net_salary);
+          net_salary = Math.max(0, parseFloat(saved.net_salary));
         } else if (isGuide) {
-          net_salary = Math.round(base_salary + allowance + bonus - deductions);
+          net_salary = Math.max(0, Math.round(base_salary + allowance + bonus - deductions));
         } else if (isDriver) {
-          net_salary = Math.round(base_salary + allowance + bonus - deductions);
+          net_salary = Math.max(0, Math.round(base_salary + allowance + bonus - deductions));
         } else {
-          net_salary = Math.round((base_salary / 26.0) * working_days + allowance + bonus - deductions);
+          net_salary = Math.max(0, Math.round((base_salary / 26.0) * working_days + allowance + bonus - deductions));
         }
 
         return {
@@ -1042,6 +1044,7 @@ exports.getPayroll = async (req, res) => {
           deductions,
           net_salary,
           status: saved.status || 'Draft',
+          is_locked: saved.status === 'Paid',
           notes: saved.notes || defaultNotes,
           tours_detail: myGuideTours,
           trips_detail: myDriverTrips
@@ -1067,14 +1070,74 @@ exports.savePayroll = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const { salary_month, payroll } = req.body;
-    if (!salary_month) return res.status(400).json({ success: false, message: 'Thiếu tháng tính lương!' });
-    if (!payroll || !Array.isArray(payroll)) {
+    const cleanMonth = String(salary_month || '').trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cleanMonth)) {
+      try { await transaction.rollback(); } catch {}
+      return res.status(400).json({ success: false, message: 'Tháng tính lương không hợp lệ (định dạng YYYY-MM)!' });
+    }
+    if (!payroll || !Array.isArray(payroll) || payroll.length === 0) {
+      try { await transaction.rollback(); } catch {}
       return res.status(400).json({ success: false, message: 'Dữ liệu bảng lương không hợp lệ!' });
     }
 
     try {
+      // Lấy trạng thái đã chốt (Paid) và role_id để bảo vệ dòng đã trả & tính lại thực lĩnh phía server
+      const [[existingRows], [userRoleRows]] = await Promise.all([
+        sequelize.query('SELECT employee_id, status FROM payroll WHERE salary_month = ?', {
+          replacements: [cleanMonth],
+          transaction
+        }),
+        sequelize.query('SELECT user_id, role_id FROM users', { transaction })
+      ]);
+
+      const lockedEmployeeIds = new Set(
+        existingRows.filter(r => r.status === 'Paid').map(r => Number(r.employee_id))
+      );
+      const roleMap = new Map();
+      userRoleRows.forEach(u => roleMap.set(Number(u.user_id), Number(u.role_id)));
+
       for (const item of payroll) {
-        const { employee_id, base_salary, working_days, allowance, bonus, deductions, net_salary, status, notes } = item;
+        const empId = Number(item.employee_id);
+        if (!Number.isFinite(empId) || empId <= 0) {
+          try { await transaction.rollback(); } catch {}
+          return res.status(400).json({ success: false, message: 'Mã nhân viên không hợp lệ!' });
+        }
+
+        // Không cho phép ghi đè bảng lương đã chốt trạng thái Đã trả (Paid)
+        if (lockedEmployeeIds.has(empId)) {
+          continue;
+        }
+
+        const baseVal = Number(item.base_salary ?? 0);
+        const daysVal = Number(item.working_days ?? 0);
+        const allowanceVal = Number(item.allowance ?? 0);
+        const bonusVal = Number(item.bonus ?? 0);
+        const deductionsVal = Number(item.deductions ?? 0);
+        const statusVal = item.status || 'Draft';
+
+        if (
+          !Number.isFinite(baseVal) || baseVal < 0 ||
+          !Number.isFinite(daysVal) || daysVal < 0 || daysVal > 31 ||
+          !Number.isFinite(allowanceVal) || allowanceVal < 0 ||
+          !Number.isFinite(bonusVal) || bonusVal < 0 ||
+          !Number.isFinite(deductionsVal) || deductionsVal < 0
+        ) {
+          try { await transaction.rollback(); } catch {}
+          return res.status(400).json({
+            success: false,
+            message: 'Dữ liệu lương/ngày công không hợp lệ (không được âm và ngày công tối đa 31 ngày)!'
+          });
+        }
+
+        if (!['Draft', 'Paid'].includes(statusVal)) {
+          try { await transaction.rollback(); } catch {}
+          return res.status(400).json({ success: false, message: 'Trạng thái bảng lương không hợp lệ!' });
+        }
+
+        const empRoleId = roleMap.get(empId);
+        const computedNet = (empRoleId === 5 || empRoleId === 8)
+          ? Math.max(0, Math.round(baseVal + allowanceVal + bonusVal - deductionsVal))
+          : Math.max(0, Math.round((baseVal / 26.0) * daysVal + allowanceVal + bonusVal - deductionsVal));
 
         await sequelize.query(`
           INSERT INTO payroll (employee_id, salary_month, base_salary, working_days, allowance, bonus, deductions, net_salary, status, notes)
@@ -1090,16 +1153,16 @@ exports.savePayroll = async (req, res) => {
             notes = VALUES(notes)
         `, {
           replacements: [
-            employee_id,
-            salary_month,
-            base_salary || 0.00,
-            working_days || 0.0,
-            allowance || 0.00,
-            bonus || 0.00,
-            deductions || 0.00,
-            net_salary || 0.00,
-            status || 'Draft',
-            notes || null
+            empId,
+            cleanMonth,
+            baseVal,
+            daysVal,
+            allowanceVal,
+            bonusVal,
+            deductionsVal,
+            computedNet,
+            statusVal,
+            item.notes || null
           ],
           transaction
         });
@@ -1111,7 +1174,7 @@ exports.savePayroll = async (req, res) => {
         message: 'Lưu bảng lương tháng thành công!'
       });
     } catch (innerError) {
-      await transaction.rollback();
+      try { await transaction.rollback(); } catch {}
       if (innerError.original && (innerError.original.errno === 1146 || innerError.original.code === 'ER_NO_SUCH_TABLE')) {
         return res.status(400).json({
           success: false,
@@ -1122,6 +1185,7 @@ exports.savePayroll = async (req, res) => {
       throw innerError;
     }
   } catch (error) {
+    try { await transaction.rollback(); } catch {}
     res.status(500).json({ success: false, message: error.message });
   }
 };

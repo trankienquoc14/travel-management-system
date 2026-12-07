@@ -42,9 +42,14 @@ const HRPayroll = () => {
   };
 
   const handleNumericChange = (empId, field, value) => {
-    const numericVal = value === '' ? 0 : parseFloat(value);
+    const parsed = value === '' ? 0 : parseFloat(value);
+    let numericVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    if (field === 'working_days') {
+      numericVal = Math.min(31, numericVal);
+    }
     setPayrollList(prev => prev.map(item => {
       if (item.employee_id === empId) {
+        if (item.is_locked) return item;
         const updated = { ...item, [field]: numericVal };
         const base = field === 'base_salary' ? numericVal : item.base_salary;
         const days = field === 'working_days' ? numericVal : item.working_days;
@@ -54,13 +59,13 @@ const HRPayroll = () => {
         
         if (item.salary_type === 'guide') {
           // HDV: Thù lao theo tour đã thiết kế + phụ cấp + thưởng - khấu trừ
-          updated.net_salary = Math.round(base + allowance + bonus - deductions);
+          updated.net_salary = Math.max(0, Math.round(base + allowance + bonus - deductions));
         } else if (item.salary_type === 'driver') {
           // Tài xế: Lương cứng bảo dưỡng + công tác phí chạy tour + thưởng - khấu trừ
-          updated.net_salary = Math.round(base + allowance + bonus - deductions);
+          updated.net_salary = Math.max(0, Math.round(base + allowance + bonus - deductions));
         } else {
           // Khối văn phòng: (Lương cơ bản / 26) * Ngày công + phụ cấp + thưởng - khấu trừ
-          updated.net_salary = Math.round((base / 26.0) * days + allowance + bonus - deductions);
+          updated.net_salary = Math.max(0, Math.round((base / 26.0) * days + allowance + bonus - deductions));
         }
         return updated;
       }
@@ -70,7 +75,7 @@ const HRPayroll = () => {
 
   const handleFieldChange = (empId, field, value) => {
     setPayrollList(prev => prev.map(item => 
-      item.employee_id === empId ? { ...item, [field]: value } : item
+      (item.employee_id === empId && !item.is_locked) ? { ...item, [field]: value } : item
     ));
   };
 
@@ -283,6 +288,7 @@ const HRPayroll = () => {
               payrollList.map((item) => {
                 const isGuide = item.salary_type === 'guide';
                 const isDriver = item.salary_type === 'driver';
+                const isLocked = Boolean(item.is_locked);
 
                 return (
                   <tr key={item.employee_id} style={{ borderBottom: '1px solid #f1f5f9', background: isGuide ? '#fcfffd' : (isDriver ? '#fffdfb' : '#fff') }}>
@@ -300,12 +306,14 @@ const HRPayroll = () => {
                     <td style={{ padding: '12px' }}>
                       <input
                         type="number"
+                        min="0"
+                        disabled={isLocked}
                         value={item.base_salary}
                         onChange={(e) => handleNumericChange(item.employee_id, 'base_salary', e.target.value)}
                         style={{ 
                           padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', 
                           fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box',
-                          background: isGuide ? '#f0fdf4' : '#fff'
+                          background: isLocked ? '#f1f5f9' : (isGuide ? '#f0fdf4' : '#fff')
                         }}
                       />
                       {isGuide && (
@@ -322,12 +330,16 @@ const HRPayroll = () => {
                     <td style={{ padding: '12px' }}>
                       <input
                         type="number"
+                        min="0"
+                        max="31"
                         step="0.5"
+                        disabled={isLocked}
                         value={item.working_days}
                         onChange={(e) => handleNumericChange(item.employee_id, 'working_days', e.target.value)}
                         style={{ 
                           padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', 
-                          fontSize: '13px', width: '100%', outline: 'none', textAlign: 'center', boxSizing: 'border-box'
+                          fontSize: '13px', width: '100%', outline: 'none', textAlign: 'center', boxSizing: 'border-box',
+                          background: isLocked ? '#f1f5f9' : '#fff'
                         }}
                       />
                       {(isGuide || isDriver) && (
@@ -339,12 +351,14 @@ const HRPayroll = () => {
                     <td style={{ padding: '12px' }}>
                       <input
                         type="number"
+                        min="0"
+                        disabled={isLocked}
                         value={item.allowance}
                         onChange={(e) => handleNumericChange(item.employee_id, 'allowance', e.target.value)}
                         style={{ 
                           padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', 
                           fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box',
-                          background: isDriver && item.allowance > 0 ? '#fff7ed' : '#fff'
+                          background: isLocked ? '#f1f5f9' : (isDriver && item.allowance > 0 ? '#fff7ed' : '#fff')
                         }}
                       />
                       {isDriver && item.allowance > 0 && (
@@ -356,17 +370,21 @@ const HRPayroll = () => {
                     <td style={{ padding: '12px' }}>
                       <input
                         type="number"
+                        min="0"
+                        disabled={isLocked}
                         value={item.bonus}
                         onChange={(e) => handleNumericChange(item.employee_id, 'bonus', e.target.value)}
-                        style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box' }}
+                        style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box', background: isLocked ? '#f1f5f9' : '#fff' }}
                       />
                     </td>
                     <td style={{ padding: '12px' }}>
                       <input
                         type="number"
+                        min="0"
+                        disabled={isLocked}
                         value={item.deductions}
                         onChange={(e) => handleNumericChange(item.employee_id, 'deductions', e.target.value)}
-                        style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box' }}
+                        style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box', background: isLocked ? '#f1f5f9' : '#fff' }}
                       />
                     </td>
                     <td style={{ padding: '12px', fontWeight: '700', color: '#15803d', fontSize: '14.5px' }}>
@@ -374,6 +392,7 @@ const HRPayroll = () => {
                     </td>
                     <td style={{ padding: '12px' }}>
                       <select
+                        disabled={isLocked}
                         value={item.status}
                         onChange={(e) => handleFieldChange(item.employee_id, 'status', e.target.value)}
                         style={{
@@ -384,11 +403,12 @@ const HRPayroll = () => {
                           outline: 'none',
                           background: item.status === 'Paid' ? '#f0fdf4' : '#fffbeb',
                           color: item.status === 'Paid' ? '#166534' : '#92400e',
-                          fontWeight: '600'
+                          fontWeight: '600',
+                          cursor: isLocked ? 'not-allowed' : 'pointer'
                         }}
                       >
                         <option value="Draft">Nháp</option>
-                        <option value="Paid">Đã trả</option>
+                        <option value="Paid">{isLocked ? '🔒 Đã trả' : 'Đã trả'}</option>
                       </select>
                     </td>
                     <td style={{ padding: '12px', textAlign: 'center' }}>
