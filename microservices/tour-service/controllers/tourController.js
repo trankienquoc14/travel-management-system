@@ -458,7 +458,7 @@ exports.saveTourOperationalSchedule = async (req, res) => {
           await sequelize.query(`DELETE FROM departures WHERE tour_id=? AND available_slots = max_slots AND status != 'Closed' AND status != 'Completed'`, { replacements: [targetTourId], transaction });
       }
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
       for (let dep of departures) {
         let realGuideId = null;
@@ -489,6 +489,9 @@ exports.saveTourOperationalSchedule = async (req, res) => {
             if (oldDepRow.length > 0) {
               const oldDep = oldDepRow[0];
               const oldRetStr = oldDep.return_date ? String(oldDep.return_date).substring(0, 10) : '';
+              const oldDepDate = oldDep.departure_date ? String(oldDep.departure_date).substring(0, 10) : '';
+              const newDepDate = dep.departure_date ? String(dep.departure_date).substring(0, 10) : '';
+              const newRetDate = dep.return_date ? String(dep.return_date).substring(0, 10) : '';
               const isOldPast = oldRetStr ? oldRetStr < todayStr : false;
               const isOldClosed = oldDep.status === 'Closed' || oldDep.status === 'Completed' || isOldPast;
 
@@ -496,9 +499,6 @@ exports.saveTourOperationalSchedule = async (req, res) => {
                 const oldGuide = oldDep.guide_id ? Number(oldDep.guide_id) : null;
                 const oldDriver = oldDep.driver_id ? Number(oldDep.driver_id) : null;
                 const oldVeh = oldDep.vehicle_number ? String(oldDep.vehicle_number).trim() : null;
-                const oldDepDate = oldDep.departure_date ? String(oldDep.departure_date).substring(0, 10) : '';
-                const newDepDate = dep.departure_date ? String(dep.departure_date).substring(0, 10) : '';
-                const newRetDate = dep.return_date ? String(dep.return_date).substring(0, 10) : '';
 
                 if (
                   gIdToSave !== oldGuide ||
@@ -518,6 +518,13 @@ exports.saveTourOperationalSchedule = async (req, res) => {
               const oldMax = Number(oldDep.max_slots || 30);
               const oldAvail = Number(oldDep.available_slots || 30);
               const booked = Math.max(0, oldMax - oldAvail);
+              if (booked > 0 && ((newDepDate && oldDepDate && newDepDate !== oldDepDate) || (newRetDate && oldRetStr && newRetDate !== oldRetStr))) {
+                await transaction.rollback();
+                return res.status(400).json({
+                  success: false,
+                  message: `⚠️ Đợt khởi hành #${targetDepId} đã có ${booked} khách đặt chỗ. Không thể thay đổi ngày đi hoặc ngày về!`
+                });
+              }
               newAvailSlots = Math.max(0, newMaxSlots - booked);
             }
 
@@ -547,16 +554,25 @@ exports.saveTourOperationalSchedule = async (req, res) => {
                 message: `⚠️ Không thể tạo đợt khởi hành mới ở ngày quá khứ (${dep.departure_date}).`
               });
             }
+            if (dep.departure_date && dep.return_date && String(dep.return_date).substring(0, 10) < String(dep.departure_date).substring(0, 10)) {
+              await transaction.rollback();
+              return res.status(400).json({
+                success: false,
+                message: `⚠️ Ngày về (${dep.return_date}) không thể nhỏ hơn ngày đi (${dep.departure_date}).`
+              });
+            }
 
+            const insertStatus = dep.status === 'Closed' ? 'Closed' : 'Open';
             const [insRes] = await sequelize.query(`
               INSERT INTO departures (tour_id, departure_date, return_date, max_slots, available_slots, status, guide_id, driver_id, vehicle_number)
-              VALUES (?, ?, ?, ?, ?, 'Open', ?, ?, ?)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, { replacements: [
                 targetTourId, 
                 dep.departure_date, 
                 dep.return_date, 
                 dep.max_slots || 30, 
                 dep.max_slots || 30, 
+                insertStatus,
                 gIdToSave, 
                 dIdToSave, 
                 vehToSave

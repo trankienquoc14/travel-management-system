@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../index.css';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { FormattedDateInput } from './FormattedDateInput';
 
 const GuideTimelineCalendar = ({ guides, guideSchedules, selectedMonth, currentYear }) => {
     let year, month;
@@ -42,25 +43,26 @@ const GuideTimelineCalendar = ({ guides, guideSchedules, selectedMonth, currentY
                 </div>
             </div>
             <div style={{ overflowX: 'auto', padding: '24px' }}>
-                <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', paddingBottom: '10px', marginBottom: '10px' }}>
-                    <div style={{ width: '200px', flexShrink: 0, fontWeight: '700', color: '#475569', fontSize: '14px' }}>Hướng dẫn viên</div>
-                    <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 24}px` }}>
-                        {daysArray.map(d => (
-                            <div key={d} style={{ flex: 1, textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#94a3b8' }}>{d}</div>
-                        ))}
+                <div style={{ minWidth: `${200 + daysInMonth * 28}px` }}>
+                    <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', paddingBottom: '10px', marginBottom: '10px' }}>
+                        <div style={{ width: '200px', flexShrink: 0, fontWeight: '700', color: '#475569', fontSize: '14px' }}>Hướng dẫn viên</div>
+                        <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 28}px` }}>
+                            {daysArray.map(d => (
+                                <div key={d} style={{ flex: 1, textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#94a3b8' }}>{d}</div>
+                            ))}
+                        </div>
                     </div>
-                </div>
-                {guides.map(guide => {
-                    const tasks = getGuideTasks(guide.user_id);
-                    return (
-                        <div key={guide.user_id} style={{ display: 'flex', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                            <div style={{ width: '200px', flexShrink: 0, fontSize: '14px', fontWeight: '600', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '8px' }} title={guide.full_name}>
-                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', color: '#64748b' }}>
-                                    {guide.full_name.charAt(0)}
+                    {guides.map(guide => {
+                        const tasks = getGuideTasks(guide.user_id);
+                        return (
+                            <div key={guide.user_id} style={{ display: 'flex', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                                <div style={{ width: '200px', flexShrink: 0, fontSize: '14px', fontWeight: '600', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '8px' }} title={guide.full_name}>
+                                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', color: '#64748b' }}>
+                                        {guide.full_name.charAt(0)}
+                                    </div>
+                                    {guide.full_name}
                                 </div>
-                                {guide.full_name}
-                            </div>
-                            <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 24}px`, position: 'relative', height: '32px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
+                                <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 28}px`, position: 'relative', height: '32px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
                                 {tasks.map(task => {
                                     const tStart = new Date(task.departure_date);
                                     const tEnd = new Date(task.return_date);
@@ -107,6 +109,7 @@ const GuideTimelineCalendar = ({ guides, guideSchedules, selectedMonth, currentY
                         </div>
                     );
                 })}
+                </div>
             </div>
         </div>
     );
@@ -152,25 +155,26 @@ const DriverTimelineCalendar = ({ drivers, driverSchedules, selectedMonth, curre
                 </div>
             </div>
             <div style={{ overflowX: 'auto', padding: '24px' }}>
-                <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', paddingBottom: '10px', marginBottom: '10px' }}>
-                    <div style={{ width: '200px', flexShrink: 0, fontWeight: '700', color: '#475569', fontSize: '14px' }}>Tài xế</div>
-                    <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 24}px` }}>
-                        {daysArray.map(d => (
-                            <div key={d} style={{ flex: 1, textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#94a3b8' }}>{d}</div>
-                        ))}
+                <div style={{ minWidth: `${200 + daysInMonth * 28}px` }}>
+                    <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', paddingBottom: '10px', marginBottom: '10px' }}>
+                        <div style={{ width: '200px', flexShrink: 0, fontWeight: '700', color: '#475569', fontSize: '14px' }}>Tài xế</div>
+                        <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 28}px` }}>
+                            {daysArray.map(d => (
+                                <div key={d} style={{ flex: 1, textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#94a3b8' }}>{d}</div>
+                            ))}
+                        </div>
                     </div>
-                </div>
-                {drivers.map(driver => {
-                    const tasks = getDriverTasks(driver.user_id);
-                    return (
-                        <div key={driver.user_id} style={{ display: 'flex', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                            <div style={{ width: '200px', flexShrink: 0, fontSize: '14px', fontWeight: '600', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '8px' }} title={driver.full_name}>
-                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', color: '#15803d', fontWeight: 'bold' }}>
-                                    🚌
+                    {drivers.map(driver => {
+                        const tasks = getDriverTasks(driver.user_id);
+                        return (
+                            <div key={driver.user_id} style={{ display: 'flex', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                                <div style={{ width: '200px', flexShrink: 0, fontSize: '14px', fontWeight: '600', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '8px' }} title={driver.full_name}>
+                                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', color: '#15803d', fontWeight: 'bold' }}>
+                                        🚌
+                                    </div>
+                                    {driver.full_name}
                                 </div>
-                                {driver.full_name}
-                            </div>
-                            <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 24}px`, position: 'relative', height: '32px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
+                                <div style={{ display: 'flex', flex: 1, minWidth: `${daysInMonth * 28}px`, position: 'relative', height: '32px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
                                 {tasks.map(task => {
                                     const tStart = new Date(task.departure_date);
                                     const tEnd = new Date(task.return_date);
@@ -217,6 +221,7 @@ const DriverTimelineCalendar = ({ drivers, driverSchedules, selectedMonth, curre
                         </div>
                     );
                 })}
+                </div>
             </div>
         </div>
     );
@@ -1570,15 +1575,15 @@ const TourOperationalManager = () => {
                                                                                     
                                                                                     {/* NGÀY ĐI & NGÀY VỀ */}
                                                                                     <div style={{ flex: '0 0 160px' }}>
-                                                                                        <input 
-                                                                                            type="date" 
-                                                                                            min={todayStr}
-                                                                                            value={dep.departure_date} 
-                                                                                            onChange={e => handleDepartureDateChange(idx, e.target.value)} 
-                                                                                            disabled={disableDate}
-                                                                                            title={isPastTour ? "Tour đã kết thúc (CLOSED) không thể đổi ngày" : (hasBookings ? "Tour đã có khách đặt không thể đổi ngày" : "")}
-                                                                                            style={{ padding: '7px 10px', border: '1px solid #cbd5e1', borderRadius: '8px', background: disableDate ? '#f1f5f9' : '#f9fafb', width: '100%', fontFamily: 'inherit', color: disableDate ? '#9ca3af' : '#111827', fontSize: '14px', fontWeight: '600', outline: 'none', cursor: disableDate ? 'not-allowed' : 'pointer', marginBottom: '4px' }} 
-                                                                                        />
+                                                                                        <div title={isPastTour ? "Tour đã kết thúc (CLOSED) không thể đổi ngày" : (hasBookings ? "Tour đã có khách đặt không thể đổi ngày" : "")}>
+                                                                                            <FormattedDateInput
+                                                                                                min={todayStr}
+                                                                                                value={dep.departure_date}
+                                                                                                onChange={isoVal => handleDepartureDateChange(idx, isoVal)}
+                                                                                                disabled={disableDate}
+                                                                                                style={{ padding: '7px 10px', border: '1px solid #cbd5e1', borderRadius: '8px', background: disableDate ? '#f1f5f9' : '#f9fafb', width: '100%', fontFamily: 'inherit', color: disableDate ? '#9ca3af' : '#111827', fontSize: '14px', fontWeight: '600', outline: 'none', cursor: disableDate ? 'not-allowed' : 'pointer', marginBottom: '4px' }}
+                                                                                            />
+                                                                                        </div>
                                                                                         <div style={{ fontSize: '12px', color: '#6b7280', fontWeight: '500' }}>
                                                                                             Ngày về: <span style={{ color: dep.return_date ? '#374151' : '#9ca3af', fontWeight: '600' }}>{dep.return_date ? formatDateStr(dep.return_date) : '...'}</span>
                                                                                         </div>
@@ -1695,36 +1700,15 @@ const TourOperationalManager = () => {
                                                                                                     ))}
                                                                                                 </select>
 
-                                                                                                {/* Loại xe */}
-                                                                                                <div 
-                                                                                                    title={vehicleNameToDisplay}
-                                                                                                    style={{ 
-                                                                                                        width: '180px', 
-                                                                                                        padding: '8px 10px', 
-                                                                                                        border: '1px solid #e2e8f0', 
-                                                                                                        background: '#f8fafc', 
-                                                                                                        borderRadius: '8px', 
-                                                                                                        color: '#475569', 
-                                                                                                        fontSize: '13px', 
-                                                                                                        fontWeight: '600', 
-                                                                                                        display: 'flex', 
-                                                                                                        alignItems: 'center', 
-                                                                                                        whiteSpace: 'nowrap', 
-                                                                                                        overflow: 'hidden', 
-                                                                                                        textOverflow: 'ellipsis' 
-                                                                                                    }}
-                                                                                                >
-                                                                                                    🚌 {formatVehicleDisplayName(selectedTransportObj) || vehicleNameToDisplay}
-                                                                                                </div>
-
-                                                                                                {/* Select Biển số xe cụ thể */}
-                                                                                                <select 
-                                                                                                    value={dep.vehicle_number || ''} 
-                                                                                                    onChange={e => { const up = [...departures]; up[idx].vehicle_number = e.target.value; setDepartures(up); }} 
-                                                                                                    disabled={isPastTour}
-                                                                                                    title={isPastTour ? "Tour đã kết thúc (CLOSED) - Không thể chọn xe" : `Chọn xe từ ${targetCapacity ? `${targetCapacity} chỗ trở lên` : ''} rảnh trước & sau 1 ngày lịch trình`}
-                                                                                                    style={{ flex: '1 1 150px', minWidth: '135px', padding: '8px 10px', border: dep.vehicle_number ? '1px solid #fde047' : '1px solid #cbd5e1', background: isPastTour ? '#f1f5f9' : (dep.vehicle_number ? '#fefce8' : '#fff'), borderRadius: '8px', color: isPastTour ? '#9ca3af' : (dep.vehicle_number ? '#854d0e' : '#4b5563'), fontSize: '13px', fontWeight: '600', outline: 'none', cursor: isPastTour ? 'not-allowed' : 'pointer' }}
-                                                                                                >
+                                                                                                {/* Select Biển số xe cụ thể + ghi chú loại xe thiết kế */}
+                                                                                                <div style={{ flex: '1 1 210px', minWidth: '185px', display: 'flex', flexDirection: 'column' }}>
+                                                                                                    <select 
+                                                                                                        value={dep.vehicle_number || ''} 
+                                                                                                        onChange={e => { const up = [...departures]; up[idx].vehicle_number = e.target.value; setDepartures(up); }} 
+                                                                                                        disabled={isPastTour}
+                                                                                                        title={isPastTour ? "Tour đã kết thúc (CLOSED) - Không thể chọn xe" : `Chọn xe từ ${targetCapacity ? `${targetCapacity} chỗ trở lên` : ''} rảnh trước & sau 1 ngày lịch trình`}
+                                                                                                        style={{ width: '100%', padding: '8px 10px', border: dep.vehicle_number ? '1px solid #fde047' : '1px solid #cbd5e1', background: isPastTour ? '#f1f5f9' : (dep.vehicle_number ? '#fefce8' : '#fff'), borderRadius: '8px', color: isPastTour ? '#9ca3af' : (dep.vehicle_number ? '#854d0e' : '#4b5563'), fontSize: '13px', fontWeight: '600', outline: 'none', cursor: isPastTour ? 'not-allowed' : 'pointer' }}
+                                                                                                    >
                                                                                                     <option value="" style={{ background: '#fff', color: '#111827' }}>
                                                                                                         🚘 {dep.vehicle_number ? 'Bỏ chọn xe' : `Chọn Xe ${targetCapacity ? `(≥ ${targetCapacity} chỗ)` : ''}`}
                                                                                                     </option>
@@ -1738,7 +1722,14 @@ const TourOperationalManager = () => {
                                                                                                             🚘 {v.license_plate_display || `${v.vehicle_name || v.brand_model || v.vehicle_type || 'Xe'} (${v.seat_capacity || targetCapacity || '?'} chỗ) - ${v.license_plate}`}
                                                                                                         </option>
                                                                                                     ))}
-                                                                                                </select>
+                                                                                                    </select>
+                                                                                                    <div
+                                                                                                        title={vehicleNameToDisplay}
+                                                                                                        style={{ fontSize: '11px', color: '#64748b', marginTop: '3px', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                                                                                    >
+                                                                                                        Thiết kế: {formatVehicleDisplayName(selectedTransportObj) || vehicleNameToDisplay}
+                                                                                                    </div>
+                                                                                                </div>
                                                                                             </>
                                                                                         )}
 
@@ -1756,18 +1747,25 @@ const TourOperationalManager = () => {
                                                                                             ))}
                                                                                         </select>
 
-                                                                                        {/* Status */}
-                                                                                        <select 
-                                                                                            value={status} 
-                                                                                            onChange={e => { const up = [...departures]; up[idx].status = e.target.value; setDepartures(up); }} 
-                                                                                            disabled={isPastTour}
-                                                                                            title={isPastTour ? "Tour đã kết thúc (CLOSED) - Chỉ xem lịch sử" : ""}
-                                                                                            style={{ width: '105px', padding: '8px 10px', border: 'none', background: statusBg, borderRadius: '8px', color: statusColor, fontSize: '12px', fontWeight: '800', outline: 'none', cursor: isPastTour ? 'not-allowed' : 'pointer', textAlign: 'center' }}
+                                                                                        {/* Status (Read-only badge — vận hành quản lý đóng/mở/hoàn tất ở màn hình Vận hành Tour) */}
+                                                                                        <span
+                                                                                            title="Trạng thái được quản lý tại màn hình ⚙️ Vận hành Tour"
+                                                                                            style={{
+                                                                                                display: 'inline-flex',
+                                                                                                alignItems: 'center',
+                                                                                                justifyContent: 'center',
+                                                                                                minWidth: '96px',
+                                                                                                padding: '7px 10px',
+                                                                                                background: statusBg,
+                                                                                                borderRadius: '8px',
+                                                                                                color: statusColor,
+                                                                                                fontSize: '12px',
+                                                                                                fontWeight: '800',
+                                                                                                whiteSpace: 'nowrap'
+                                                                                            }}
                                                                                         >
-                                                                                            <option value="Open" style={{ background: '#fff', color: '#111827' }}>Mở Bán</option>
-                                                                                            <option value="Closed" style={{ background: '#fff', color: '#111827' }}>KHÓA (CLOSED)</option>
-                                                                                            <option value="Completed" style={{ background: '#fff', color: '#111827' }}>Hoàn Tất</option>
-                                                                                        </select>
+                                                                                            {status === 'Completed' ? '⚫ Hoàn tất' : (status === 'Closed' || isPastTour ? '🔴 Đã đóng' : '🟢 Mở bán')}
+                                                                                        </span>
 
                                                                                         {activeTourTab !== 'custom' && !isPastTour && (
                                                                                             <button 
