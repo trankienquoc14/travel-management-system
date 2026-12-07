@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { FormattedDateInput } from './FormattedDateInput';
+import { getImageUrl } from '../utils/imageUrl';
 
 const AI_CHAT_BASE_URL = (
     import.meta.env.VITE_BACKEND_URL ||
@@ -1371,7 +1372,7 @@ const CustomerTourBuilder = () => {
                                         >
                                             <div className="hotel-thumb-wrapper">
                                                 {h.image_url ? (
-                                                    <img className="hotel-thumb-img" src={`http://localhost:5000${h.image_url}`} alt={h.service_name} />
+                                                    <img className="hotel-thumb-img" src={getImageUrl(h.image_url)} alt={h.service_name} />
                                                 ) : (
                                                     <div className="place-no-img"><span>🏨</span><small>Không ảnh</small></div>
                                                 )}
@@ -1714,7 +1715,7 @@ const CustomerTourBuilder = () => {
                             >
                                 <div className="place-thumb-box">
                                     {place.image_url ? (
-                                        <img className="place-thumb-img" src={`http://localhost:5000${place.image_url}`} alt={place.place_name} />
+                                        <img className="place-thumb-img" src={getImageUrl(place.image_url)} alt={place.place_name} />
                                     ) : (
                                         <div className="place-no-img">
                                             <FiCamera size={24} />
