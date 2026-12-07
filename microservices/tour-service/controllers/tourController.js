@@ -6,7 +6,23 @@ const jwt = require('jsonwebtoken');
 const { broadcastRealtime } = require('../../shared/realtimeNotifier');
 const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
+let toursListCache = { data: null, expiresAt: 0 };
+let lastSyncDeparturesAt = 0;
+
+const invalidateToursCache = () => {
+  toursListCache = { data: null, expiresAt: 0 };
+};
+
+const syncExpiredDeparturesThrottled = async () => {
+  const now = Date.now();
+  if (now - lastSyncDeparturesAt > 3 * 60 * 1000) {
+    lastSyncDeparturesAt = now;
+    await syncExpiredDeparturesStatus();
+  }
+};
+
 const notifyTourEvent = (type, data = {}) => {
+  invalidateToursCache();
   broadcastRealtime('realtime:tour', { type, ...data });
   broadcastRealtime('realtime:dashboard', { type, ...data });
 };
@@ -43,7 +59,10 @@ exports.syncExpiredDeparturesStatus = syncExpiredDeparturesStatus;
 // Lấy danh sách tour mở bán cho khách hàng
 exports.getAllTours = async (req, res) => {
   try {
-    await syncExpiredDeparturesStatus();
+    await syncExpiredDeparturesThrottled();
+    if (toursListCache.data && Date.now() < toursListCache.expiresAt) {
+      return res.status(200).json({ success: true, data: toursListCache.data, cached: true });
+    }
     const [tours] = await sequelize.query(`
       SELECT t.*,
         (
@@ -93,6 +112,7 @@ exports.getAllTours = async (req, res) => {
         next_departure_date ASC,
         t.tour_id DESC
     `);
+    toursListCache = { data: tours, expiresAt: Date.now() + 30 * 1000 };
     res.status(200).json({ success: true, data: tours });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -810,7 +830,8 @@ exports.getAllFixedTours = async (req, res) => {
             GROUP BY t.tour_id
             ORDER BY t.tour_id DESC
         `);
-        res.status(200).json({ success: true, data: tours });
+        toursListCache = { data: tours, expiresAt: Date.now() + 30 * 1000 };
+    res.status(200).json({ success: true, data: tours });
     } catch (error) {
         console.error("LĂ¡Â»â€”i lĂ¡ÂºÂ¥y danh sÄ‚Â¡ch tour:", error);
         res.status(500).json({ success: false, message: error.message });

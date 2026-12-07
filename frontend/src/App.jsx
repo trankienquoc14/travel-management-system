@@ -1,25 +1,26 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
-// Import toàn bộ các trang
+// Import nhẹ cho màn hình khởi đầu
 import Login from './components/Login';
-import Dashboard from './components/Dashboard';
 import HomePage from './components/HomePage';
-import TourListPage from './components/TourListPage';
-import TourDetail from './components/TourDetail';
-import MyBookings from './components/MyBookings';
 import ErrorBoundary from './components/ErrorBoundary';
-import BookingForm from './components/BookingForm';
-import CustomerTourBuilder from './components/CustomerTourBuilder';
-import StaffTourRequestManager from './components/StaffTourRequestManager';
-import CustomerQuotes from './components/CustomerQuotes';
-import StaffFixedTourDesigner from './components/StaffFixedTourDesigner';
-import PersonalSchedule from './components/PersonalSchedule'; // Thêm trang thiết kế tour
-import ServicesPage from './components/ServicesPage'; // Trang Dịch vụ Độc lập
-import ContactPage from './components/ContactPage';
-import ArticlePage from './components/ArticlePage'; // Trang Bài viết Footer
-import ArticlesPage from './components/ArticlesPage';
 import MobileCustomerNav from './components/MobileCustomerNav';
+
+// Code-splitting theo Route để giảm tải JS ban đầu
+const Dashboard = lazy(() => import('./components/Dashboard'));
+const TourListPage = lazy(() => import('./components/TourListPage'));
+const TourDetail = lazy(() => import('./components/TourDetail'));
+const MyBookings = lazy(() => import('./components/MyBookings'));
+const BookingForm = lazy(() => import('./components/BookingForm'));
+const CustomerTourBuilder = lazy(() => import('./components/CustomerTourBuilder'));
+const StaffTourRequestManager = lazy(() => import('./components/StaffTourRequestManager'));
+const CustomerQuotes = lazy(() => import('./components/CustomerQuotes'));
+const StaffFixedTourDesigner = lazy(() => import('./components/StaffFixedTourDesigner'));
+const PersonalSchedule = lazy(() => import('./components/PersonalSchedule'));
+const ContactPage = lazy(() => import('./components/ContactPage'));
+const ArticlePage = lazy(() => import('./components/ArticlePage'));
+const ArticlesPage = lazy(() => import('./components/ArticlesPage'));
 
 // 1. Bảo vệ cơ bản: Chỉ cần có đăng nhập
 const ProtectedRoute = ({ children }) => {
@@ -140,6 +141,7 @@ function App() {
     <NotificationProvider>
       <GlobalActionNotifier />
       <BrowserRouter>
+        <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', color: '#64748b', fontSize: '15px' }}>⏳ Đang tải trang...</div>}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Login defaultRegister={true} />} />
@@ -184,6 +186,7 @@ function App() {
         } />
         
       </Routes>
+      </Suspense>
       <MobileCustomerNav />
     </BrowserRouter>
   </NotificationProvider>

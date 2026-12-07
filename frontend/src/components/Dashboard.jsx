@@ -1,58 +1,59 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import TourManagement from './TourManagement';
-import TourForm from './TourForm';
-import ServiceManagement from './ServiceManagement';
-import ServiceForm from './ServiceForm';
-import PartnerManagement from './PartnerManagement';
-import PartnerForm from './PartnerForm';
-import PartnerInventory from './PartnerInventory';
-import ServiceRequestList from './ServiceRequestList';
-import ServiceRequestCreate from './ServiceRequestCreate';
-import ServiceRequestSupplement from './ServiceRequestSupplement';
-import PartnerServiceRequests from './PartnerServiceRequests';
-import PartnerServiceSummary from './PartnerServiceSummary';
-import StaffTourRequestManager from './StaffTourRequestManager';
 import ErrorBoundary from './ErrorBoundary';
-import StaffTourDesigner from './StaffTourDesigner';
-import PlaceManagement from './PlaceManagement';
-import StaffPendingTours from './StaffPendingTours'; // Thêm dòng này
-import ManagerTourApproval from './ManagerTourApproval';
-import StaffPaymentManagement from './StaffPaymentManagement'; // 👈 Thêm dòng này
-import HREmployeeManagement from './HREmployeeManagement';
-import HRCustomerManagement from './HRCustomerManagement';
-import HRPerformanceReview from './HRPerformanceReview';
-import HRAttendance from './HRAttendance';
-import HRPayroll from './HRPayroll';
-import GuideWorkspace from './GuideWorkspace';
-import IncidentManagement from './IncidentManagement';
-import TourOperationalManager from './TourOperationalManager';
-import TourOperations from './TourOperations';
-import StaffFixedTourDesigner from './StaffFixedTourDesigner';
-import StaffChangeRequestManager from './StaffChangeRequestManager';
-import StaffBookingManagement from './StaffBookingManagement';
-import StaffServiceBookingManagement from './StaffServiceBookingManagement';
-import UserProfile from './UserProfile';
-import VehicleFleetManagement from './VehicleFleetManagement';
-import TourVehicleDispatching from './TourVehicleDispatching';
-import DriverAssignedVehicles from './DriverAssignedVehicles';
-import PersonalSchedule from './PersonalSchedule';
-import MyBookings from './MyBookings';
-import CustomerQuotes from './CustomerQuotes';
-import CustomerTourBuilder from './CustomerTourBuilder';
-import AdminUserManagement from './AdminUserManagement';
-import GPSCheckInWidget from './GPSCheckInWidget';
-import GeneralOverview from './GeneralOverview';
-import OfficeStaffDashboard from './OfficeStaffDashboard';
-import PersonalAttendance from './PersonalAttendance';
-import HRLeaveRequest from './HRLeaveRequest';
-import DriverWorkspace from './DriverWorkspace';
-import StaffVehicleManagement from './StaffVehicleManagement';
-import StaffVehicleIncidents from './StaffVehicleIncidents';
-import StaffVehicleHistory from './StaffVehicleHistory';
 import StaffNotificationBell from './StaffNotificationBell';
-import StaffLiveChat from './StaffLiveChat';
+
+const TourManagement = lazy(() => import('./TourManagement'));
+const TourForm = lazy(() => import('./TourForm'));
+const ServiceManagement = lazy(() => import('./ServiceManagement'));
+const ServiceForm = lazy(() => import('./ServiceForm'));
+const PartnerManagement = lazy(() => import('./PartnerManagement'));
+const PartnerForm = lazy(() => import('./PartnerForm'));
+const PartnerInventory = lazy(() => import('./PartnerInventory'));
+const ServiceRequestList = lazy(() => import('./ServiceRequestList'));
+const ServiceRequestCreate = lazy(() => import('./ServiceRequestCreate'));
+const ServiceRequestSupplement = lazy(() => import('./ServiceRequestSupplement'));
+const PartnerServiceRequests = lazy(() => import('./PartnerServiceRequests'));
+const PartnerServiceSummary = lazy(() => import('./PartnerServiceSummary'));
+const StaffTourRequestManager = lazy(() => import('./StaffTourRequestManager'));
+const StaffTourDesigner = lazy(() => import('./StaffTourDesigner'));
+const PlaceManagement = lazy(() => import('./PlaceManagement'));
+const StaffPendingTours = lazy(() => import('./StaffPendingTours'));
+const ManagerTourApproval = lazy(() => import('./ManagerTourApproval'));
+const StaffPaymentManagement = lazy(() => import('./StaffPaymentManagement'));
+const HREmployeeManagement = lazy(() => import('./HREmployeeManagement'));
+const HRCustomerManagement = lazy(() => import('./HRCustomerManagement'));
+const HRPerformanceReview = lazy(() => import('./HRPerformanceReview'));
+const HRAttendance = lazy(() => import('./HRAttendance'));
+const HRPayroll = lazy(() => import('./HRPayroll'));
+const GuideWorkspace = lazy(() => import('./GuideWorkspace'));
+const IncidentManagement = lazy(() => import('./IncidentManagement'));
+const TourOperationalManager = lazy(() => import('./TourOperationalManager'));
+const TourOperations = lazy(() => import('./TourOperations'));
+const StaffFixedTourDesigner = lazy(() => import('./StaffFixedTourDesigner'));
+const StaffChangeRequestManager = lazy(() => import('./StaffChangeRequestManager'));
+const StaffBookingManagement = lazy(() => import('./StaffBookingManagement'));
+const StaffServiceBookingManagement = lazy(() => import('./StaffServiceBookingManagement'));
+const UserProfile = lazy(() => import('./UserProfile'));
+const VehicleFleetManagement = lazy(() => import('./VehicleFleetManagement'));
+const TourVehicleDispatching = lazy(() => import('./TourVehicleDispatching'));
+const DriverAssignedVehicles = lazy(() => import('./DriverAssignedVehicles'));
+const PersonalSchedule = lazy(() => import('./PersonalSchedule'));
+const MyBookings = lazy(() => import('./MyBookings'));
+const CustomerQuotes = lazy(() => import('./CustomerQuotes'));
+const CustomerTourBuilder = lazy(() => import('./CustomerTourBuilder'));
+const AdminUserManagement = lazy(() => import('./AdminUserManagement'));
+const GPSCheckInWidget = lazy(() => import('./GPSCheckInWidget'));
+const GeneralOverview = lazy(() => import('./GeneralOverview'));
+const OfficeStaffDashboard = lazy(() => import('./OfficeStaffDashboard'));
+const PersonalAttendance = lazy(() => import('./PersonalAttendance'));
+const HRLeaveRequest = lazy(() => import('./HRLeaveRequest'));
+const DriverWorkspace = lazy(() => import('./DriverWorkspace'));
+const StaffVehicleManagement = lazy(() => import('./StaffVehicleManagement'));
+const StaffVehicleIncidents = lazy(() => import('./StaffVehicleIncidents'));
+const StaffVehicleHistory = lazy(() => import('./StaffVehicleHistory'));
+const StaffLiveChat = lazy(() => import('./StaffLiveChat'));
 
 // 🚀 KeepAliveTab: Giữ component trong DOM sau khi mở lần đầu, chuyển tab mượt mà 0ms
 const KeepAliveTab = ({ tabKey, currentTab, visitedTabs, children, style = {} }) => {
@@ -976,6 +977,7 @@ const Dashboard = () => {
         </header>
 
         <div className="content-area" style={activeTab === 'staff_live_chat' ? { padding: '16px 20px', overflow: 'hidden' } : {}}>
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>⏳ Đang tải chức năng...</div>}>
           {/* Điểm danh & Chấm công cá nhân bằng GPS (Tất cả Nhân viên nội bộ công ty) */}
           <KeepAliveTab tabKey="personal_attendance" currentTab={activeTab} visitedTabs={visitedTabs}>
             {isInternalStaff && <PersonalAttendance />}
@@ -1253,6 +1255,7 @@ const Dashboard = () => {
           {activeTab === 'customer_builder' && isCustomer && (
             <CustomerTourBuilder onSubmitted={() => setActiveTab('customer_quotes')} />
           )}
+          </Suspense>
         </div>
       </main>
     </div>

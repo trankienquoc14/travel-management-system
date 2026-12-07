@@ -1129,15 +1129,16 @@ exports.savePayroll = async (req, res) => {
 // 16. Lấy lịch sử chấm công chi tiết có bộ lọc (Từ ngày, Đến ngày, Trạng thái, Tìm kiếm)
 exports.getAttendanceHistory = async (req, res) => {
   try {
-    const { startDate, endDate, status, search, role_name } = req.query;
+    const { startDate, endDate, status, search, role_name, lite } = req.query;
+    const isLite = lite === 'true';
 
     let query = `
       SELECT 
         t.timekeeping_id, t.work_date, t.status, t.check_in, t.check_out, t.notes,
         t.latitude, t.longitude, t.location_address, t.device_info,
-        t.face_image_url, t.face_verified, t.match_confidence,
+        ${isLite ? 'CASE WHEN t.face_image_url IS NOT NULL THEN 1 ELSE 0 END AS has_face_image,' : 't.face_image_url,'} t.face_verified, t.match_confidence,
         t.checkout_latitude, t.checkout_longitude, t.checkout_location_address,
-        t.checkout_face_image_url, t.checkout_match_confidence,
+        ${isLite ? 'CASE WHEN t.checkout_face_image_url IS NOT NULL THEN 1 ELSE 0 END AS has_checkout_face_image,' : 't.checkout_face_image_url,'} t.checkout_match_confidence,
         u.user_id, u.full_name, u.email, r.role_name
       FROM timekeeping t
       JOIN users u ON t.employee_id = u.user_id

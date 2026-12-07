@@ -11,6 +11,11 @@ function normalizeServiceType(type) {
 const sequelize = require('../config/database');
 const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 
+let servicesListCache = { data: null, expiresAt: 0 };
+const invalidateServicesCache = () => {
+    servicesListCache = { data: null, expiresAt: 0 };
+};
+
 // API nhỏ: Lấy danh sách Nhà cung cấp để hiển thị trong thẻ Select
 exports.getAllPartners = async (req, res) => {
     try {
@@ -23,6 +28,9 @@ exports.getAllPartners = async (req, res) => {
 
 exports.getAllServices = async (req, res) => {
     try {
+        if (servicesListCache.data && Date.now() < servicesListCache.expiresAt) {
+            return res.status(200).json({ success: true, data: servicesListCache.data, cached: true });
+        }
         const [services] = await sequelize.query(`
             SELECT s.*, p.partner_name, d.destination_name, s.base_cost as proposed_cost,
                    vsd.vehicle_service_id, vsd.seat_capacity as capacity, vsd.vehicle_type as vehicle_detail_type, vsd.vehicle_model,
@@ -45,6 +53,7 @@ exports.getAllServices = async (req, res) => {
             ORDER BY s.service_id DESC
         `);
 
+        servicesListCache = { data: services, expiresAt: Date.now() + 30 * 1000 };
         res.status(200).json({ success: true, data: services });
     } catch (error) {
         console.error("Lỗi API get services:", error);
@@ -101,6 +110,7 @@ exports.createService = async (req, res) => {
         }
 
         await t.commit();
+        invalidateServicesCache();
         res.status(201).json({ success: true, message: 'Thêm Dịch vụ thành công!' });
     } catch (error) {
         try { await t.rollback(); } catch {}
@@ -167,6 +177,7 @@ exports.updateService = async (req, res) => {
         
 
         await t.commit();
+        invalidateServicesCache();
         res.status(200).json({ success: true, message: 'Cập nhật Dịch vụ thành công!' });
     } catch (error) {
         try { await t.rollback(); } catch {}
@@ -181,6 +192,7 @@ exports.deleteService = async (req, res) => {
         await sequelize.query("UPDATE services SET status = 'Inactive' WHERE service_id = ?", { replacements: [id] });
         
         
+        invalidateServicesCache();
         res.status(200).json({ success: true, message: 'Đã gỡ đăng bán dịch vụ!' });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

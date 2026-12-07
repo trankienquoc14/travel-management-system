@@ -336,7 +336,8 @@ const HRAttendance = () => {
           endDate,
           status: filterStatus,
           search: searchTerm,
-          role_name: filterRole
+          role_name: filterRole,
+          lite: 'true'
         }
       });
       if (res.data.success) {
