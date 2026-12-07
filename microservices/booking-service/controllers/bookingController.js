@@ -532,7 +532,7 @@ let requiredRooms = 0; let singleRoomCount = 0;
           });
         }
 
-        // 🔒 Tự tính lại tổng tiền trên Server từ giá gốc tour + ưu đãi 10% (nếu đợt 30-45 ngày) + cấu hình độ tuổi + phụ thu phòng đơn
+        // 🔒 Tự tính lại tổng tiền trên Server từ giá gốc tour + ưu đãi 10% (nếu đợt 30-37 ngày) + cấu hình độ tuổi + phụ thu phòng đơn
         const rawBasePrice = Number(dep.base_price || 0);
         if (rawBasePrice > 0) {
           let discountPercent = 0;
@@ -542,7 +542,7 @@ let requiredRooms = 0; let singleRoomCount = 0;
             depDay.setHours(0, 0, 0, 0);
             todayDay.setHours(0, 0, 0, 0);
             const diffDays = Math.ceil((depDay.getTime() - todayDay.getTime()) / (1000 * 60 * 60 * 24));
-            if (diffDays >= 30 && diffDays <= 45) {
+            if (diffDays >= 30 && diffDays <= 37) {
               discountPercent = 10;
             }
           }

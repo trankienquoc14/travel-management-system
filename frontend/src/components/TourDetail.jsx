@@ -470,7 +470,7 @@ const TourDetail = () => {
         const dateStr = d.toLocaleDateString('vi-VN');
         const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
         const { isClosed: selIsClosed, daysLeft: selDaysLeft } = checkDepartureCutoff(selDep.departure_date, selDep.status);
-        const isSelPromo = !selIsClosed && Number(selDep.available_slots) > 0 && selDaysLeft >= 30 && selDaysLeft <= 45;
+        const isSelPromo = !selIsClosed && Number(selDep.available_slots) > 0 && selDaysLeft >= 30 && selDaysLeft <= 37;
         const selAdultPrice = isSelPromo ? Math.round(Number(tour.base_price || 0) * 0.9) : Number(tour.base_price || 0);
         const isSoldOut = Number(selDep.available_slots) <= 0;
 
@@ -818,7 +818,7 @@ const TourDetail = () => {
                                             const dayOfWeek = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
                                             const dateStr = d.toLocaleDateString('vi-VN');
                                             const { isClosed, daysLeft } = checkDepartureCutoff(dep.departure_date, dep.status);
-                                            const isPromoDep = !isClosed && Number(dep.available_slots) > 0 && daysLeft >= 30 && daysLeft <= 45;
+                                            const isPromoDep = !isClosed && Number(dep.available_slots) > 0 && daysLeft >= 30 && daysLeft <= 37;
                                             const depAdultPrice = isPromoDep ? Math.round(adultPrice * 0.9) : adultPrice;
                                             
                                             return (

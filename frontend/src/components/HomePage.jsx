@@ -251,7 +251,7 @@ const HomePage = () => {
         return Math.min(score, 99);
     };
 
-    // Promos: chỉ hiển thị các tour có đợt khởi hành trong khung ưu đãi 30-45 ngày (giảm 10% thật)
+    // Promos: chỉ hiển thị các tour có đợt khởi hành trong khung ưu đãi 30-37 ngày (giảm 10% thật)
     const promoTours = tours.filter(t => Number(t.promo_discount_percent || 0) > 0).slice(0, 4);
     const promoTourIds = new Set(promoTours.map(t => t.tour_id));
 
@@ -896,7 +896,7 @@ const HomePage = () => {
                             ))
                         ) : promoTours.length === 0 ? (
                             <div style={{ minWidth: '100%', background: '#ffffff', borderRadius: '20px', padding: '36px 20px', textAlign: 'center', border: '1.5px dashed #fecdd3', color: '#64748b', fontSize: '14px', fontWeight: '600' }}>
-                                ⏳ Hiện chưa có đợt khởi hành nào nằm trong khung ưu đãi cận ngày (trước 30–45 ngày). Bạn có thể xem các tour sắp khởi hành ở mục bên dưới!
+                                ⏳ Hiện chưa có đợt khởi hành nào nằm trong khung ưu đãi cận ngày (trước 30–37 ngày). Bạn có thể xem các tour sắp khởi hành ở mục bên dưới!
                             </div>
                         ) : promoTours.map(tour => {
                             let img = null;

@@ -480,7 +480,13 @@ const TourOperationalManager = () => {
     const [selectedMonth, setSelectedMonth] = useState(_currentMonthStr); // default to current month instead of 'all'
 
     const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const minFixedDepDateStr = (() => {
+        const [y, m, d] = todayStr.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        dt.setUTCDate(dt.getUTCDate() + 45);
+        return dt.toISOString().split('T')[0];
+    })();
 
     const handleYearChange = (newYear) => {
         setCurrentYear(newYear);
@@ -697,9 +703,16 @@ const TourOperationalManager = () => {
                 alert(`⚠️ Đợt #${i + 1}: Vui lòng chọn Ngày khởi hành!`);
                 return;
             }
-            if (!dep.departure_id && dep.departure_date < todayStr) {
-                alert(`⚠️ ${depLabel}: Ngày khởi hành không được ở quá khứ! Vui lòng chọn từ ngày hôm nay (${formatDateStr(todayStr)}) trở đi.`);
-                return;
+            const isFixedTour = activeTourTab !== 'custom' && !selectedTour?.is_custom;
+            if (!dep.departure_id) {
+                if (isFixedTour && dep.departure_date < minFixedDepDateStr) {
+                    alert(`⚠️ ${depLabel}: Tour cố định phải mở lịch trình bán trước ít nhất 45 ngày (từ ${formatDateStr(minFixedDepDateStr)} trở đi) để có thời gian bán vé trước khi đóng booking T-30.`);
+                    return;
+                }
+                if (dep.departure_date < todayStr) {
+                    alert(`⚠️ ${depLabel}: Ngày khởi hành không được ở quá khứ! Vui lòng chọn từ ngày hôm nay (${formatDateStr(todayStr)}) trở đi.`);
+                    return;
+                }
             }
             if (dep.return_date && dep.return_date < dep.departure_date) {
                 alert(`⚠️ ${depLabel}: Ngày về (${formatDateStr(dep.return_date)}) không được trước Ngày khởi hành!`);
@@ -998,7 +1011,9 @@ const TourOperationalManager = () => {
         const targetTour = tourObj || selectedTour;
         if (!targetTour) return;
 
-        let defaultDepDate = todayStr;
+        const isFixedTour = activeTourTab !== 'custom' && !targetTour.is_custom;
+        const minAllowedDate = isFixedTour ? minFixedDepDateStr : todayStr;
+        let defaultDepDate = minAllowedDate;
         const duration = Number(targetTour.duration_days || 1);
         let origM = null;
 
@@ -1008,17 +1023,20 @@ const TourOperationalManager = () => {
             const monthNum = parts[1] || String(new Date().getMonth() + 1).padStart(2, '0');
             origM = Number(monthNum);
             const candidateDate = `${yearNum}-${monthNum}-15`;
-            if (candidateDate >= todayStr) {
+            if (candidateDate >= minAllowedDate) {
                 defaultDepDate = candidateDate;
+            } else {
+                origM = Number(minAllowedDate.split('-')[1]);
             }
         } else {
-            origM = new Date().getMonth() + 1;
+            origM = Number(minAllowedDate.split('-')[1]);
         }
 
         let defaultRetDate = defaultDepDate;
         if (defaultDepDate) {
-            const d = new Date(defaultDepDate);
-            d.setDate(d.getDate() + (duration - 1));
+            const [ry, rm, rd] = defaultDepDate.split('-').map(Number);
+            const d = new Date(Date.UTC(ry, rm - 1, rd));
+            d.setUTCDate(d.getUTCDate() + (duration - 1));
             defaultRetDate = d.toISOString().split('T')[0];
         }
 
@@ -1577,7 +1595,7 @@ const TourOperationalManager = () => {
                                                                                     <div style={{ flex: '0 0 160px' }}>
                                                                                         <div title={isPastTour ? "Tour đã kết thúc (CLOSED) không thể đổi ngày" : (hasBookings ? "Tour đã có khách đặt không thể đổi ngày" : "")}>
                                                                                             <FormattedDateInput
-                                                                                                min={todayStr}
+                                                                                                min={(!dep.departure_id && activeTourTab !== 'custom' && !t.is_custom) ? minFixedDepDateStr : todayStr}
                                                                                                 value={dep.departure_date}
                                                                                                 onChange={isoVal => handleDepartureDateChange(idx, isoVal)}
                                                                                                 disabled={disableDate}

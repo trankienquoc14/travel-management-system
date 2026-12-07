@@ -434,7 +434,7 @@ const BookingFormInner = () => {
         ? 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=600'
         : finalImageUrl;
 
-    // Calculate Prices (áp dụng tự động ưu đãi -10% nếu đợt khởi hành cách 30-45 ngày)
+    // Calculate Prices (áp dụng tự động ưu đãi -10% nếu đợt khởi hành cách 30-37 ngày)
     let autoDiscountPercent = 0;
     if (!isCustom && depDateObj && !isNaN(depDateObj.getTime())) {
         const depDay = new Date(depDateObj);
@@ -442,7 +442,7 @@ const BookingFormInner = () => {
         depDay.setHours(0, 0, 0, 0);
         todayDay.setHours(0, 0, 0, 0);
         const diffDays = Math.ceil((depDay.getTime() - todayDay.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays >= 30 && diffDays <= 45) {
+        if (diffDays >= 30 && diffDays <= 37) {
             autoDiscountPercent = 10;
         }
     }

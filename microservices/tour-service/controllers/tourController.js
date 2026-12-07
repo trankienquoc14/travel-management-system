@@ -75,7 +75,7 @@ exports.getAllTours = async (req, res) => {
           MIN(departure_date) AS next_departure_date,
           COUNT(*) AS upcoming_departures_count,
           COALESCE(SUM(available_slots), 0) AS total_available_slots,
-          MIN(CASE WHEN DATEDIFF(departure_date, CURDATE()) BETWEEN 30 AND 45 THEN departure_date END) AS promo_departure_date
+          MIN(CASE WHEN DATEDIFF(departure_date, CURDATE()) BETWEEN 30 AND 37 THEN departure_date END) AS promo_departure_date
         FROM departures
         WHERE status = 'Open'
           AND available_slots > 0
@@ -459,6 +459,16 @@ exports.saveTourOperationalSchedule = async (req, res) => {
       }
 
       const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+      const [ty, tm, td] = todayStr.split('-').map(Number);
+      const minFixedDt = new Date(Date.UTC(ty, tm - 1, td));
+      minFixedDt.setUTCDate(minFixedDt.getUTCDate() + 45);
+      const minFixedDepDateStr = minFixedDt.toISOString().split('T')[0];
+
+      const [tourMetaRows] = await sequelize.query(`SELECT is_custom FROM tours WHERE tour_id = ? LIMIT 1`, {
+        replacements: [targetTourId],
+        transaction
+      });
+      const isCustomTour = tourMetaRows.length > 0 && Boolean(tourMetaRows[0].is_custom === 1 || tourMetaRows[0].is_custom === true);
 
       for (let dep of departures) {
         let realGuideId = null;
@@ -525,6 +535,13 @@ exports.saveTourOperationalSchedule = async (req, res) => {
                   message: `⚠️ Đợt khởi hành #${targetDepId} đã có ${booked} khách đặt chỗ. Không thể thay đổi ngày đi hoặc ngày về!`
                 });
               }
+              if (!isCustomTour && newDepDate && oldDepDate && newDepDate !== oldDepDate && newDepDate < minFixedDepDateStr) {
+                await transaction.rollback();
+                return res.status(400).json({
+                  success: false,
+                  message: `⚠️ Tour cố định phải mở lịch trình bán trước ít nhất 45 ngày so với ngày khởi hành (từ ${minFixedDepDateStr} trở đi).`
+                });
+              }
               newAvailSlots = Math.max(0, newMaxSlots - booked);
             }
 
@@ -552,6 +569,13 @@ exports.saveTourOperationalSchedule = async (req, res) => {
               return res.status(400).json({
                 success: false,
                 message: `⚠️ Không thể tạo đợt khởi hành mới ở ngày quá khứ (${dep.departure_date}).`
+              });
+            }
+            if (!isCustomTour && dep.departure_date && String(dep.departure_date).substring(0, 10) < minFixedDepDateStr) {
+              await transaction.rollback();
+              return res.status(400).json({
+                success: false,
+                message: `⚠️ Tour cố định phải mở lịch trình bán trước ít nhất 45 ngày so với ngày khởi hành (từ ${minFixedDepDateStr} trở đi) để có đủ thời gian bán vé trước khi đóng booking T-30.`
               });
             }
             if (dep.departure_date && dep.return_date && String(dep.return_date).substring(0, 10) < String(dep.departure_date).substring(0, 10)) {
