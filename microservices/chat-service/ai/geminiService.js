@@ -1457,6 +1457,30 @@ async function copilotTourDesign({
         });
       }
 
+      // Kiểm tra xung đột thời gian HH:mm giữa 2 điểm tham quan liên tiếp so với thời gian di chuyển ước tính
+      if (Array.isArray(legAnalysis.legs) && legAnalysis.legs.length > 0) {
+        const parseActTime = (name) => {
+          const m = String(name || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?/);
+          return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null;
+        };
+        legAnalysis.legs.forEach(leg => {
+          const t1 = parseActTime(acts[leg.fromIndex]?.name);
+          const t2 = parseActTime(acts[leg.toIndex]?.name);
+          if (t1 !== null && t2 !== null && t2 > t1) {
+            const gapMins = t2 - t1;
+            if (leg.durationMinutes >= 20 && gapMins < leg.durationMinutes) {
+              issues.push({
+                dayIndex: dNum,
+                severity: 'warning',
+                type: 'time_conflict',
+                title: 'Thời gian di chuyển sát giờ',
+                message: `Chặng "${leg.fromName}" → "${leg.toName}" mất khoảng ${leg.formattedDuration} chạy xe, nhưng lịch chỉ cách nhau ${gapMins} phút (${Math.floor(t1 / 60)}:${String(t1 % 60).padStart(2, '0')} → ${Math.floor(t2 / 60)}:${String(t2 % 60).padStart(2, '0')}). Nên nới giãn khung giờ.`
+              });
+            }
+          }
+        });
+      }
+
       acts.forEach(act => {
         const actName = act.name || '';
         const normActName = normalizeVi(actName);
@@ -1736,12 +1760,13 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       const custFoodPlaces = cleanCustomerPlaces.filter(isFoodItem);
       const custSightseeingPlaces = cleanCustomerPlaces.filter(p => !isFoodItem(p) && !isNightItem(p));
 
-      // Sắp xếp các điểm tham quan theo cự ly gần nhất (Nearest Neighbor)
+      // Sắp xếp các điểm tham quan theo cự ly gần nhất (Nearest Neighbor, ưu tiên xuất phát từ hướng nơi đón)
       const reverseDirection = Boolean(shuffle && attempt % 2 === 1);
       const sortedSightseeing = sortPlacesByProximity(
         custSightseeingPlaces,
         activeDestList[0]?.destination_name || destinationName,
-        reverseDirection
+        reverseDirection,
+        depDest?.destination_name || ''
       );
 
       // Khách sạn lưu trú đã chốt trong báo giá
@@ -2140,6 +2165,28 @@ Trả về duy nhất JSON hợp lệ:
       });
     }
 
+    // Sắp xếp trước danh sách địa điểm theo cụm cự ly gần nhất (Nearest Neighbor) từng điểm đến để Gemini ghép tuyến mượt
+    if (prioritizedPlaces.length > 1) {
+      const groupedByDest = new Map();
+      prioritizedPlaces.forEach(p => {
+        const dKey = String(p.destination_id || 'all');
+        if (!groupedByDest.has(dKey)) groupedByDest.set(dKey, []);
+        groupedByDest.get(dKey).push(p);
+      });
+      const geoOrderedPlaces = [];
+      for (const [dKey, list] of groupedByDest.entries()) {
+        const destObj = activeDestList.find(d => String(d.destination_id) === dKey);
+        const sortedList = sortPlacesByProximity(
+          list,
+          destObj?.destination_name || destinationName,
+          Boolean(attempt % 2 === 1),
+          depDest?.destination_name || ''
+        );
+        geoOrderedPlaces.push(...sortedList);
+      }
+      prioritizedPlaces = geoOrderedPlaces;
+    }
+
     const ai = createGeminiClient();
     let suggestedResult = null;
 
@@ -2154,8 +2201,8 @@ Nhiệm vụ của bạn là xây dựng lịch trình tour ${daysCount} ngày c
 PHÂN BỔ TUYẾN ĐƯỜNG CÁC NGÀY:
 ${daysPlan.map(dp => `Ngày ${dp.dayIndex} (${dp.routeTitle}): ${dp.isFirstDayOfTour && dp.depDest ? `Đón khách tại ${dp.depDest.destination_name}, di chuyển đến ${dp.destName} & tham quan buổi chiều` : (dp.isLastDayOfTour && dp.depDest ? `Tham quan mua sắm tại ${dp.destName}, khởi hành về lại ${dp.depDest.destination_name}` : (dp.isTransferDay ? `Di chuyển từ ${dp.prevDest.destination_name} sang ${dp.destName} & khám phá ${dp.destName}` : `Khám phá trọn vẹn tại ${dp.destName}`))}`).join('\n')}
 
-DANH SÁCH ĐIỂM THAM QUAN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
-${JSON.stringify(prioritizedPlaces.slice(0, 50).map(p => ({ place_id: p.place_id, destination_id: p.destination_id, name: p.auto_text || p.place_name, price: p.estimated_price })), null, 2)}
+DANH SÁCH ĐIỂM THAM QUAN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU (ĐÃ SẮP XẾP THEO CUNG ĐƯỜNG GẦN NHAU route_order):
+${JSON.stringify(prioritizedPlaces.slice(0, 50).map((p, idx) => ({ route_order: idx + 1, place_id: p.place_id, destination_id: p.destination_id, name: p.auto_text || p.place_name, price: p.estimated_price })), null, 2)}
 
 DANH SÁCH KHÁCH SẠN CÓ THẬT TRONG CƠ SỞ DỮ LIỆU:
 ${JSON.stringify(prioritizedHotels.slice(0, 20).map(h => ({ service_id: h.service_id, destination_id: h.destination_id, name: h.service_name, price: h.base_cost })), null, 2)}
@@ -2172,6 +2219,7 @@ NGUYÊN TẮC THIẾT KẾ:
 6. PHÂN BIỆT ẨM THỰC & THAM QUAN: Các quán ăn, quán hải sản, nem nướng, lẩu bò, quán ăn đặc sản PHẢI XẾP VÀO hoạt động 'Ăn trưa' hoặc 'Ăn tối', TUYỆT ĐỐI KHÔNG gán type là 'Tham quan' ban ngày.
 7. CHỢ ĐÊM & PHỐ ĐI BỘ: Chỉ được xếp vào hoạt động buổi tối (sau 18h00), TUYỆT ĐỐI KHÔNG xếp đi Chợ Đêm vào buổi sáng hoặc trước giờ ăn trưa.
 8. KHUNG GIỜ CỤ THỂ & THỨ TỰ THỜI GIAN TĂNG DẦN: Mỗi hoạt động trong trường "name" PHẢI bắt đầu bằng khung giờ hợp lý tăng dần từ sáng → trưa → chiều → tối (VD: "06:00 - Đón khách...", "08:30 - Tham quan...", "12:00 - Dùng bữa trưa...", "14:30 - ...", "18:30 - ...", "20:00 - ..."). Tuyệt đối KHÔNG xếp giờ buổi chiều đứng trước buổi sáng. Trường "tourDescription" viết hấp dẫn, súc tích chuẩn bán tour công khai (2-3 câu).
+9. TỐI ƯU CUNG ĐƯỜNG GẦN NHAU: Ưu tiên gom các điểm có chỉ số route_order liền kề nhau vào cùng một buổi hoặc cùng một ngày để xe di chuyển thuận một chiều, tránh chạy zig-zag ngược đầu tỉnh.
 
 Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
 {
@@ -2252,14 +2300,21 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         placesByDest[dId].push(p);
       });
 
-      // Nếu người dùng bấm đổi phương án khác (attempt > 0 hoặc shuffle = true), xoay vòng danh sách điểm đến
+      // Sắp xếp tối ưu cung đường gần nhất cho từng tỉnh, sau đó xoay vòng nếu nhân viên đổi phương án
       const offset = Number(attempt || 0);
       Object.keys(placesByDest).forEach(dId => {
-        const list = placesByDest[dId];
+        const destObj = activeDestList.find(d => String(d.destination_id) === dId);
+        let list = sortPlacesByProximity(
+          placesByDest[dId],
+          destObj?.destination_name || destinationName,
+          Boolean(offset % 2 === 1),
+          depDest?.destination_name || ''
+        );
         if (list.length > 1 && offset > 0) {
           const shift = (offset * 2) % list.length;
-          placesByDest[dId] = [...list.slice(shift), ...list.slice(0, shift)];
+          list = [...list.slice(shift), ...list.slice(0, shift)];
         }
+        placesByDest[dId] = list;
       });
 
       // Bộ phân loại địa điểm thông minh: Tham quan ban ngày vs Ẩm thực vs Chợ đêm

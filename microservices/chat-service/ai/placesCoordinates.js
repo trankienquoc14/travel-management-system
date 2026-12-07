@@ -495,7 +495,7 @@ function analyzeDayLegs(activities, destinationName = '', departureName = '') {
  * @param {boolean} reverseDirection Đảo chiều cung đường (dùng khi nhân viên bấm đổi phương án)
  * @returns {Array} Danh sách đã sắp xếp tối ưu
  */
-function sortPlacesByProximity(places = [], destinationName = '', reverseDirection = false) {
+function sortPlacesByProximity(places = [], destinationName = '', reverseDirection = false, originName = '') {
   if (!Array.isArray(places) || places.length <= 1) return places || [];
 
   const itemsWithCoords = places.map((p, origIdx) => {
@@ -517,9 +517,18 @@ function sortPlacesByProximity(places = [], destinationName = '', reverseDirecti
   }
 
   // Thuật toán Nearest Neighbor:
-  // Chọn điểm cực Bắc (vĩ độ cao nhất) hoặc cực Nam làm mốc bắt đầu
+  // Ưu tiên chọn điểm gần cửa ngõ nơi khởi hành (originName) nhất làm mốc đầu tiên;
+  // nếu không có originName hợp lệ thì fallback về điểm cực Bắc.
   let remaining = [...located];
-  remaining.sort((a, b) => b.coords.lat - a.coords.lat);
+  const originCoords = originName ? getPlaceCoordinates(originName, originName) : null;
+  if (originCoords) {
+    remaining.sort((a, b) =>
+      haversineStraightDistanceKm(originCoords.lat, originCoords.lng, a.coords.lat, a.coords.lng) -
+      haversineStraightDistanceKm(originCoords.lat, originCoords.lng, b.coords.lat, b.coords.lng)
+    );
+  } else {
+    remaining.sort((a, b) => b.coords.lat - a.coords.lat);
+  }
 
   const ordered = [];
   let current = remaining.shift();
@@ -530,7 +539,7 @@ function sortPlacesByProximity(places = [], destinationName = '', reverseDirecti
     let minDistance = Infinity;
 
     for (let i = 0; i < remaining.length; i++) {
-      const dist = haversineStraightDistanceKm(current.coords, remaining[i].coords);
+      const dist = haversineStraightDistanceKm(current.coords.lat, current.coords.lng, remaining[i].coords.lat, remaining[i].coords.lng);
       if (dist < minDistance) {
         minDistance = dist;
         nearestIdx = i;
