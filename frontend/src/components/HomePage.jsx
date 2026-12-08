@@ -10,6 +10,7 @@ import { useRealtime } from '../services/realtimeService';
 import { createTourSlug } from '../utils/slugify';
 import { getImageUrl } from '../utils/imageUrl';
 import { expandDestinationKeywords } from '../utils/destinationAliases';
+import { articlesList } from '../data/articlesData';
 import '../index.css';
 
 const HomePage = () => {
@@ -1260,7 +1261,144 @@ const HomePage = () => {
             </section>
 
 
-            {/* 8. DỊCH VỤ DO CÔNG TY CUNG CẤP (Đã ẩn theo yêu cầu tập trung đặt tour) */}
+            {/* 8. CẨM NANG & KINH NGHIỆM DU LỊCH */}
+            <section
+                className="home-section-container"
+                style={{
+                    background: 'linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%)',
+                    border: '1px solid #dcfce7',
+                    margin: '0 5% 60px 5%',
+                    padding: '40px 30px',
+                    borderRadius: '24px',
+                    boxShadow: '0 12px 40px rgba(22, 163, 74, 0.05)',
+                    position: 'relative'
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '26px', flexWrap: 'wrap', gap: '14px' }}>
+                    <div>
+                        <h2 style={{ fontSize: '26px', fontWeight: '800', color: '#1e293b', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            📖 Cẩm Nang & Kinh Nghiệm Du Lịch
+                        </h2>
+                        <p style={{ margin: 0, color: '#64748b', fontSize: '15px' }}>
+                            Bí quyết chọn điểm đến, lịch trình tối ưu và kinh nghiệm thực tế từ đội ngũ TravelVN
+                        </p>
+                    </div>
+                    <button
+                        onClick={() => navigate('/articles')}
+                        style={{
+                            padding: '10px 20px',
+                            borderRadius: '12px',
+                            border: '1px solid #bbf7d0',
+                            background: '#ffffff',
+                            color: '#15803d',
+                            fontWeight: '700',
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            boxShadow: '0 2px 8px rgba(22, 163, 74, 0.08)'
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = '#16a34a'; e.currentTarget.style.color = '#ffffff'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#15803d'; }}
+                    >
+                        Xem tất cả bài viết ➔
+                    </button>
+                </div>
+
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                        gap: '22px'
+                    }}
+                >
+                    {articlesList.filter(a => a.categorySlug !== 'company').slice(0, 4).map((art) => (
+                        <div
+                            key={art.slug}
+                            onClick={() => navigate(`/article/${art.slug}`)}
+                            style={{
+                                background: '#ffffff',
+                                borderRadius: '18px',
+                                border: '1px solid #e2e8f0',
+                                overflow: 'hidden',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                transition: 'transform 0.25s, box-shadow 0.25s',
+                                boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
+                            }}
+                            onMouseEnter={(e) => {
+                                e.currentTarget.style.transform = 'translateY(-4px)';
+                                e.currentTarget.style.boxShadow = '0 14px 28px rgba(22, 163, 74, 0.12)';
+                            }}
+                            onMouseLeave={(e) => {
+                                e.currentTarget.style.transform = 'translateY(0)';
+                                e.currentTarget.style.boxShadow = '0 4px 14px rgba(15, 23, 42, 0.04)';
+                            }}
+                        >
+                            <div style={{ height: '175px', overflow: 'hidden', position: 'relative' }}>
+                                <img
+                                    src={art.heroImage}
+                                    alt={art.title}
+                                    loading="lazy"
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                />
+                                {art.badge && (
+                                    <span style={{
+                                        position: 'absolute',
+                                        top: '12px',
+                                        left: '12px',
+                                        background: 'rgba(15, 23, 42, 0.78)',
+                                        backdropFilter: 'blur(6px)',
+                                        color: '#ffffff',
+                                        padding: '4px 10px',
+                                        borderRadius: '12px',
+                                        fontSize: '11px',
+                                        fontWeight: '700'
+                                    }}>
+                                        {art.badge}
+                                    </span>
+                                )}
+                            </div>
+                            <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', fontSize: '12px', color: '#64748b' }}>
+                                    <span style={{ color: '#15803d', fontWeight: '700' }}>{art.category}</span>
+                                    <span>⏱ {art.readTime}</span>
+                                </div>
+                                <h3 style={{
+                                    fontSize: '16px',
+                                    fontWeight: '800',
+                                    color: '#0f172a',
+                                    margin: '0 0 8px 0',
+                                    lineHeight: '1.4',
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden'
+                                }}>
+                                    {art.title}
+                                </h3>
+                                <p style={{
+                                    fontSize: '13px',
+                                    color: '#64748b',
+                                    lineHeight: '1.55',
+                                    margin: '0 0 14px 0',
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                    flex: 1
+                                }}>
+                                    {art.summary}
+                                </p>
+                                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                                    <span style={{ color: '#94a3b8' }}>{art.updated}</span>
+                                    <span style={{ color: '#16a34a', fontWeight: '700' }}>Đọc tiếp ➔</span>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
 
 
             {/* 9. SECTION TỰ THIẾT KẾ TOUR BANNER (CÂN ĐỐI, HÀI HÒA & ĐỒNG BỘ 100% GIAO DIỆN) */}
