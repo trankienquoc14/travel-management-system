@@ -554,25 +554,24 @@ const TourListPage = () => {
 
             {/* 2. PAGE HEADER BANNER + INLINE SEARCH */}
             <div style={{
-                padding: '48px 20px 56px 20px',
-                background: 'linear-gradient(135deg, rgba(16, 42, 67, 0.88) 0%, rgba(22, 139, 235, 0.78) 100%), url(https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=2000) center/cover no-repeat',
-                marginBottom: '32px',
+                padding: '38px 20px 64px 20px',
+                background: 'linear-gradient(135deg, rgba(16, 42, 67, 0.90) 0%, rgba(1, 148, 243, 0.80) 100%), url(https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=2000) center/cover no-repeat',
+                marginBottom: '0px',
                 position: 'relative'
             }}>
                 <div className="tt-container" style={{ textAlign: 'center', color: '#ffffff' }}>
                     <span style={{
-                        background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)',
-                        padding: '6px 14px', borderRadius: '999px', fontSize: '12.5px', fontWeight: '700',
-                        display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '14px',
-                        border: '1px solid rgba(255,255,255,0.3)',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                        background: 'rgba(255,255,255,0.16)', backdropFilter: 'blur(8px)',
+                        padding: '5px 14px', borderRadius: '999px', fontSize: '12px', fontWeight: '700',
+                        display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '12px',
+                        border: '1px solid rgba(255,255,255,0.28)'
                     }}>
                         <Compass size={14} color="#FF9852" /> Khám phá hành trình cùng TravelVN
                     </span>
-                    <h1 style={{ fontSize: 'clamp(26px, 5vw, 38px)', fontWeight: '900', margin: '0 0 10px 0', letterSpacing: '-0.5px', color: '#ffffff', lineHeight: 1.25 }}>
+                    <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 36px)', fontWeight: '900', margin: '0 0 8px 0', letterSpacing: '-0.5px', color: '#ffffff', lineHeight: 1.25 }}>
                         Khám Phá Tất Cả Tour Du Lịch
                     </h1>
-                    <p style={{ fontSize: 'clamp(13.5px, 2.5vw, 15.5px)', color: '#D9E2EC', margin: '0 auto 22px auto', maxWidth: '620px', lineHeight: 1.5 }}>
+                    <p style={{ fontSize: 'clamp(13px, 2.2vw, 15px)', color: '#e2e8f0', margin: '0 auto 20px auto', maxWidth: '580px', lineHeight: 1.5 }}>
                         Tìm kiếm và lọc nhanh theo điểm đến, thời lượng, ngân sách và sở thích cá nhân hóa.
                     </p>
 
@@ -589,7 +588,7 @@ const TourListPage = () => {
                         border: '1px solid rgba(255,255,255,0.4)'
                     }}>
                         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '10px', paddingLeft: '12px', minWidth: 0 }}>
-                            <Search size={19} color="#829AB1" style={{ flexShrink: 0 }} />
+                            <Search size={18} color="#64748b" style={{ flexShrink: 0 }} />
                             <input
                                 type="text"
                                 placeholder="Tìm điểm đến, tên tour (Đà Nẵng, Phú Quốc, Sapa...)"
@@ -599,7 +598,7 @@ const TourListPage = () => {
                                     setPreferences(prev => ({ ...prev, searchTerm: e.target.value }));
                                 }}
                                 onKeyDown={(e) => e.key === 'Enter' && handleApplyFloatingSearch()}
-                                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '14px', color: '#102A43', fontWeight: '600' }}
+                                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '14px', color: '#0f172a', fontWeight: '600' }}
                             />
                             {searchLocation && (
                                 <button
@@ -616,69 +615,86 @@ const TourListPage = () => {
                             className="tt-btn tt-btn-primary" 
                             style={{ 
                                 borderRadius: '12px', 
-                                padding: '10px 22px',
+                                padding: '10px 20px',
                                 fontWeight: '700',
                                 fontSize: '14px',
                                 flexShrink: 0,
-                                background: 'linear-gradient(135deg, #168BEB 0%, #0c6cbd 100%)',
-                                boxShadow: '0 4px 12px rgba(22, 139, 235, 0.35)'
+                                background: 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)',
+                                boxShadow: '0 4px 12px rgba(1, 148, 243, 0.35)'
                             }}
                         >
                             Tìm kiếm
                         </button>
                     </div>
-
-                    {/* QUICK DESTINATION PILLS */}
-                    <div style={{ 
-                        maxWidth: '720px', 
-                        margin: '14px auto 0 auto', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '8px', 
-                        flexWrap: 'wrap', 
-                        justifyContent: 'center',
-                        fontSize: '12.5px' 
-                    }}>
-                        <span style={{ color: '#BAC7D5', fontWeight: '600' }}>Gợi ý:</span>
-                        {[
-                            { name: 'Đà Nẵng', label: '🌉 Đà Nẵng' },
-                            { name: 'Phú Quốc', label: '🏝️ Phú Quốc' },
-                            { name: 'Đà Lạt', label: '🌲 Đà Lạt' },
-                            { name: 'Hạ Long', label: '🛳️ Hạ Long' },
-                            { name: 'Sapa', label: '🏔️ Sapa' },
-                            { name: 'Hà Nội', label: '⛩️ Hà Nội' }
-                        ].map(dest => {
-                            const isSelected = preferences.destinations?.includes(dest.name) || searchLocation.includes(dest.name);
-                            return (
-                                <button
-                                    key={dest.name}
-                                    onClick={() => {
-                                        const current = preferences.destinations || [];
-                                        const exists = current.includes(dest.name);
-                                        const updated = exists ? current.filter(d => d !== dest.name) : [...current, dest.name];
-                                        setPreferences(prev => ({ ...prev, destinations: updated }));
-                                        setCurrentPage(1);
-                                    }}
-                                    style={{
-                                        border: isSelected ? '1px solid #FF9852' : '1px solid rgba(255,255,255,0.25)',
-                                        background: isSelected ? 'rgba(255, 152, 82, 0.25)' : 'rgba(255,255,255,0.12)',
-                                        color: isSelected ? '#FF9852' : '#ffffff',
-                                        padding: '4px 10px',
-                                        borderRadius: '999px',
-                                        cursor: 'pointer',
-                                        fontSize: '12px',
-                                        fontWeight: isSelected ? '700' : '500',
-                                        backdropFilter: 'blur(4px)',
-                                        transition: 'all 0.2s'
-                                    }}
-                                >
-                                    {dest.label}
-                                </button>
-                            );
-                        })}
-                    </div>
                 </div>
             </div>
+
+            <style>{`
+                .tv-explore-filter-grid {
+                    display: grid;
+                    grid-template-columns: 1.15fr 1fr 1fr 1fr auto;
+                    gap: 10px;
+                    align-items: stretch;
+                }
+                .tv-explore-filter-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .tv-explore-popover {
+                    position: absolute;
+                    top: calc(100% + 8px);
+                    left: 0;
+                    background: #ffffff;
+                    border-radius: 16px;
+                    border: 1px solid #e2e8f0;
+                    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16);
+                    z-index: 60;
+                }
+                .tv-explore-popover-right {
+                    left: auto;
+                    right: 0;
+                }
+                @media (max-width: 1024px) {
+                    .tv-explore-filter-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                    .tv-explore-filter-actions {
+                        grid-column: 1 / -1;
+                        justify-content: flex-end;
+                    }
+                }
+                @media (max-width: 640px) {
+                    .tv-explore-filter-card {
+                        padding: 12px !important;
+                        border-radius: 16px !important;
+                    }
+                    .tv-explore-filter-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                        gap: 8px;
+                    }
+                    .tv-explore-filter-actions {
+                        grid-column: 1 / -1;
+                        width: 100%;
+                    }
+                    .tv-explore-filter-actions > button:first-child {
+                        flex: 1;
+                        justify-content: center;
+                    }
+                    .tv-explore-popover,
+                    .tv-explore-popover-right {
+                        position: fixed;
+                        left: 12px;
+                        right: 12px;
+                        top: auto;
+                        bottom: 76px;
+                        width: auto !important;
+                        max-height: 60vh;
+                        overflow-y: auto;
+                        z-index: 10000;
+                    }
+                }
+            `}</style>
 
             <section ref={showcaseRef} className="tt-container" style={{ marginBottom: '40px' }}>
                 {/* MODERN SEGMENTED FILTER BAR + POPOVERS + CATEGORY ICON RAIL */}
@@ -741,481 +757,427 @@ const TourListPage = () => {
                         : 'Tất cả điểm đến';
 
                     return (
-                        <div ref={filterBarRef} style={{ marginBottom: '24px' }}>
-                            {/* SEGMENTED FLOATING BAR */}
-                            <div style={{
-                                background: '#ffffff',
-                                borderRadius: '20px',
-                                border: '1px solid #e2e8f0',
-                                boxShadow: '0 10px 30px rgba(15, 23, 42, 0.06)',
-                                padding: '8px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                flexWrap: 'wrap',
-                                position: 'relative'
-                            }}>
-                                {/* Segment 1: Điểm đến */}
-                                <div style={{ position: 'relative', flex: '1.2 1 190px', minWidth: '175px' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePopover(activePopover === 'dest' ? null : 'dest')}
-                                        style={{
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            padding: '10px 14px',
-                                            borderRadius: '14px',
-                                            border: 'none',
-                                            background: activePopover === 'dest' ? '#f0f9ff' : 'transparent',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '10px',
-                                            transition: 'background 0.2s'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: preferences.destinations?.length ? '#dbeafe' : '#f1f5f9', color: preferences.destinations?.length ? '#168BEB' : '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <MapPin size={17} />
+                        <div ref={filterBarRef} style={{ marginTop: '-28px', marginBottom: '26px', position: 'relative', zIndex: 20 }}>
+                            {/* UNIFIED TRAVELVN FILTER CARD */}
+                            <div
+                                className="tv-explore-filter-card"
+                                style={{
+                                    background: '#ffffff',
+                                    borderRadius: '20px',
+                                    border: '1.5px solid #bae6fd',
+                                    boxShadow: '0 12px 32px rgba(1, 148, 243, 0.10)',
+                                    padding: '16px 18px'
+                                }}
+                            >
+                                <div className="tv-explore-filter-grid">
+                                    {/* 1. Điểm đến */}
+                                    <div style={{ position: 'relative', minWidth: 0 }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActivePopover(activePopover === 'dest' ? null : 'dest')}
+                                            style={{
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '9px 12px',
+                                                borderRadius: '12px',
+                                                border: (activePopover === 'dest' || preferences.destinations?.length) ? '1.5px solid #0194f3' : '1px solid #e2e8f0',
+                                                background: (activePopover === 'dest' || preferences.destinations?.length) ? '#f0f9ff' : '#f8fafc',
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '8px'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                                                <MapPin size={16} color={preferences.destinations?.length ? '#0194f3' : '#64748b'} style={{ flexShrink: 0 }} />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Điểm đến</div>
+                                                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{destSummary}</div>
+                                                </div>
                                             </div>
-                                            <div style={{ minWidth: 0 }}>
-                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Điểm đến</div>
-                                                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{destSummary}</div>
-                                            </div>
-                                        </div>
-                                        <ChevronDown size={15} color="#64748b" />
-                                    </button>
+                                            <ChevronDown size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                                        </button>
 
-                                    {activePopover === 'dest' && (
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: 'calc(100% + 10px)',
-                                            left: 0,
-                                            width: 'min(360px, 90vw)',
-                                            background: '#ffffff',
-                                            borderRadius: '18px',
-                                            border: '1px solid #e2e8f0',
-                                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
-                                            padding: '16px',
-                                            zIndex: 50
-                                        }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                                                <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>Chọn điểm đến yêu thích</span>
-                                                {preferences.destinations?.length > 0 && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setPreferences(prev => ({ ...prev, destinations: [] }))}
-                                                        style={{ border: 'none', background: 'transparent', color: '#168BEB', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
-                                                    >
-                                                        Bỏ chọn
-                                                    </button>
-                                                )}
+                                        {activePopover === 'dest' && (
+                                            <div className="tv-explore-popover" style={{ width: '340px', padding: '16px' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                                    <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>Chọn điểm đến</span>
+                                                    {preferences.destinations?.length > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPreferences(prev => ({ ...prev, destinations: [] }))}
+                                                            style={{ border: 'none', background: 'transparent', color: '#0194f3', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                                                        >
+                                                            Bỏ chọn
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+                                                    {['Đà Nẵng', 'Phú Quốc', 'Đà Lạt', 'Hạ Long', 'Sapa', 'Nha Trang', 'Hà Giang', 'Quy Nhơn', 'Phú Yên', 'Hà Nội', 'Tây Nguyên', 'Cần Thơ', 'Tây Ninh'].map(dest => {
+                                                        const selected = preferences.destinations?.includes(dest);
+                                                        return (
+                                                            <button
+                                                                key={dest}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    const cur = preferences.destinations || [];
+                                                                    const next = selected ? cur.filter(d => d !== dest) : [...cur, dest];
+                                                                    setPreferences(prev => ({ ...prev, destinations: next }));
+                                                                    setCurrentPage(1);
+                                                                }}
+                                                                style={{
+                                                                    padding: '6px 12px',
+                                                                    borderRadius: '999px',
+                                                                    border: selected ? '1.5px solid #0194f3' : '1px solid #e2e8f0',
+                                                                    background: selected ? '#e0f2fe' : '#f8fafc',
+                                                                    color: selected ? '#0369a1' : '#334155',
+                                                                    fontSize: '12.5px',
+                                                                    fontWeight: selected ? '700' : '600',
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                {dest}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             </div>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                                                {['Đà Nẵng', 'Phú Quốc', 'Đà Lạt', 'Hạ Long', 'Sapa', 'Nha Trang', 'Hà Giang', 'Quy Nhơn', 'Phú Yên', 'Hà Nội', 'Tây Nguyên', 'Cần Thơ', 'Tây Ninh'].map(dest => {
-                                                    const selected = preferences.destinations?.includes(dest);
+                                        )}
+                                    </div>
+
+                                    {/* 2. Thời lượng */}
+                                    <div style={{ position: 'relative', minWidth: 0 }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActivePopover(activePopover === 'duration' ? null : 'duration')}
+                                            style={{
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '9px 12px',
+                                                borderRadius: '12px',
+                                                border: (activePopover === 'duration' || preferences.duration !== 'All') ? '1.5px solid #0194f3' : '1px solid #e2e8f0',
+                                                background: (activePopover === 'duration' || preferences.duration !== 'All') ? '#f0f9ff' : '#f8fafc',
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '8px'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                                                <Clock size={16} color={preferences.duration !== 'All' ? '#0194f3' : '#64748b'} style={{ flexShrink: 0 }} />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Thời lượng</div>
+                                                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {durationLabels[preferences.duration] || 'Mọi thời lượng'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <ChevronDown size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                                        </button>
+
+                                        {activePopover === 'duration' && (
+                                            <div className="tv-explore-popover" style={{ width: '220px', padding: '8px' }}>
+                                                {durationOptions.map(opt => {
+                                                    const active = preferences.duration === opt.id;
                                                     return (
                                                         <button
-                                                            key={dest}
+                                                            key={opt.id}
                                                             type="button"
                                                             onClick={() => {
-                                                                const cur = preferences.destinations || [];
-                                                                const next = selected ? cur.filter(d => d !== dest) : [...cur, dest];
-                                                                setPreferences(prev => ({ ...prev, destinations: next }));
+                                                                setPreferences(prev => ({ ...prev, duration: opt.id }));
                                                                 setCurrentPage(1);
+                                                                setActivePopover(null);
                                                             }}
                                                             style={{
-                                                                padding: '7px 12px',
-                                                                borderRadius: '999px',
-                                                                border: selected ? '1.5px solid #168BEB' : '1px solid #e2e8f0',
-                                                                background: selected ? '#e0f2fe' : '#f8fafc',
-                                                                color: selected ? '#0369a1' : '#334155',
-                                                                fontSize: '12.5px',
-                                                                fontWeight: selected ? '700' : '600',
-                                                                cursor: 'pointer'
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '9px 12px',
+                                                                borderRadius: '10px',
+                                                                border: 'none',
+                                                                background: active ? '#f0f9ff' : 'transparent',
+                                                                color: active ? '#0369a1' : '#334155',
+                                                                fontSize: '13px',
+                                                                fontWeight: active ? '700' : '600',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'space-between'
                                                             }}
                                                         >
-                                                            {dest}
+                                                            <span>{opt.label}</span>
+                                                            {active && <Check size={15} color="#0194f3" />}
                                                         </button>
                                                     );
                                                 })}
                                             </div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Segment 2: Thời lượng */}
-                                <div style={{ position: 'relative', flex: '1 1 165px', minWidth: '155px', borderLeft: '1px solid #f1f5f9' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePopover(activePopover === 'duration' ? null : 'duration')}
-                                        style={{
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            padding: '10px 14px',
-                                            borderRadius: '14px',
-                                            border: 'none',
-                                            background: activePopover === 'duration' ? '#f0f9ff' : 'transparent',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '10px',
-                                            transition: 'background 0.2s'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: preferences.duration !== 'All' ? '#dbeafe' : '#f1f5f9', color: preferences.duration !== 'All' ? '#168BEB' : '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <Clock size={17} />
-                                            </div>
-                                            <div style={{ minWidth: 0 }}>
-                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Thời lượng</div>
-                                                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                    {durationLabels[preferences.duration] || 'Mọi thời lượng'}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <ChevronDown size={15} color="#64748b" />
-                                    </button>
-
-                                    {activePopover === 'duration' && (
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: 'calc(100% + 10px)',
-                                            left: 0,
-                                            width: '230px',
-                                            background: '#ffffff',
-                                            borderRadius: '16px',
-                                            border: '1px solid #e2e8f0',
-                                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
-                                            padding: '8px',
-                                            zIndex: 50
-                                        }}>
-                                            {durationOptions.map(opt => {
-                                                const active = preferences.duration === opt.id;
-                                                return (
-                                                    <button
-                                                        key={opt.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setPreferences(prev => ({ ...prev, duration: opt.id }));
-                                                            setCurrentPage(1);
-                                                            setActivePopover(null);
-                                                        }}
-                                                        style={{
-                                                            width: '100%',
-                                                            textAlign: 'left',
-                                                            padding: '9px 12px',
-                                                            borderRadius: '10px',
-                                                            border: 'none',
-                                                            background: active ? '#f0f9ff' : 'transparent',
-                                                            color: active ? '#0369a1' : '#334155',
-                                                            fontSize: '13.5px',
-                                                            fontWeight: active ? '700' : '600',
-                                                            cursor: 'pointer',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'space-between'
-                                                        }}
-                                                    >
-                                                        <span>{opt.label}</span>
-                                                        {active && <Check size={15} color="#168BEB" />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Segment 3: Ngân sách */}
-                                <div style={{ position: 'relative', flex: '1 1 170px', minWidth: '160px', borderLeft: '1px solid #f1f5f9' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePopover(activePopover === 'budget' ? null : 'budget')}
-                                        style={{
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            padding: '10px 14px',
-                                            borderRadius: '14px',
-                                            border: 'none',
-                                            background: activePopover === 'budget' ? '#f0f9ff' : 'transparent',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '10px',
-                                            transition: 'background 0.2s'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: preferences.budgetRange !== 'All' ? '#dbeafe' : '#f1f5f9', color: preferences.budgetRange !== 'All' ? '#168BEB' : '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <Wallet size={17} />
-                                            </div>
-                                            <div style={{ minWidth: 0 }}>
-                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Ngân sách</div>
-                                                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                    {budgetLabels[preferences.budgetRange] || 'Mọi mức giá'}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <ChevronDown size={15} color="#64748b" />
-                                    </button>
-
-                                    {activePopover === 'budget' && (
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: 'calc(100% + 10px)',
-                                            left: 0,
-                                            width: '230px',
-                                            background: '#ffffff',
-                                            borderRadius: '16px',
-                                            border: '1px solid #e2e8f0',
-                                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
-                                            padding: '8px',
-                                            zIndex: 50
-                                        }}>
-                                            {budgetOptions.map(opt => {
-                                                const active = preferences.budgetRange === opt.id;
-                                                return (
-                                                    <button
-                                                        key={opt.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setPreferences(prev => ({ ...prev, budgetRange: opt.id }));
-                                                            setCurrentPage(1);
-                                                            setActivePopover(null);
-                                                        }}
-                                                        style={{
-                                                            width: '100%',
-                                                            textAlign: 'left',
-                                                            padding: '9px 12px',
-                                                            borderRadius: '10px',
-                                                            border: 'none',
-                                                            background: active ? '#f0f9ff' : 'transparent',
-                                                            color: active ? '#0369a1' : '#334155',
-                                                            fontSize: '13.5px',
-                                                            fontWeight: active ? '700' : '600',
-                                                            cursor: 'pointer',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'space-between'
-                                                        }}
-                                                    >
-                                                        <span>{opt.label}</span>
-                                                        {active && <Check size={15} color="#168BEB" />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Segment 4: Sắp xếp */}
-                                <div style={{ position: 'relative', flex: '1 1 165px', minWidth: '155px', borderLeft: '1px solid #f1f5f9' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePopover(activePopover === 'sort' ? null : 'sort')}
-                                        style={{
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            padding: '10px 14px',
-                                            borderRadius: '14px',
-                                            border: 'none',
-                                            background: activePopover === 'sort' ? '#f0f9ff' : 'transparent',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '10px',
-                                            transition: 'background 0.2s'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: sortBy !== 'recommended' ? '#dbeafe' : '#f1f5f9', color: sortBy !== 'recommended' ? '#168BEB' : '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <ArrowUpDown size={17} />
-                                            </div>
-                                            <div style={{ minWidth: 0 }}>
-                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Sắp xếp</div>
-                                                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                    {sortLabels[sortBy] || 'Phù hợp nhất'}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <ChevronDown size={15} color="#64748b" />
-                                    </button>
-
-                                    {activePopover === 'sort' && (
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: 'calc(100% + 10px)',
-                                            right: 0,
-                                            width: '220px',
-                                            background: '#ffffff',
-                                            borderRadius: '16px',
-                                            border: '1px solid #e2e8f0',
-                                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
-                                            padding: '8px',
-                                            zIndex: 50
-                                        }}>
-                                            {sortOptions.map(opt => {
-                                                const active = sortBy === opt.id;
-                                                return (
-                                                    <button
-                                                        key={opt.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setSortBy(opt.id);
-                                                            setCurrentPage(1);
-                                                            setActivePopover(null);
-                                                        }}
-                                                        style={{
-                                                            width: '100%',
-                                                            textAlign: 'left',
-                                                            padding: '9px 12px',
-                                                            borderRadius: '10px',
-                                                            border: 'none',
-                                                            background: active ? '#f0f9ff' : 'transparent',
-                                                            color: active ? '#0369a1' : '#334155',
-                                                            fontSize: '13.5px',
-                                                            fontWeight: active ? '700' : '600',
-                                                            cursor: 'pointer',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'space-between'
-                                                        }}
-                                                    >
-                                                        <span>{opt.label}</span>
-                                                        {active && <Check size={15} color="#168BEB" />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Actions: Bộ lọc nâng cao + Đặt lại */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '6px' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setActivePopover(null);
-                                            setMobileFilterOpen(true);
-                                        }}
-                                        style={{
-                                            padding: '11px 16px',
-                                            borderRadius: '14px',
-                                            border: advancedFilterCount > 0 ? '1.5px solid #168BEB' : '1px solid #e2e8f0',
-                                            background: advancedFilterCount > 0 ? '#eff6ff' : '#f8fafc',
-                                            color: advancedFilterCount > 0 ? '#0369a1' : '#0f172a',
-                                            fontSize: '13.5px',
-                                            fontWeight: '700',
-                                            cursor: 'pointer',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '7px',
-                                            whiteSpace: 'nowrap'
-                                        }}
-                                    >
-                                        <SlidersHorizontal size={15} />
-                                        Bộ lọc
-                                        {advancedFilterCount > 0 && (
-                                            <span style={{
-                                                background: '#168BEB',
-                                                color: '#ffffff',
-                                                fontSize: '11px',
-                                                fontWeight: '800',
-                                                padding: '1px 7px',
-                                                borderRadius: '999px'
-                                            }}>
-                                                {advancedFilterCount}
-                                            </span>
                                         )}
-                                    </button>
+                                    </div>
 
-                                    {totalActiveCount > 0 && (
+                                    {/* 3. Ngân sách */}
+                                    <div style={{ position: 'relative', minWidth: 0 }}>
                                         <button
                                             type="button"
-                                            onClick={handleResetFilters}
-                                            title="Đặt lại tất cả bộ lọc"
+                                            onClick={() => setActivePopover(activePopover === 'budget' ? null : 'budget')}
                                             style={{
-                                                width: '40px',
-                                                height: '40px',
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '9px 12px',
                                                 borderRadius: '12px',
-                                                border: '1px solid #fecdd3',
-                                                background: '#fff1f2',
-                                                color: '#be123c',
+                                                border: (activePopover === 'budget' || preferences.budgetRange !== 'All') ? '1.5px solid #0194f3' : '1px solid #e2e8f0',
+                                                background: (activePopover === 'budget' || preferences.budgetRange !== 'All') ? '#f0f9ff' : '#f8fafc',
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '8px'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                                                <Wallet size={16} color={preferences.budgetRange !== 'All' ? '#0194f3' : '#64748b'} style={{ flexShrink: 0 }} />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Ngân sách</div>
+                                                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {budgetLabels[preferences.budgetRange] || 'Mọi mức giá'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <ChevronDown size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                                        </button>
+
+                                        {activePopover === 'budget' && (
+                                            <div className="tv-explore-popover" style={{ width: '220px', padding: '8px' }}>
+                                                {budgetOptions.map(opt => {
+                                                    const active = preferences.budgetRange === opt.id;
+                                                    return (
+                                                        <button
+                                                            key={opt.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setPreferences(prev => ({ ...prev, budgetRange: opt.id }));
+                                                                setCurrentPage(1);
+                                                                setActivePopover(null);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '9px 12px',
+                                                                borderRadius: '10px',
+                                                                border: 'none',
+                                                                background: active ? '#f0f9ff' : 'transparent',
+                                                                color: active ? '#0369a1' : '#334155',
+                                                                fontSize: '13px',
+                                                                fontWeight: active ? '700' : '600',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'space-between'
+                                                            }}
+                                                        >
+                                                            <span>{opt.label}</span>
+                                                            {active && <Check size={15} color="#0194f3" />}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* 4. Sắp xếp */}
+                                    <div style={{ position: 'relative', minWidth: 0 }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActivePopover(activePopover === 'sort' ? null : 'sort')}
+                                            style={{
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '9px 12px',
+                                                borderRadius: '12px',
+                                                border: (activePopover === 'sort' || sortBy !== 'recommended') ? '1.5px solid #0194f3' : '1px solid #e2e8f0',
+                                                background: (activePopover === 'sort' || sortBy !== 'recommended') ? '#f0f9ff' : '#f8fafc',
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '8px'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                                                <ArrowUpDown size={16} color={sortBy !== 'recommended' ? '#0194f3' : '#64748b'} style={{ flexShrink: 0 }} />
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Sắp xếp</div>
+                                                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {sortLabels[sortBy] || 'Phù hợp nhất'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <ChevronDown size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                                        </button>
+
+                                        {activePopover === 'sort' && (
+                                            <div className="tv-explore-popover tv-explore-popover-right" style={{ width: '215px', padding: '8px' }}>
+                                                {sortOptions.map(opt => {
+                                                    const active = sortBy === opt.id;
+                                                    return (
+                                                        <button
+                                                            key={opt.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSortBy(opt.id);
+                                                                setCurrentPage(1);
+                                                                setActivePopover(null);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '9px 12px',
+                                                                borderRadius: '10px',
+                                                                border: 'none',
+                                                                background: active ? '#f0f9ff' : 'transparent',
+                                                                color: active ? '#0369a1' : '#334155',
+                                                                fontSize: '13px',
+                                                                fontWeight: active ? '700' : '600',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'space-between'
+                                                            }}
+                                                        >
+                                                            <span>{opt.label}</span>
+                                                            {active && <Check size={15} color="#0194f3" />}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* 5. Actions: Bộ lọc nâng cao + Đặt lại */}
+                                    <div className="tv-explore-filter-actions">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setActivePopover(null);
+                                                setMobileFilterOpen(true);
+                                            }}
+                                            style={{
+                                                padding: '11px 16px',
+                                                borderRadius: '12px',
+                                                border: advancedFilterCount > 0 ? '1.5px solid #0194f3' : '1px solid #cbd5e1',
+                                                background: advancedFilterCount > 0 ? '#e0f2fe' : '#ffffff',
+                                                color: advancedFilterCount > 0 ? '#0369a1' : '#0f172a',
+                                                fontSize: '13px',
+                                                fontWeight: '700',
                                                 cursor: 'pointer',
                                                 display: 'inline-flex',
                                                 alignItems: 'center',
-                                                justifyContent: 'center'
+                                                gap: '7px',
+                                                whiteSpace: 'nowrap',
+                                                height: '100%'
                                             }}
                                         >
-                                            <RotateCcw size={15} />
+                                            <SlidersHorizontal size={15} />
+                                            Bộ lọc nâng cao
+                                            {advancedFilterCount > 0 && (
+                                                <span style={{
+                                                    background: '#0194f3',
+                                                    color: '#ffffff',
+                                                    fontSize: '11px',
+                                                    fontWeight: '800',
+                                                    padding: '1px 7px',
+                                                    borderRadius: '999px'
+                                                }}>
+                                                    {advancedFilterCount}
+                                                </span>
+                                            )}
                                         </button>
-                                    )}
-                                </div>
-                            </div>
 
-                            {/* AIRBNB-STYLE CATEGORY ICON RAIL */}
-                            <div
-                                className="hide-scrollbar"
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '24px',
-                                    overflowX: 'auto',
-                                    borderBottom: '1px solid #e2e8f0',
-                                    marginTop: '18px',
-                                    paddingBottom: '2px'
-                                }}
-                            >
-                                {categoryRail.map(({ id, label, Icon }) => {
-                                    const isActive = selectedCategory === id;
-                                    return (
-                                        <button
-                                            key={id}
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedCategory(id);
-                                                setCurrentPage(1);
-                                            }}
-                                            style={{
-                                                border: 'none',
-                                                background: 'transparent',
-                                                padding: '10px 4px',
-                                                cursor: 'pointer',
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                alignItems: 'center',
-                                                gap: '6px',
-                                                color: isActive ? '#0f172a' : '#64748b',
-                                                borderBottom: isActive ? '2.5px solid #168BEB' : '2.5px solid transparent',
-                                                transition: 'all 0.2s',
-                                                flexShrink: 0
-                                            }}
-                                        >
-                                            <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} color={isActive ? '#168BEB' : '#64748b'} />
-                                            <span style={{ fontSize: '12.5px', fontWeight: isActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-                                                {label}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
+                                        {totalActiveCount > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={handleResetFilters}
+                                                title="Đặt lại tất cả bộ lọc"
+                                                style={{
+                                                    width: '42px',
+                                                    height: '44px',
+                                                    borderRadius: '12px',
+                                                    border: '1px solid #fecdd3',
+                                                    background: '#fff1f2',
+                                                    color: '#be123c',
+                                                    cursor: 'pointer',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    flexShrink: 0
+                                                }}
+                                            >
+                                                <RotateCcw size={15} />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* COMPACT CATEGORY PILLS INSIDE SAME CARD */}
+                                <div
+                                    className="hide-scrollbar"
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        overflowX: 'auto',
+                                        borderTop: '1px solid #f1f5f9',
+                                        marginTop: '14px',
+                                        paddingTop: '12px'
+                                    }}
+                                >
+                                    {categoryRail.map(({ id, label, Icon }) => {
+                                        const isActive = selectedCategory === id;
+                                        return (
+                                            <button
+                                                key={id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedCategory(id);
+                                                    setCurrentPage(1);
+                                                }}
+                                                style={{
+                                                    border: isActive ? '1px solid #0194f3' : '1px solid #e2e8f0',
+                                                    background: isActive ? '#0194f3' : '#ffffff',
+                                                    color: isActive ? '#ffffff' : '#475569',
+                                                    padding: '7px 13px',
+                                                    borderRadius: '999px',
+                                                    cursor: 'pointer',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    fontSize: '12.5px',
+                                                    fontWeight: '700',
+                                                    transition: 'all 0.2s',
+                                                    flexShrink: 0,
+                                                    whiteSpace: 'nowrap'
+                                                }}
+                                            >
+                                                <Icon size={14} color={isActive ? '#ffffff' : '#0194f3'} />
+                                                <span>{label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
 
                             {/* ACTIVE FILTER CHIPS */}
                             {totalActiveCount > 0 && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
                                     <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Đang lọc:</span>
                                     {preferences.searchTerm && (
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#eff6ff', color: '#1d4ed8', padding: '5px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#e0f2fe', color: '#0369a1', padding: '5px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
                                             Tìm: "{preferences.searchTerm}"
                                             <X size={13} style={{ cursor: 'pointer' }} onClick={() => { setSearchLocation(''); setPreferences(prev => ({ ...prev, searchTerm: '' })); }} />
                                         </span>
                                     )}
                                     {(preferences.destinations || []).map(dest => (
-                                        <span key={dest} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#eff6ff', color: '#1d4ed8', padding: '5px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                        <span key={dest} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#e0f2fe', color: '#0369a1', padding: '5px 11px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
                                             {dest}
                                             <X size={13} style={{ cursor: 'pointer' }} onClick={() => setPreferences(prev => ({ ...prev, destinations: prev.destinations.filter(d => d !== dest) }))} />
                                         </span>
