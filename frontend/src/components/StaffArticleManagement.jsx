@@ -130,9 +130,11 @@ const StaffArticleManagement = () => {
 
       if (editingArticle?.article_id) {
         await axios.put(`${API_BASE_URL}/api/articles/${editingArticle.article_id}`, payload, config);
+        localStorage.removeItem('travelvn_articles_cache_v1');
         alert('Cập nhật bài viết cẩm nang thành công!');
       } else {
         await axios.post(`${API_BASE_URL}/api/articles`, payload, config);
+        localStorage.removeItem('travelvn_articles_cache_v1');
         alert('Thêm bài viết cẩm nang mới thành công!');
       }
 
@@ -152,6 +154,7 @@ const StaffArticleManagement = () => {
       await axios.delete(`${API_BASE_URL}/api/articles/${art.article_id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
+      localStorage.removeItem('travelvn_articles_cache_v1');
       alert('Đã xóa bài viết thành công!');
       fetchArticles();
     } catch (err) {

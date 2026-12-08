@@ -12,12 +12,31 @@ const ArticlePage = () => {
     const navigate = useNavigate();
 
     const currentKey = slug || 'about';
-    const [dbArticle, setDbArticle] = useState(null);
-    const [dbArticles, setDbArticles] = useState([]);
+    const [dbArticle, setDbArticle] = useState(() => {
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    return parsed.find((a) => a.slug === currentKey) || null;
+                }
+            }
+        } catch (e) {}
+        return null;
+    });
+    const [dbArticles, setDbArticles] = useState(() => {
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch (e) {}
+        return [];
+    });
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setDbArticle(null);
         axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
             .then((res) => {
                 if (res.data?.success && res.data.data) setDbArticle(res.data.data);
@@ -25,7 +44,12 @@ const ArticlePage = () => {
             .catch(() => {});
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {
-                if (res.data?.success && Array.isArray(res.data.data)) setDbArticles(res.data.data);
+                if (res.data?.success && Array.isArray(res.data.data)) {
+                    try {
+                        localStorage.setItem('travelvn_articles_cache_v1', JSON.stringify(res.data.data));
+                    } catch (e) {}
+                    setDbArticles(res.data.data);
+                }
             })
             .catch(() => {});
     }, [slug, currentKey]);

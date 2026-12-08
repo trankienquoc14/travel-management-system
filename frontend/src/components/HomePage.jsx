@@ -71,9 +71,19 @@ const HomePage = () => {
     const articleSliderRef = useRef(null);
     const showcaseRef = useRef(null);
     const navigate = useNavigate();
-    const [travelArticles, setTravelArticles] = useState(() =>
-        articlesList.filter((a) => a.categorySlug !== 'company')
-    );
+    const [travelArticles, setTravelArticles] = useState(() => {
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    return parsed.filter((a) => (a.categorySlug || a.category_slug) !== 'company');
+                }
+            }
+        } catch (e) {}
+        return [];
+    });
+    const [loadingArticles, setLoadingArticles] = useState(() => travelArticles.length === 0);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -82,10 +92,18 @@ const HomePage = () => {
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {
                 if (res.data?.success && Array.isArray(res.data.data)) {
+                    try {
+                        localStorage.setItem('travelvn_articles_cache_v1', JSON.stringify(res.data.data));
+                    } catch (e) {}
                     setTravelArticles(res.data.data.filter((a) => (a.categorySlug || a.category_slug) !== 'company'));
                 }
             })
-            .catch(() => {});
+            .catch(() => {
+                setTravelArticles((prev) =>
+                    prev.length > 0 ? prev : articlesList.filter((a) => a.categorySlug !== 'company')
+                );
+            })
+            .finally(() => setLoadingArticles(false));
 
         const handleOnline = () => fetchTours();
         const handleOffline = () => setLoadingTours(false);
@@ -1363,7 +1381,23 @@ const HomePage = () => {
                         }}
                         className="hide-scrollbar mobile-horizontal-slider"
                     >
-                        {travelArticles.map((art) => (
+                        {loadingArticles && travelArticles.length === 0 ? (
+                            Array(4).fill(0).map((_, i) => (
+                                <div
+                                    key={`art-skeleton-${i}`}
+                                    style={{
+                                        minWidth: 'calc(25% - 15px)',
+                                        maxWidth: 'calc(25% - 15px)',
+                                        flex: '0 0 auto',
+                                        height: '340px',
+                                        background: '#ffffff',
+                                        borderRadius: '18px',
+                                        border: '1px solid #e2e8f0'
+                                    }}
+                                    className="responsive-slider-card"
+                                />
+                            ))
+                        ) : travelArticles.map((art) => (
                             <div
                                 key={art.slug}
                                 onClick={() => navigate(`/article/${art.slug}`)}

@@ -11,17 +11,36 @@ const ArticlesPage = () => {
     const navigate = useNavigate();
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
-    const [articles, setArticles] = useState(articlesList);
+    const [articles, setArticles] = useState(() => {
+        const companyArticles = articlesList.filter(a => a.categorySlug === 'company');
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    return [...parsed, ...companyArticles];
+                }
+            }
+        } catch (e) {}
+        return [];
+    });
+    const [loadingArticles, setLoadingArticles] = useState(() => articles.length === 0);
 
     useEffect(() => {
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {
                 if (res.data?.success && Array.isArray(res.data.data)) {
+                    try {
+                        localStorage.setItem('travelvn_articles_cache_v1', JSON.stringify(res.data.data));
+                    } catch (e) {}
                     const companyArticles = articlesList.filter(a => a.categorySlug === 'company');
                     setArticles([...res.data.data, ...companyArticles]);
                 }
             })
-            .catch(() => {});
+            .catch(() => {
+                setArticles((prev) => (prev.length > 0 ? prev : articlesList));
+            })
+            .finally(() => setLoadingArticles(false));
     }, []);
 
     useEffect(() => {
@@ -40,7 +59,7 @@ const ArticlesPage = () => {
         });
     }, [articles, selectedCategory, searchTerm]);
 
-    const featuredArticle = articles.find(a => a.featured) || articles[0];
+    const featuredArticle = articles.find(a => a.featured) || articles[0] || articlesList[0];
 
     return (
         <div style={{ background: '#f8fafc', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -288,7 +307,11 @@ const ArticlesPage = () => {
                 </div>
 
                 {/* ARTICLES GRID */}
-                {filteredArticles.length > 0 ? (
+                {loadingArticles && filteredArticles.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
+                        ⏳ Đang tải danh sách bài viết...
+                    </div>
+                ) : filteredArticles.length > 0 ? (
                     <div className="articles-grid" style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
