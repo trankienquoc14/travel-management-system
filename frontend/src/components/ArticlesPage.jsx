@@ -1,14 +1,28 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { Search, Compass, BookOpen, Clock, Calendar, ChevronRight, Sparkles, MapPin, ArrowRight } from 'lucide-react';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { articlesList, articleCategories } from '../data/articlesData';
+import { getImageUrl } from '../utils/imageUrl';
 
 const ArticlesPage = () => {
     const navigate = useNavigate();
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
+    const [articles, setArticles] = useState(articlesList);
+
+    useEffect(() => {
+        axios.get('http://localhost:5000/api/articles')
+            .then((res) => {
+                if (res.data?.success && Array.isArray(res.data.data)) {
+                    const companyArticles = articlesList.filter(a => a.categorySlug === 'company');
+                    setArticles([...res.data.data, ...companyArticles]);
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -16,17 +30,17 @@ const ArticlesPage = () => {
 
     // Lọc bài viết theo danh mục và từ khóa
     const filteredArticles = useMemo(() => {
-        return articlesList.filter(art => {
-            const matchCategory = selectedCategory === 'all' || art.categorySlug === selectedCategory;
+        return articles.filter(art => {
+            const matchCategory = selectedCategory === 'all' || (art.categorySlug || art.category_slug) === selectedCategory;
             const matchSearch = searchTerm.trim() === '' || 
-                art.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                art.subtitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                art.summary.toLowerCase().includes(searchTerm.toLowerCase());
+                (art.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (art.subtitle || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (art.summary || '').toLowerCase().includes(searchTerm.toLowerCase());
             return matchCategory && matchSearch;
         });
-    }, [selectedCategory, searchTerm]);
+    }, [articles, selectedCategory, searchTerm]);
 
-    const featuredArticle = articlesList.find(a => a.featured) || articlesList[0];
+    const featuredArticle = articles.find(a => a.featured) || articles[0];
 
     return (
         <div style={{ background: '#f8fafc', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -309,7 +323,7 @@ const ArticlesPage = () => {
                                 {/* Thumbnail */}
                                 <div style={{ height: '200px', overflow: 'hidden', position: 'relative' }}>
                                     <img 
-                                        src={art.heroImage} 
+                                        src={getImageUrl(art.heroImage || art.hero_image)} 
                                         alt={art.title}
                                         style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s' }}
                                         onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}

@@ -61,6 +61,7 @@ app.use('/', createProxyMiddleware({
     '/api/tours': services.tour,
     '/api/destinations': services.tour,
     '/api/places': services.tour,
+    '/api/articles': services.tour,
     '/api/builder': services.tour,
     '/api/custom-tours': services.tour,
     '/api/service-requests': services.tour,

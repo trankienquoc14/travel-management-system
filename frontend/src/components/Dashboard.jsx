@@ -54,6 +54,7 @@ const StaffVehicleManagement = lazy(() => import('./StaffVehicleManagement'));
 const StaffVehicleIncidents = lazy(() => import('./StaffVehicleIncidents'));
 const StaffVehicleHistory = lazy(() => import('./StaffVehicleHistory'));
 const StaffLiveChat = lazy(() => import('./StaffLiveChat'));
+const StaffArticleManagement = lazy(() => import('./StaffArticleManagement'));
 
 // 🚀 KeepAliveTab: Giữ component trong DOM sau khi mở lần đầu, chuyển tab mượt mà 0ms
 const KeepAliveTab = ({ tabKey, currentTab, visitedTabs, children, style = {} }) => {
@@ -477,6 +478,15 @@ const Dashboard = () => {
                     style={{ borderLeftColor: '#84cc16' }}
                   >
                     💬 Tư vấn khách hàng
+                  </li>
+
+                  {/* QUẢN LÝ CẨM NANG & KINH NGHIỆM DU LỊCH */}
+                  <li
+                    className={`sidebar-standalone-item ${activeTab === 'staff_articles' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('staff_articles')}
+                    style={{ borderLeftColor: '#16a34a' }}
+                  >
+                    📖 Cẩm nang & Bài viết
                   </li>
 
                   {/* QUẢN LÝ YÊU CẦU */}
@@ -1149,6 +1159,10 @@ const Dashboard = () => {
           {activeTab === 'create_supplement_request' && (isTourManager || isAdmin) && <ServiceRequestSupplement />}
           
           {activeTab === 'fixed_tours' && (isOfficeStaff || isAdmin) && <StaffFixedTourDesigner editTourData={fixedTourToEdit} />}
+
+          <KeepAliveTab tabKey="staff_articles" currentTab={activeTab} visitedTabs={visitedTabs}>
+            {(isOfficeStaff || isAdmin) && <StaffArticleManagement />}
+          </KeepAliveTab>
 
           {/* Vùng đối tác */}
           <KeepAliveTab tabKey="partner_inventory" currentTab={activeTab} visitedTabs={visitedTabs}>

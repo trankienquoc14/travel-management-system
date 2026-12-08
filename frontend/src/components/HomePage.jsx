@@ -71,11 +71,21 @@ const HomePage = () => {
     const articleSliderRef = useRef(null);
     const showcaseRef = useRef(null);
     const navigate = useNavigate();
+    const [travelArticles, setTravelArticles] = useState(() =>
+        articlesList.filter((a) => a.categorySlug !== 'company')
+    );
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) setUser(JSON.parse(storedUser));
         fetchTours();
+        axios.get('http://localhost:5000/api/articles')
+            .then((res) => {
+                if (res.data?.success && Array.isArray(res.data.data)) {
+                    setTravelArticles(res.data.data.filter((a) => (a.categorySlug || a.category_slug) !== 'company'));
+                }
+            })
+            .catch(() => {});
 
         const handleOnline = () => fetchTours();
         const handleOffline = () => setLoadingTours(false);
@@ -1305,152 +1315,147 @@ const HomePage = () => {
                     </button>
                 </div>
 
-                {(() => {
-                    const travelArticles = articlesList.filter(a => a.categorySlug !== 'company');
-                    return (
-                        <div style={{ position: 'relative' }}>
-                            {travelArticles.length > 4 && (
-                                <>
-                                    <button
-                                        className="slider-nav-arrow slider-arrow-left"
-                                        onClick={() => scrollSlider(articleSliderRef, 'left')}
-                                        style={{
-                                            position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
-                                            width: '40px', height: '40px', borderRadius: '50%',
-                                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                                            color: '#fff', border: 'none', cursor: 'pointer',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                                        }}
-                                        aria-label="Bài viết trước"
-                                    >
-                                        <ChevronLeft size={24} />
-                                    </button>
-                                    <button
-                                        className="slider-nav-arrow slider-arrow-right"
-                                        onClick={() => scrollSlider(articleSliderRef, 'right')}
-                                        style={{
-                                            position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
-                                            width: '40px', height: '40px', borderRadius: '50%',
-                                            backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
-                                            color: '#fff', border: 'none', cursor: 'pointer',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
-                                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                                        }}
-                                        aria-label="Bài viết tiếp theo"
-                                    >
-                                        <ChevronRight size={24} />
-                                    </button>
-                                </>
-                            )}
-
-                            <div
-                                ref={articleSliderRef}
+                <div style={{ position: 'relative' }}>
+                    {travelArticles.length > 4 && (
+                        <>
+                            <button
+                                className="slider-nav-arrow slider-arrow-left"
+                                onClick={() => scrollSlider(articleSliderRef, 'left')}
                                 style={{
-                                    display: 'flex',
-                                    overflowX: travelArticles.length > 4 ? 'auto' : 'visible',
-                                    scrollSnapType: 'x mandatory',
-                                    gap: '20px',
-                                    paddingBottom: '8px',
-                                    flexWrap: travelArticles.length <= 4 ? 'wrap' : 'nowrap'
+                                    position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
                                 }}
-                                className="hide-scrollbar mobile-horizontal-slider"
+                                aria-label="Bài viết trước"
                             >
-                                {travelArticles.map((art) => (
-                                    <div
-                                        key={art.slug}
-                                        onClick={() => navigate(`/article/${art.slug}`)}
-                                        style={{
-                                            minWidth: 'calc(25% - 15px)',
-                                            maxWidth: 'calc(25% - 15px)',
-                                            flex: '0 0 auto',
-                                            scrollSnapAlign: 'start',
-                                            background: '#ffffff',
-                                            borderRadius: '18px',
-                                            border: '1px solid #e2e8f0',
-                                            overflow: 'hidden',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            transition: 'transform 0.25s, box-shadow 0.25s',
-                                            boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
-                                        }}
-                                        className="tour-card-modern responsive-slider-card"
-                                        onMouseEnter={(e) => {
-                                            e.currentTarget.style.transform = 'translateY(-4px)';
-                                            e.currentTarget.style.boxShadow = '0 14px 28px rgba(22, 163, 74, 0.12)';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            e.currentTarget.style.transform = 'translateY(0)';
-                                            e.currentTarget.style.boxShadow = '0 4px 14px rgba(15, 23, 42, 0.04)';
-                                        }}
-                                    >
-                                        <div style={{ height: '175px', overflow: 'hidden', position: 'relative' }}>
-                                            <img
-                                                src={art.heroImage}
-                                                alt={art.title}
-                                                loading="lazy"
-                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                            />
-                                            {art.badge && (
-                                                <span style={{
-                                                    position: 'absolute',
-                                                    top: '12px',
-                                                    left: '12px',
-                                                    background: 'rgba(15, 23, 42, 0.78)',
-                                                    backdropFilter: 'blur(6px)',
-                                                    color: '#ffffff',
-                                                    padding: '4px 10px',
-                                                    borderRadius: '12px',
-                                                    fontSize: '11px',
-                                                    fontWeight: '700'
-                                                }}>
-                                                    {art.badge}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', fontSize: '12px', color: '#64748b' }}>
-                                                <span style={{ color: '#15803d', fontWeight: '700' }}>{art.category}</span>
-                                                <span>⏱ {art.readTime}</span>
-                                            </div>
-                                            <h3 style={{
-                                                fontSize: '16px',
-                                                fontWeight: '800',
-                                                color: '#0f172a',
-                                                margin: '0 0 8px 0',
-                                                lineHeight: '1.4',
-                                                display: '-webkit-box',
-                                                WebkitLineClamp: 2,
-                                                WebkitBoxOrient: 'vertical',
-                                                overflow: 'hidden'
-                                            }}>
-                                                {art.title}
-                                            </h3>
-                                            <p style={{
-                                                fontSize: '13px',
-                                                color: '#64748b',
-                                                lineHeight: '1.55',
-                                                margin: '0 0 14px 0',
-                                                display: '-webkit-box',
-                                                WebkitLineClamp: 2,
-                                                WebkitBoxOrient: 'vertical',
-                                                overflow: 'hidden',
-                                                flex: 1
-                                            }}>
-                                                {art.summary}
-                                            </p>
-                                            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12.5px' }}>
-                                                <span style={{ color: '#94a3b8' }}>{art.updated}</span>
-                                                <span style={{ color: '#16a34a', fontWeight: '700' }}>Xem tiếp ➔</span>
-                                            </div>
-                                        </div>
+                                <ChevronLeft size={24} />
+                            </button>
+                            <button
+                                className="slider-nav-arrow slider-arrow-right"
+                                onClick={() => scrollSlider(articleSliderRef, 'right')}
+                                style={{
+                                    position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)',
+                                    width: '40px', height: '40px', borderRadius: '50%',
+                                    backgroundColor: 'rgba(51, 65, 85, 0.7)', backdropFilter: 'blur(4px)',
+                                    color: '#fff', border: 'none', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                                }}
+                                aria-label="Bài viết tiếp theo"
+                            >
+                                <ChevronRight size={24} />
+                            </button>
+                        </>
+                    )}
+
+                    <div
+                        ref={articleSliderRef}
+                        style={{
+                            display: 'flex',
+                            overflowX: travelArticles.length > 4 ? 'auto' : 'visible',
+                            scrollSnapType: 'x mandatory',
+                            gap: '20px',
+                            paddingBottom: '8px',
+                            flexWrap: travelArticles.length <= 4 ? 'wrap' : 'nowrap'
+                        }}
+                        className="hide-scrollbar mobile-horizontal-slider"
+                    >
+                        {travelArticles.map((art) => (
+                            <div
+                                key={art.slug}
+                                onClick={() => navigate(`/article/${art.slug}`)}
+                                style={{
+                                    minWidth: 'calc(25% - 15px)',
+                                    maxWidth: 'calc(25% - 15px)',
+                                    flex: '0 0 auto',
+                                    scrollSnapAlign: 'start',
+                                    background: '#ffffff',
+                                    borderRadius: '18px',
+                                    border: '1px solid #e2e8f0',
+                                    overflow: 'hidden',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    transition: 'transform 0.25s, box-shadow 0.25s',
+                                    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
+                                }}
+                                className="tour-card-modern responsive-slider-card"
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-4px)';
+                                    e.currentTarget.style.boxShadow = '0 14px 28px rgba(22, 163, 74, 0.12)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 4px 14px rgba(15, 23, 42, 0.04)';
+                                }}
+                            >
+                                <div style={{ height: '175px', overflow: 'hidden', position: 'relative' }}>
+                                    <img
+                                        src={getImageUrl(art.heroImage || art.hero_image)}
+                                        alt={art.title}
+                                        loading="lazy"
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    />
+                                    {art.badge && (
+                                        <span style={{
+                                            position: 'absolute',
+                                            top: '12px',
+                                            left: '12px',
+                                            background: 'rgba(15, 23, 42, 0.78)',
+                                            backdropFilter: 'blur(6px)',
+                                            color: '#ffffff',
+                                            padding: '4px 10px',
+                                            borderRadius: '12px',
+                                            fontSize: '11px',
+                                            fontWeight: '700'
+                                        }}>
+                                            {art.badge}
+                                        </span>
+                                    )}
+                                </div>
+                                <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', fontSize: '12px', color: '#64748b' }}>
+                                        <span style={{ color: '#15803d', fontWeight: '700' }}>{art.category}</span>
+                                        <span>⏱ {art.readTime || art.read_time}</span>
                                     </div>
-                                ))}
+                                    <h3 style={{
+                                        fontSize: '16px',
+                                        fontWeight: '800',
+                                        color: '#0f172a',
+                                        margin: '0 0 8px 0',
+                                        lineHeight: '1.4',
+                                        display: '-webkit-box',
+                                        WebkitLineClamp: 2,
+                                        WebkitBoxOrient: 'vertical',
+                                        overflow: 'hidden'
+                                    }}>
+                                        {art.title}
+                                    </h3>
+                                    <p style={{
+                                        fontSize: '13px',
+                                        color: '#64748b',
+                                        lineHeight: '1.55',
+                                        margin: '0 0 14px 0',
+                                        display: '-webkit-box',
+                                        WebkitLineClamp: 2,
+                                        WebkitBoxOrient: 'vertical',
+                                        overflow: 'hidden',
+                                        flex: 1
+                                    }}>
+                                        {art.summary}
+                                    </p>
+                                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                                        <span style={{ color: '#94a3b8' }}>{art.updated || art.updated_label}</span>
+                                        <span style={{ color: '#16a34a', fontWeight: '700' }}>Xem tiếp ➔</span>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    );
-                })()}
+                        ))}
+                    </div>
+                </div>
             </section>
 
 

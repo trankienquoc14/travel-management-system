@@ -17,6 +17,7 @@ const customTourRoutes = require('./routes/customTourRoutes');
 const destinationRoutes = require('./routes/destinationRoutes');
 const placeRoutes = require('./routes/placeRoutes');
 const serviceRequestRoutes = require('./routes/serviceRequestRoutes');
+const articleRoutes = require('./routes/articleRoutes');
 
 // Cấu hình routes
 app.use('/api/tours', tourRoutes);
@@ -24,6 +25,7 @@ app.use('/api/custom-tours', customTourRoutes);
 app.use('/api/destinations', destinationRoutes);
 app.use('/api/places', placeRoutes);
 app.use('/api/service-requests', serviceRequestRoutes);
+app.use('/api/articles', articleRoutes);
 app.get('/api/builder/places', require('./controllers/placeController').getBuilderPlaces);
 const PORT = process.env.TOUR_SERVICE_PORT || 5002;
 

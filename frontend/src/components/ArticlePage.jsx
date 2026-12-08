@@ -1,23 +1,42 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { BookOpen, Clock, Calendar, ArrowLeft, ChevronRight, Share2, Phone, Sparkles } from 'lucide-react';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { articlesMap, articlesList } from '../data/articlesData';
+import { getImageUrl } from '../utils/imageUrl';
 
 const ArticlePage = () => {
     const { slug } = useParams();
     const navigate = useNavigate();
 
     const currentKey = slug || 'about';
-    const article = articlesMap[currentKey] || articlesMap['about'] || articlesList[0];
+    const [dbArticle, setDbArticle] = useState(null);
+    const [dbArticles, setDbArticles] = useState([]);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, [slug]);
+        setDbArticle(null);
+        axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
+            .then((res) => {
+                if (res.data?.success && res.data.data) setDbArticle(res.data.data);
+            })
+            .catch(() => {});
+        axios.get('http://localhost:5000/api/articles')
+            .then((res) => {
+                if (res.data?.success && Array.isArray(res.data.data)) setDbArticles(res.data.data);
+            })
+            .catch(() => {});
+    }, [slug, currentKey]);
+
+    const staticFallback = articlesMap[currentKey] || articlesMap['about'] || articlesList[0];
+    const article = dbArticle || staticFallback;
+    const heroImg = getImageUrl(article.heroImage || article.hero_image);
 
     // Các bài viết gợi ý khác
-    const relatedArticles = articlesList.filter(a => a.slug !== currentKey).slice(0, 4);
+    const sourceList = dbArticles.length > 0 ? dbArticles : articlesList;
+    const relatedArticles = sourceList.filter(a => a.slug !== currentKey).slice(0, 4);
 
     return (
         <div style={{ background: '#f8fafc', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -27,7 +46,7 @@ const ArticlePage = () => {
             <div className="article-hero-banner" style={{
                 position: 'relative',
                 minHeight: '320px',
-                backgroundImage: `url("${article.heroImage}")`,
+                backgroundImage: `url("${heroImg}")`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 display: 'flex',
@@ -247,7 +266,16 @@ const ArticlePage = () => {
                     {/* MAIN ARTICLE DETAIL DISPLAY */}
                     <div>
                         <article style={{ background: '#ffffff', borderRadius: '24px', padding: '36px', border: '1.5px solid #e2e8f0', boxShadow: '0 10px 30px rgba(15, 23, 42, 0.03)', marginBottom: '32px' }}>
-                            {article.content}
+                            {article.content_html && String(article.content_html).trim() ? (
+                                <div
+                                    style={{ fontSize: '15.5px', lineHeight: '1.85', color: '#334155', whiteSpace: 'pre-line' }}
+                                    dangerouslySetInnerHTML={{ __html: article.content_html }}
+                                />
+                            ) : (
+                                (articlesMap[article.slug]?.content || article.content || (
+                                    <p style={{ fontSize: '15.5px', lineHeight: '1.85', color: '#334155' }}>{article.summary}</p>
+                                ))
+                            )}
 
                             {/* BANNER ĐẶT TOUR LIÊN QUAN */}
                             {article.tourLink && (
