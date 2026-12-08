@@ -63,10 +63,10 @@ const TourListPage = () => {
 
     const [selectedCategory, setSelectedCategory] = useState('Tất cả');
     const [trendingTab, setTrendingTab] = useState('Tất cả');
-    const [showSidebar, setShowSidebar] = useState(true);
+    const [sortBy, setSortBy] = useState('recommended');
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
-    const toursPerPage = 6;
+    const toursPerPage = 8;
 
     // Floating Travel Search Inputs
     const [searchLocation, setSearchLocation] = useState('');
@@ -366,7 +366,7 @@ const TourListPage = () => {
         const matchPace = checkPaceMatch(tour, preferences.pace);
         const matchAccommodation = checkAccommodationMatch(tour, preferences.accommodationLevel);
 
-        const matchPromoTab = !trendingTab.includes('Ưu đãi') || Number(tour.base_price || 0) <= 4500000;
+        const matchPromoTab = !trendingTab.includes('Ưu đãi') || Number(tour.promo_discount_percent || 0) > 0 || Number(tour.base_price || 0) <= 4500000;
 
         return matchSearch && matchCat && matchDestArr && matchDuration && matchBudget && 
                matchPurposes && matchInterests && matchCompanions && 
@@ -375,6 +375,13 @@ const TourListPage = () => {
         ...tour,
         _aiMatchScore: calculateMatchScore(tour, preferences)
     })).sort((a, b) => {
+        if (sortBy === 'price_asc') return Number(a.base_price || 0) - Number(b.base_price || 0);
+        if (sortBy === 'price_desc') return Number(b.base_price || 0) - Number(a.base_price || 0);
+        if (sortBy === 'earliest') {
+            const da = a.next_departure_date ? new Date(a.next_departure_date).getTime() : Number.MAX_SAFE_INTEGER;
+            const db = b.next_departure_date ? new Date(b.next_departure_date).getTime() : Number.MAX_SAFE_INTEGER;
+            return da - db;
+        }
         if (trendingTab === 'Bán chạy') return (b.tour_id || 0) - (a.tour_id || 0);
         if (trendingTab === 'Giá tốt' || trendingTab.includes('Ưu đãi')) return Number(a.base_price || 0) - Number(b.base_price || 0);
         return b._aiMatchScore - a._aiMatchScore;
@@ -514,6 +521,7 @@ const TourListPage = () => {
         setSearchGuests('All');
         setSelectedCategory('Tất cả');
         setTrendingTab('Tất cả');
+        setSortBy('recommended');
         setCurrentPage(1);
     };
 
@@ -537,7 +545,7 @@ const TourListPage = () => {
                         border: '1px solid rgba(255,255,255,0.3)',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
                     }}>
-                        <Compass size={14} color="#FF9852" /> Khám phá hành trình TravelVN ERP
+                        <Compass size={14} color="#FF9852" /> Khám phá hành trình cùng TravelVN
                     </span>
                     <h1 style={{ fontSize: 'clamp(26px, 5vw, 38px)', fontWeight: '900', margin: '0 0 10px 0', letterSpacing: '-0.5px', color: '#ffffff', lineHeight: 1.25 }}>
                         Khám Phá Tất Cả Tour Du Lịch
@@ -651,56 +659,266 @@ const TourListPage = () => {
             </div>
 
             <section ref={showcaseRef} className="tt-container" style={{ marginBottom: '40px' }}>
-                {/* MOBILE FILTER TRIGGER & ACTIVE SUMMARY BAR */}
-                <div className="tt-mobile-only" style={{ marginBottom: '16px', gap: '10px', alignItems: 'center' }}>
-                    <button
-                        onClick={() => setMobileFilterOpen(true)}
-                        className="tt-btn tt-btn-primary"
-                        style={{
-                            flex: 1,
-                            justifyContent: 'center',
-                            gap: '8px',
-                            padding: '12px 18px',
-                            borderRadius: '12px',
-                            fontWeight: '700',
-                            fontSize: '14px',
-                            background: 'linear-gradient(135deg, #102A43 0%, #168BEB 100%)',
-                            boxShadow: '0 4px 14px rgba(16, 42, 67, 0.2)'
-                        }}
-                    >
-                        <SlidersHorizontal size={17} />
-                        Bộ lọc tiêu chí
-                        {(preferences.destinations?.length > 0 || preferences.duration !== 'All' || preferences.budgetRange !== 'All') && (
-                            <span style={{
-                                background: '#FF9852',
-                                color: '#ffffff',
-                                fontSize: '11px',
-                                fontWeight: '800',
-                                padding: '2px 7px',
-                                borderRadius: '999px',
-                                marginLeft: '4px'
-                            }}>
-                                {(preferences.destinations?.length || 0) + (preferences.duration !== 'All' ? 1 : 0) + (preferences.budgetRange !== 'All' ? 1 : 0)}
-                            </span>
-                        )}
-                    </button>
-                    <button 
-                        onClick={handleResetFilters} 
-                        className="tt-btn tt-btn-ghost"
-                        style={{
-                            padding: '12px 14px',
-                            borderRadius: '12px',
-                            border: '1.5px solid #D9E2EC',
-                            background: '#ffffff',
-                            fontWeight: '700',
-                            color: '#486581'
-                        }}
-                    >
-                        <RotateCcw size={15} />
-                    </button>
-                </div>
+                {/* MODERN HORIZONTAL FILTER BAR (DESKTOP & MOBILE) */}
+                {(() => {
+                    const advancedFilterCount =
+                        (preferences.tripPurposes?.length || 0) +
+                        (preferences.companions?.length || 0) +
+                        (preferences.interests?.length || 0) +
+                        (preferences.transportTypes?.length || 0) +
+                        (preferences.keyPriorities?.length || 0) +
+                        (preferences.pace && preferences.pace !== 'All' ? 1 : 0) +
+                        (preferences.accommodationLevel && preferences.accommodationLevel !== 'All' ? 1 : 0);
 
-                {/* MOBILE FILTER DRAWER (MODAL BOTTOM SHEET / SLIDE OVER) */}
+                    const totalActiveCount =
+                        (preferences.searchTerm ? 1 : 0) +
+                        (preferences.destinations?.length || 0) +
+                        (preferences.duration !== 'All' ? 1 : 0) +
+                        (preferences.budgetRange !== 'All' ? 1 : 0) +
+                        (trendingTab !== 'Tất cả' ? 1 : 0) +
+                        advancedFilterCount;
+
+                    const durationLabels = {
+                        '1D': 'Tour 1 Ngày',
+                        '2_3D': '2 - 3 Ngày',
+                        '4_5D': '4 - 5 Ngày',
+                        'Long': 'Trên 5 Ngày'
+                    };
+                    const budgetLabels = {
+                        'Under3M': 'Dưới 3 triệu',
+                        '3M_5M': '3 - 5 triệu',
+                        '5M_8M': '5 - 8 triệu',
+                        'Above8M': 'Trên 8 triệu'
+                    };
+
+                    return (
+                        <div style={{ marginBottom: '22px' }}>
+                            <div style={{
+                                background: '#ffffff',
+                                borderRadius: '16px',
+                                border: '1px solid #D9E2EC',
+                                boxShadow: '0 6px 20px rgba(16, 42, 67, 0.05)',
+                                padding: '14px 16px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                flexWrap: 'wrap'
+                            }}>
+                                {/* Điểm đến */}
+                                <div style={{ flex: '1 1 170px', minWidth: '155px' }}>
+                                    <select
+                                        value={preferences.destinations?.[0] || ''}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            setPreferences(prev => ({ ...prev, destinations: val ? [val] : [] }));
+                                            setCurrentPage(1);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '9px 12px',
+                                            borderRadius: '10px',
+                                            border: preferences.destinations?.length ? '1.5px solid #168BEB' : '1px solid #cbd5e1',
+                                            background: preferences.destinations?.length ? '#f0f9ff' : '#f8fafc',
+                                            color: '#102A43',
+                                            fontSize: '13.5px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <option value="">📍 Tất cả điểm đến</option>
+                                        {['Đà Nẵng', 'Phú Quốc', 'Đà Lạt', 'Hạ Long', 'Sapa', 'Nha Trang', 'Hà Giang', 'Quy Nhơn', 'Phú Yên', 'Hà Nội', 'Tây Nguyên', 'Cần Thơ', 'Tây Ninh'].map(d => (
+                                            <option key={d} value={d}>{d}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {/* Thời lượng */}
+                                <div style={{ flex: '1 1 160px', minWidth: '145px' }}>
+                                    <select
+                                        value={preferences.duration || 'All'}
+                                        onChange={(e) => {
+                                            setPreferences(prev => ({ ...prev, duration: e.target.value }));
+                                            setCurrentPage(1);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '9px 12px',
+                                            borderRadius: '10px',
+                                            border: preferences.duration !== 'All' ? '1.5px solid #168BEB' : '1px solid #cbd5e1',
+                                            background: preferences.duration !== 'All' ? '#f0f9ff' : '#f8fafc',
+                                            color: '#102A43',
+                                            fontSize: '13.5px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <option value="All">⏱️ Mọi thời lượng</option>
+                                        <option value="1D">Tour 1 Ngày</option>
+                                        <option value="2_3D">Tour 2 - 3 Ngày</option>
+                                        <option value="4_5D">Tour 4 - 5 Ngày</option>
+                                        <option value="Long">Trên 5 Ngày</option>
+                                    </select>
+                                </div>
+
+                                {/* Ngân sách */}
+                                <div style={{ flex: '1 1 165px', minWidth: '150px' }}>
+                                    <select
+                                        value={preferences.budgetRange || 'All'}
+                                        onChange={(e) => {
+                                            setPreferences(prev => ({ ...prev, budgetRange: e.target.value }));
+                                            setCurrentPage(1);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '9px 12px',
+                                            borderRadius: '10px',
+                                            border: preferences.budgetRange !== 'All' ? '1.5px solid #168BEB' : '1px solid #cbd5e1',
+                                            background: preferences.budgetRange !== 'All' ? '#f0f9ff' : '#f8fafc',
+                                            color: '#102A43',
+                                            fontSize: '13.5px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <option value="All">💰 Mọi mức giá</option>
+                                        <option value="Under3M">Dưới 3.000.000đ</option>
+                                        <option value="3M_5M">3.000.000đ - 5.000.000đ</option>
+                                        <option value="5M_8M">5.000.000đ - 8.000.000đ</option>
+                                        <option value="Above8M">Trên 8.000.000đ</option>
+                                    </select>
+                                </div>
+
+                                {/* Sắp xếp */}
+                                <div style={{ flex: '1 1 165px', minWidth: '150px' }}>
+                                    <select
+                                        value={sortBy}
+                                        onChange={(e) => {
+                                            setSortBy(e.target.value);
+                                            setCurrentPage(1);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '9px 12px',
+                                            borderRadius: '10px',
+                                            border: sortBy !== 'recommended' ? '1.5px solid #168BEB' : '1px solid #cbd5e1',
+                                            background: sortBy !== 'recommended' ? '#f0f9ff' : '#f8fafc',
+                                            color: '#102A43',
+                                            fontSize: '13.5px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <option value="recommended">✨ Phù hợp nhất</option>
+                                        <option value="price_asc">Giá thấp đến cao</option>
+                                        <option value="price_desc">Giá cao đến thấp</option>
+                                        <option value="earliest">Khởi hành sớm nhất</option>
+                                    </select>
+                                </div>
+
+                                {/* Nút Bộ lọc nâng cao */}
+                                <button
+                                    type="button"
+                                    onClick={() => setMobileFilterOpen(true)}
+                                    style={{
+                                        padding: '9px 15px',
+                                        borderRadius: '10px',
+                                        border: advancedFilterCount > 0 ? '1.5px solid #168BEB' : '1px solid #cbd5e1',
+                                        background: advancedFilterCount > 0 ? '#e0f2fe' : '#ffffff',
+                                        color: advancedFilterCount > 0 ? '#0369a1' : '#1e293b',
+                                        fontSize: '13.5px',
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '7px',
+                                        whiteSpace: 'nowrap'
+                                    }}
+                                >
+                                    <SlidersHorizontal size={15} />
+                                    Bộ lọc nâng cao
+                                    {advancedFilterCount > 0 && (
+                                        <span style={{
+                                            background: '#168BEB',
+                                            color: '#ffffff',
+                                            fontSize: '11px',
+                                            fontWeight: '800',
+                                            padding: '1px 7px',
+                                            borderRadius: '999px'
+                                        }}>
+                                            {advancedFilterCount}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {totalActiveCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={handleResetFilters}
+                                        style={{
+                                            padding: '9px 13px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #fecdd3',
+                                            background: '#fff1f2',
+                                            color: '#be123c',
+                                            fontSize: '13px',
+                                            fontWeight: '700',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            whiteSpace: 'nowrap'
+                                        }}
+                                    >
+                                        <RotateCcw size={14} /> Đặt lại
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* ACTIVE FILTER CHIPS */}
+                            {totalActiveCount > 0 && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
+                                    <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Đang lọc:</span>
+                                    {preferences.searchTerm && (
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                            Từ khóa: "{preferences.searchTerm}"
+                                            <X size={13} style={{ cursor: 'pointer' }} onClick={() => { setSearchLocation(''); setPreferences(prev => ({ ...prev, searchTerm: '' })); }} />
+                                        </span>
+                                    )}
+                                    {(preferences.destinations || []).map(dest => (
+                                        <span key={dest} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                            📍 {dest}
+                                            <X size={13} style={{ cursor: 'pointer' }} onClick={() => setPreferences(prev => ({ ...prev, destinations: prev.destinations.filter(d => d !== dest) }))} />
+                                        </span>
+                                    ))}
+                                    {preferences.duration !== 'All' && (
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#fef3c7', color: '#b45309', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                            ⏱️ {durationLabels[preferences.duration] || preferences.duration}
+                                            <X size={13} style={{ cursor: 'pointer' }} onClick={() => setPreferences(prev => ({ ...prev, duration: 'All' }))} />
+                                        </span>
+                                    )}
+                                    {preferences.budgetRange !== 'All' && (
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                            💰 {budgetLabels[preferences.budgetRange] || preferences.budgetRange}
+                                            <X size={13} style={{ cursor: 'pointer' }} onClick={() => setPreferences(prev => ({ ...prev, budgetRange: 'All' }))} />
+                                        </span>
+                                    )}
+                                    {trendingTab !== 'Tất cả' && (
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#ede9fe', color: '#6d28d9', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '700' }}>
+                                            {trendingTab}
+                                            <X size={13} style={{ cursor: 'pointer' }} onClick={() => setTrendingTab('Tất cả')} />
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
+
+                {/* ADVANCED FILTER DRAWER / MODAL (DESKTOP & MOBILE) */}
                 {mobileFilterOpen && (
                     <div style={{
                         position: 'fixed',
@@ -709,7 +927,6 @@ const TourListPage = () => {
                         background: 'rgba(15, 23, 42, 0.65)',
                         backdropFilter: 'blur(4px)',
                         display: 'flex',
-                        flexDirection: 'column',
                         justifyContent: 'flex-end',
                         animation: 'fadeIn 0.2s ease-out'
                     }}>
@@ -722,12 +939,11 @@ const TourListPage = () => {
                         {/* Drawer Content */}
                         <div style={{
                             background: '#ffffff',
-                            borderTopLeftRadius: '24px',
-                            borderTopRightRadius: '24px',
-                            maxHeight: '85vh',
+                            width: 'min(420px, 100vw)',
+                            height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
-                            boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.25)',
+                            boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.22)',
                             overflow: 'hidden'
                         }}>
                             {/* Drawer Header */}
@@ -742,7 +958,7 @@ const TourListPage = () => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <span style={{ fontSize: '20px' }}>🎛️</span>
                                     <div>
-                                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Bộ Lọc Tiêu Chí</h3>
+                                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Bộ Lọc Nâng Cao</h3>
                                         <span style={{ fontSize: '12px', color: '#64748b' }}>Tìm chuyến đi chuẩn gu bạn</span>
                                     </div>
                                 </div>
@@ -792,7 +1008,10 @@ const TourListPage = () => {
                             }}>
                                 <TravelPreferenceSidebar
                                     preferences={preferences}
-                                    onPreferenceChange={(newPrefs) => setPreferences(newPrefs)}
+                                    onPreferenceChange={(newPrefs) => {
+                                        setPreferences(newPrefs);
+                                        setCurrentPage(1);
+                                    }}
                                     isDrawer={true}
                                 />
                             </div>
@@ -827,19 +1046,8 @@ const TourListPage = () => {
                     </div>
                 )}
 
-                <div className="tour-list-layout-grid" style={{ display: 'grid', gridTemplateColumns: showSidebar ? 'minmax(260px, 290px) 1fr' : '1fr', gap: '28px', alignItems: 'start' }}>
-                    {/* LEFT STICKY SIDEBAR FILTER (DESKTOP) */}
-                    {showSidebar && (
-                        <div className="tt-desktop-only" style={{ display: 'block' }}>
-                            <TravelPreferenceSidebar
-                                preferences={preferences}
-                                onPreferenceChange={(newPrefs) => setPreferences(newPrefs)}
-                            />
-                        </div>
-                    )}
-
-                    {/* MAIN TOURS DISPLAY */}
-                    <div style={{ minWidth: 0 }}>
+                {/* MAIN TOURS DISPLAY (FULL-WIDTH GRID) */}
+                <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                             <div>
                                 <h2 className="tt-section-title" style={{ fontSize: '22px' }}>
@@ -921,7 +1129,7 @@ const TourListPage = () => {
                             </div>
                         ) : (
                             <>
-                                <div className="tt-tour-grid">
+                                <div className="tt-tour-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))', gap: '22px' }}>
                                     {displayedTours.map(tour => {
                                         const reviewCount = Number(tour.review_count || 0);
                                         const avgRating = tour.average_rating ? Number(tour.average_rating).toFixed(1) : null;
@@ -974,9 +1182,16 @@ const TourListPage = () => {
                                                     </h3>
 
                                                     {nextDep && (
-                                                        <div style={{ fontSize: '12px', color: '#486581', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '10px' }}>
-                                                            <Calendar size={13} color="#168BEB" />
-                                                            <span>Khởi hành: {new Date(nextDep).toLocaleDateString('vi-VN')}</span>
+                                                        <div style={{ fontSize: '12px', color: '#486581', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                                <Calendar size={13} color="#168BEB" />
+                                                                Khởi hành: {new Date(nextDep).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                                            </span>
+                                                            {Number(tour.total_available_slots || 0) > 0 && (
+                                                                <span style={{ background: '#f0fdf4', color: '#15803d', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', fontSize: '11.5px' }}>
+                                                                    Còn {tour.total_available_slots} chỗ
+                                                                </span>
+                                                            )}
                                                         </div>
                                                     )}
 
@@ -1088,7 +1303,6 @@ const TourListPage = () => {
                                 )}
                             </>
                         )}
-                    </div>
                 </div>
             </section>
 
