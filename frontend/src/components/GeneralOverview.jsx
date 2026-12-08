@@ -1054,7 +1054,7 @@ const GeneralOverview = ({ onNavigateToOrders, onNavigateToChangeRequests }) => 
                     letterSpacing: '0.5px'
                   }}
                 >
-                  VietTravel ERP • Business Intelligence
+                  TravelVN ERP • Business Intelligence
                 </span>
               </div>
               <h2 style={{ margin: '2px 0 0 0', fontSize: '20px', fontWeight: '800', color: '#0f172a' }}>
