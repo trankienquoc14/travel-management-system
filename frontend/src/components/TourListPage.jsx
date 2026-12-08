@@ -555,7 +555,7 @@ const TourListPage = () => {
             {/* 2. PAGE HEADER BANNER + INLINE SEARCH */}
             <div style={{
                 padding: '38px 20px 64px 20px',
-                background: 'linear-gradient(135deg, rgba(16, 42, 67, 0.90) 0%, rgba(1, 148, 243, 0.80) 100%), url(https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=2000) center/cover no-repeat',
+                background: 'linear-gradient(135deg, rgba(16, 42, 67, 0.85) 0%, rgba(1, 148, 243, 0.72) 100%), url(/banners/banner-phuquoc.jpg) center/cover no-repeat',
                 marginBottom: '0px',
                 position: 'relative'
             }}>
