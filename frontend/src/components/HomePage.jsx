@@ -1442,7 +1442,7 @@ const HomePage = () => {
                                             </p>
                                             <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12.5px' }}>
                                                 <span style={{ color: '#94a3b8' }}>{art.updated}</span>
-                                                <span style={{ color: '#16a34a', fontWeight: '700' }}>Đọc tiếp ➔</span>
+                                                <span style={{ color: '#16a34a', fontWeight: '700' }}>Xem tiếp ➔</span>
                                             </div>
                                         </div>
                                     </div>
