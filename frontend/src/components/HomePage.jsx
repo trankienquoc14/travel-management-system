@@ -6,8 +6,6 @@ import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import TravelPreferenceFilter, { trackBehavior } from './TravelPreferenceFilter';
 import TravelPreferenceSidebar from './TravelPreferenceSidebar';
-import CustomerChatWidget from './CustomerChatWidget';
-import CustomerAIChatWidget from './CustomerAIChatWidget';
 import { useRealtime } from '../services/realtimeService';
 import { createTourSlug } from '../utils/slugify';
 import { getImageUrl } from '../utils/imageUrl';
@@ -1428,12 +1426,6 @@ const HomePage = () => {
 
             {/* 10. FOOTER */}
             <CustomerFooter />
-
-            {/* 11. ROBOT CHAT AI (HỎI ĐÁP DỰA TRÊN CSDL THỰC TẾ 24/7) */}
-            <CustomerAIChatWidget />
-
-            {/* 12. LIVE CHAT MESSAGE WIDGET (TƯ VẤN KHÁCH HÀNG VỚI NHÂN VIÊN) */}
-            <CustomerChatWidget />
 
         </div>
     );

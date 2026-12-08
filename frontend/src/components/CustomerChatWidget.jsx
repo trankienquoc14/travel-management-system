@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { 
   MessageCircle, X, Send, Paperclip, Image as ImageIcon, 
   MapPin, Mic, Square, Play, Pause, Download, ExternalLink,
-  ChevronDown, Smile, AlertCircle
+  ChevronDown, Smile, AlertCircle, Lock, LogIn
 } from 'lucide-react';
 
 const BACKEND_URL = (
@@ -27,7 +28,24 @@ const resolveChatFileUrl = (url) => {
   return url;
 };
 
+const readLoggedInCustomer = () => {
+  try {
+    const userStr = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    if (!userStr || !token) return null;
+    const u = JSON.parse(userStr);
+    const roleId = Number(u?.role_id || u?.role || 6);
+    if (!u?.id || roleId !== 6) return null;
+    return u;
+  } catch (e) {
+    return null;
+  }
+};
+
 const CustomerChatWidget = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [authUser, setAuthUser] = useState(() => readLoggedInCustomer());
   const [isOpen, setIsOpen] = useState(false);
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -66,18 +84,30 @@ const CustomerChatWidget = () => {
     }
   }, [conversation]);
 
-  // Lấy hoặc tạo Guest ID trong LocalStorage nếu khách chưa đăng nhập
-  const getGuestId = () => {
-    let gid = localStorage.getItem('chat_guest_id');
-    if (!gid) {
-      gid = 'guest_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
-      localStorage.setItem('chat_guest_id', gid);
-    }
-    return gid;
-  };
-
-  // 1. Khởi tạo kết nối Socket & API hội thoại
+  // Đồng bộ trạng thái đăng nhập khi chuyển trang hoặc thay đổi storage
   useEffect(() => {
+    setAuthUser(readLoggedInCustomer());
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const syncAuth = () => setAuthUser(readLoggedInCustomer());
+    window.addEventListener('storage', syncAuth);
+    return () => window.removeEventListener('storage', syncAuth);
+  }, []);
+
+  // 1. Khởi tạo kết nối Socket & API hội thoại (chỉ khi đã đăng nhập tài khoản khách hàng)
+  useEffect(() => {
+    if (!authUser) {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      setConversation(null);
+      setMessages([]);
+      setUnreadCount(0);
+      return;
+    }
+
     const socket = io(SOCKET_SERVER_URL, {
       transports: ['websocket', 'polling']
     });
@@ -89,22 +119,13 @@ const CustomerChatWidget = () => {
       }
     });
 
-    // Lấy thông tin user đăng nhập
-    const storedUserStr = localStorage.getItem('user');
-    let currentUser = null;
-    if (storedUserStr) {
-      try { currentUser = JSON.parse(storedUserStr); } catch (e) {}
-    }
-
-    const guestId = getGuestId();
-
-    // Gọi API khởi tạo / lấy hội thoại
+    // Gọi API khởi tạo / lấy hội thoại theo tài khoản đã đăng nhập
     axios.post(`${CHAT_API_URL}/init`, {
-      customerId: currentUser?.id || null,
-      guestId: currentUser ? null : guestId,
-      customerName: currentUser?.fullName || currentUser?.name || 'Khách vãng lai',
-      customerEmail: currentUser?.email || null,
-      customerPhone: currentUser?.phone || null
+      customerId: authUser.id,
+      guestId: null,
+      customerName: authUser.fullName || authUser.name || 'Khách hàng',
+      customerEmail: authUser.email || null,
+      customerPhone: authUser.phone || null
     }).then(res => {
       if (res.data.success && res.data.conversation) {
         const conv = res.data.conversation;
@@ -165,8 +186,9 @@ const CustomerChatWidget = () => {
     }
   }, [messages, isOpen, staffTyping]);
 
-  // Khi mở cửa sổ chat -> Đánh dấu đã đọc
+  // Khi mở cửa sổ chat -> kiểm tra đăng nhập & đánh dấu đã đọc
   const handleOpenChat = () => {
+    setAuthUser(readLoggedInCustomer());
     setIsOpen(true);
     setUnreadCount(0);
     if (conversation?.conversation_id) {
@@ -194,7 +216,7 @@ const CustomerChatWidget = () => {
   const handleSendMessage = async (e) => {
     if (e) e.preventDefault();
     const text = inputText.trim();
-    if (!text || !conversation) return;
+    if (!authUser || !text || !conversation) return;
 
     setInputText('');
     emitTyping(false);
@@ -268,6 +290,7 @@ const CustomerChatWidget = () => {
 
   // 2. Xử lý Gửi Vị Trí (Location)
   const handleSendLocation = () => {
+    if (!authUser || !conversation) return;
     if (!navigator.geolocation) {
       alert('Trình duyệt của bạn không hỗ trợ định vị GPS!');
       return;
@@ -652,6 +675,89 @@ const CustomerChatWidget = () => {
             </button>
           </div>
 
+          {/* NỘI DUNG CHAT: Nếu chưa đăng nhập -> Yêu cầu đăng nhập */}
+          {!authUser ? (
+            <div style={{
+              flex: 1,
+              padding: '28px 24px',
+              background: '#f8fafc',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              gap: '14px'
+            }}>
+              <div style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)',
+                color: '#0284c7',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 6px 16px rgba(2, 132, 199, 0.16)'
+              }}>
+                <Lock size={28} />
+              </div>
+              <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                Đăng nhập để nhắn tin với nhân viên
+              </h4>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#475569', lineHeight: '1.55' }}>
+                Vui lòng đăng nhập tài khoản vào hệ thống để bắt đầu trò chuyện trực tiếp và lưu lại lịch sử hỗ trợ với tư vấn viên.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  const redirectUrl = location.pathname + location.search;
+                  navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+                }}
+                style={{
+                  marginTop: '6px',
+                  width: '100%',
+                  padding: '11px 18px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #0194f3 0%, #0066cc 100%)',
+                  color: '#ffffff',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 6px 16px rgba(1, 148, 243, 0.3)'
+                }}
+              >
+                <LogIn size={16} />
+                <span>Đăng nhập ngay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('/register');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '10px 18px',
+                  borderRadius: '12px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#334155',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                Chưa có tài khoản? Đăng ký
+              </button>
+            </div>
+          ) : (
+            <>
           {/* DANH SÁCH TIN NHẮN (MESSAGE LIST) */}
           <div style={{
             flex: 1,
@@ -1087,6 +1193,8 @@ const CustomerChatWidget = () => {
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
       )}
 

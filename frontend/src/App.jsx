@@ -6,6 +6,8 @@ import Login from './components/Login';
 import HomePage from './components/HomePage';
 import ErrorBoundary from './components/ErrorBoundary';
 import MobileCustomerNav from './components/MobileCustomerNav';
+import CustomerAIChatWidget from './components/CustomerAIChatWidget';
+import CustomerChatWidget from './components/CustomerChatWidget';
 
 // Code-splitting theo Route để giảm tải JS ban đầu
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -136,6 +138,36 @@ const GlobalActionNotifier = () => {
   return null;
 };
 
+const CUSTOMER_WIDGET_HIDDEN_PREFIXES = ['/dashboard', '/admin', '/login', '/register'];
+
+const CustomerChatWidgets = () => {
+  const location = useLocation();
+  const isHiddenRoute = CUSTOMER_WIDGET_HIDDEN_PREFIXES.some((prefix) =>
+    location.pathname.startsWith(prefix)
+  );
+  if (isHiddenRoute) return null;
+
+  let isStaffUser = false;
+  try {
+    const userStr = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    if (userStr && token) {
+      const u = JSON.parse(userStr);
+      const roleId = Number(u?.role_id || u?.role);
+      if (roleId && roleId !== 6) isStaffUser = true;
+    }
+  } catch (e) {}
+
+  if (isStaffUser) return null;
+
+  return (
+    <>
+      <CustomerAIChatWidget />
+      <CustomerChatWidget />
+    </>
+  );
+};
+
 function App() {
   return (
     <NotificationProvider>
@@ -188,6 +220,7 @@ function App() {
       </Routes>
       </Suspense>
       <MobileCustomerNav />
+      <CustomerChatWidgets />
     </BrowserRouter>
   </NotificationProvider>
   );
