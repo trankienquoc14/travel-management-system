@@ -245,7 +245,7 @@ exports.getArticles = async (req, res) => {
     await ensureArticlesSchemaAndSeed();
     const includeUnpublished = req.query.includeUnpublished === '1' || req.query.includeUnpublished === 'true';
     const [rows] = await sequelize.query(
-      `SELECT * FROM articles ${includeUnpublished ? '' : 'WHERE is_published = 1'} ORDER BY CASE slug WHEN 'phu-quoc-guide' THEN 1 WHEN 'mientay-cuisine' THEN 2 WHEN 'da-nang-hoi-an' THEN 5 ELSE CASE category_slug WHEN 'culture' THEN 2 WHEN 'tips' THEN 3 ELSE 4 END END ASC, featured DESC, article_id ASC`
+      `SELECT * FROM articles ${includeUnpublished ? '' : 'WHERE is_published = 1'} ORDER BY CASE slug WHEN 'phu-quoc-guide' THEN 1 WHEN 'mientay-cuisine' THEN 2 WHEN 'smart-tour-booking' THEN 3 WHEN 'sapa-fansipan' THEN 4 WHEN 'travel-tips-packing' THEN 5 WHEN 'ha-long-cruise' THEN 6 WHEN 'da-nang-hoi-an' THEN 8 ELSE 7 END ASC, featured DESC, article_id ASC`
     );
     res.json({ success: true, data: rows.map(mapArticleRow) });
   } catch (error) {
