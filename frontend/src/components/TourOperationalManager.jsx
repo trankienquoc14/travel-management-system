@@ -227,7 +227,7 @@ const DriverTimelineCalendar = ({ drivers, driverSchedules, selectedMonth, curre
     );
 };
 
-const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedMonth, currentYear, onYearChange, tours = [], activeTourTab = 'fixed', uniqueDestinations = [], selectedDestination = 'all', setSelectedDestination }) => {
+const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedMonth, currentYear, onYearChange, tours = [], activeTourTab = 'fixed', uniqueDestinations = [], selectedDestination = 'all', setSelectedDestination, getCustomTourMeta }) => {
     const monthsArray = Array.from({ length: 12 }, (_, i) => i + 1);
 
     // Dynamic available years list
@@ -286,6 +286,39 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
         return Number(parts[0]) === Number(currentYear);
     }).length : 0;
 
+    const yearCounts = {};
+    availableYears.forEach(y => {
+        yearCounts[y] = guideSchedules ? guideSchedules.filter(sch => {
+            if (!sch.departure_date) return false;
+            if (sch.tour_id && !activeTourIds.has(Number(sch.tour_id))) return false;
+            const parts = String(sch.departure_date).split('T')[0].split('-');
+            return Number(parts[0]) === Number(y);
+        }).length : 0;
+    });
+
+    const customPendingByYear = {};
+    const customPendingByMonthInCurrentYear = {};
+    if (activeTourTab === 'custom' && typeof getCustomTourMeta === 'function') {
+        tours
+            .filter(t => t.is_custom === 1 || t.is_custom === true)
+            .forEach(t => {
+                const meta = getCustomTourMeta(t);
+                if (meta.isPastOrDone || meta.staffReady || !meta.depDateStr) return;
+                const [yStr, mStr] = meta.depDateStr.split('-');
+                const y = Number(yStr);
+                const m = Number(mStr);
+                if (!Number.isNaN(y)) {
+                    customPendingByYear[y] = (customPendingByYear[y] || 0) + 1;
+                    if (y === Number(currentYear) && !Number.isNaN(m)) {
+                        customPendingByMonthInCurrentYear[m] = (customPendingByMonthInCurrentYear[m] || 0) + 1;
+                    }
+                }
+            });
+    }
+    const otherYearsWithPending = Object.entries(customPendingByYear)
+        .filter(([y, cnt]) => Number(y) !== Number(currentYear) && cnt > 0)
+        .sort(([a], [b]) => Number(a) - Number(b));
+
     return (
         <div style={{
             background: '#ffffff',
@@ -318,7 +351,9 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                             }}
                         >
                             {availableYears.map(y => (
-                                <option key={y} value={y}>Năm {y}</option>
+                                <option key={y} value={y}>
+                                    Năm {y}{yearCounts[y] > 0 ? ` (${yearCounts[y]} đợt)` : ''}
+                                </option>
                             ))}
                         </select>
                         <select
@@ -347,8 +382,36 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                     </p>
                 </div>
 
-                <div style={{ background: '#f0f9ff', padding: '6px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', color: '#0284c7', border: '1px solid #bae6fd' }}>
-                    🚀 Tổng số đợt khởi hành năm {currentYear}: {totalToursInYear} đợt
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {otherYearsWithPending.map(([y, cnt]) => (
+                        <button
+                            key={y}
+                            type="button"
+                            onClick={() => {
+                                if (onYearChange) onYearChange(Number(y));
+                                setSelectedMonth('all');
+                            }}
+                            style={{
+                                background: '#fef3c7',
+                                padding: '6px 12px',
+                                borderRadius: '20px',
+                                fontSize: '12px',
+                                fontWeight: '700',
+                                color: '#b45309',
+                                border: '1px solid #fcd34d',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                            }}
+                            title={`Chuyển sang Năm ${y} để xem ${cnt} tour riêng chờ phân công`}
+                        >
+                            ⚠️ Năm {y} có {cnt} tour chờ phân công → Xem
+                        </button>
+                    ))}
+                    <div style={{ background: '#f0f9ff', padding: '6px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', color: '#0284c7', border: '1px solid #bae6fd' }}>
+                        🚀 Tổng số đợt khởi hành năm {currentYear}: {totalToursInYear} đợt
+                    </div>
                 </div>
             </div>
 
@@ -394,6 +457,7 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                     const monthKey = `${currentYear}-${String(m).padStart(2, '0')}`;
                     const isSelected = selectedMonth === monthKey;
                     const hasTours = count > 0;
+                    const pendingInMonth = customPendingByMonthInCurrentYear[m] || 0;
 
                     return (
                         <button
@@ -401,12 +465,12 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                             onClick={() => setSelectedMonth(monthKey)}
                             style={{
                                 padding: '10px 6px',
-                                border: isSelected ? 'none' : (hasTours ? '1px solid #93c5fd' : '1px solid #e2e8f0'),
+                                border: isSelected ? 'none' : (pendingInMonth > 0 ? '1.5px solid #f59e0b' : (hasTours ? '1px solid #93c5fd' : '1px solid #e2e8f0')),
                                 borderRadius: '12px',
                                 background: isSelected 
                                     ? 'linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%)' 
-                                    : (hasTours ? '#f0f9ff' : '#ffffff'),
-                                color: isSelected ? '#ffffff' : (hasTours ? '#0369a1' : '#64748b'),
+                                    : (pendingInMonth > 0 ? '#fffbeb' : (hasTours ? '#f0f9ff' : '#ffffff')),
+                                color: isSelected ? '#ffffff' : (pendingInMonth > 0 ? '#b45309' : (hasTours ? '#0369a1' : '#64748b')),
                                 fontWeight: isSelected || hasTours ? '800' : '600',
                                 fontSize: '12px',
                                 cursor: 'pointer',
@@ -416,9 +480,16 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                                 alignItems: 'center',
                                 gap: '4px',
                                 transition: 'all 0.2s ease',
-                                opacity: !hasTours && !isSelected ? 0.75 : 1
+                                opacity: !hasTours && !isSelected ? 0.75 : 1,
+                                position: 'relative'
                             }}
                         >
+                            {pendingInMonth > 0 && (
+                                <span
+                                    title={`${pendingInMonth} tour chờ phân công`}
+                                    style={{ position: 'absolute', top: '6px', right: '6px', width: '8px', height: '8px', borderRadius: '50%', background: '#f59e0b' }}
+                                />
+                            )}
                             <span>Tháng {m}</span>
                             <span style={{
                                 background: isSelected 
@@ -1275,9 +1346,57 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             });
     }, [customToursBase, customStaffFilter, todayStr]);
 
-    const displayGroups = activeTourTab === 'custom'
-        ? [{ key: 'custom_all', m: null, toursInGroup: customToursList }]
-        : monthsToRender.map(m => ({ key: m, m, toursInGroup: getToursForMonth(m) }));
+    const handleSwitchToFixedTab = () => {
+        const nowYear = new Date().getFullYear();
+        const nowMonthStr = `${nowYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+        setActiveTourTab('fixed');
+        setSelectedTour(null);
+        setCurrentYear(nowYear);
+        setSelectedMonth(nowMonthStr);
+    };
+
+    const handleSwitchToCustomTab = () => {
+        setActiveTourTab('custom');
+        setSelectedTour(null);
+        setSelectedMonth('all');
+
+        const customTours = tours.filter(t => t.is_custom === 1 || t.is_custom === true);
+        const hasInCurrentYear = customTours.some(t => {
+            const meta = getCustomTourMeta(t);
+            return meta.depDateStr && Number(meta.depDateStr.split('-')[0]) === Number(currentYear);
+        });
+        if (!hasInCurrentYear && customTours.length > 0) {
+            const pendingTour = customTours
+                .map(t => ({ t, meta: getCustomTourMeta(t) }))
+                .filter(x => !x.meta.isPastOrDone && !x.meta.staffReady && x.meta.depDateStr)
+                .sort((a, b) => a.meta.depDateStr.localeCompare(b.meta.depDateStr))[0];
+            const anyTour = customTours
+                .map(t => ({ t, meta: getCustomTourMeta(t) }))
+                .filter(x => x.meta.depDateStr)
+                .sort((a, b) => a.meta.depDateStr.localeCompare(b.meta.depDateStr))[0];
+            const target = pendingTour || anyTour;
+            if (target) {
+                const targetYear = Number(target.meta.depDateStr.split('-')[0]);
+                if (!Number.isNaN(targetYear)) setCurrentYear(targetYear);
+            }
+        }
+    };
+
+    const displayGroups = monthsToRender.map(m => {
+        let toursInGroup = getToursForMonth(m);
+        if (activeTourTab === 'custom') {
+            toursInGroup = [...toursInGroup].sort((a, b) => {
+                const mA = getCustomTourMeta(a);
+                const mB = getCustomTourMeta(b);
+                const rankA = mA.isPastOrDone ? 2 : (!mA.staffReady ? 0 : 1);
+                const rankB = mB.isPastOrDone ? 2 : (!mB.staffReady ? 0 : 1);
+                if (rankA !== rankB) return rankA - rankB;
+                if (mA.depDateStr && mB.depDateStr) return mA.depDateStr.localeCompare(mB.depDateStr);
+                return Number(b.tour_id) - Number(a.tour_id);
+            });
+        }
+        return { key: m, m, toursInGroup };
+    });
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', fontFamily: '"Outfit", "Inter", sans-serif', background: '#f5f7fa', overflowY: 'auto' }}>
@@ -1291,13 +1410,13 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                 {/* 1. THANH LOẠI TOUR (TOUR CỐ ĐỊNH & THIẾT KẾ RIÊNG) */}
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: '#e2e8f0', padding: '6px', borderRadius: '14px', width: 'fit-content' }}>
                     <button 
-                        onClick={() => { setActiveTourTab('fixed'); setSelectedTour(null); }}
+                        onClick={handleSwitchToFixedTab}
                         style={{ padding: '10px 24px', background: activeTourTab === 'fixed' ? '#fff' : 'transparent', color: activeTourTab === 'fixed' ? '#0194f3' : '#475569', border: 'none', borderRadius: '10px', fontWeight: '700', fontSize: '15px', cursor: 'pointer', boxShadow: activeTourTab === 'fixed' ? '0 2px 8px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s' }}
                     >
                         Tour Cố Định
                     </button>
                     <button 
-                        onClick={() => { setActiveTourTab('custom'); setSelectedTour(null); }}
+                        onClick={handleSwitchToCustomTab}
                         style={{ padding: '10px 24px', background: activeTourTab === 'custom' ? '#fff' : 'transparent', color: activeTourTab === 'custom' ? '#0194f3' : '#475569', border: 'none', borderRadius: '10px', fontWeight: '700', fontSize: '15px', cursor: 'pointer', boxShadow: activeTourTab === 'custom' ? '0 2px 8px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
                         <span>Thiết Kế Riêng</span>
@@ -1309,84 +1428,20 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                     </button>
                 </div>
 
-                {/* 2. THANH THỜI GIAN VẬN HÀNH (CHO TOUR CỐ ĐỊNH) HOẶC BỘ LỌC NHANH (CHO TOUR THIẾT KẾ RIÊNG) */}
-                {activeTourTab === 'custom' ? (
-                    <div style={{ background: '#ffffff', borderRadius: '20px', padding: '20px 24px', marginBottom: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.04)', border: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
-                            <div>
-                                <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <span>✨</span> DANH SÁCH TOUR THIẾT KẾ RIÊNG ĐÃ THANH TOÁN
-                                </h3>
-                                <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
-                                    Hiển thị tất cả tour riêng đã thanh toán đủ (không giới hạn tháng/năm), ưu tiên tour chưa phân công nhân sự lên đầu.
-                                </p>
-                            </div>
-                            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                <input
-                                    type="text"
-                                    value={customSearchTerm}
-                                    onChange={(e) => setCustomSearchTerm(e.target.value)}
-                                    placeholder="🔍 Tìm tên tour, điểm đến..."
-                                    style={{ padding: '8px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#1e293b', minWidth: '220px', outline: 'none' }}
-                                />
-                                <select
-                                    value={selectedDestination}
-                                    onChange={(e) => { setSelectedDestination(e.target.value); setSelectedTour(null); }}
-                                    style={{ padding: '8px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', background: '#fff', color: '#0f172a', fontWeight: '700', fontSize: '13px', cursor: 'pointer', outline: 'none' }}
-                                >
-                                    <option value="all">Tất cả tỉnh thành</option>
-                                    {uniqueDestinations.map(dest => (
-                                        <option key={dest} value={dest}>{dest}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            {[
-                                { id: 'all', label: `Tất cả (${customFilterCounts.all})`, bg: '#0284c7' },
-                                { id: 'needs_staff', label: `⚠️ Cần phân công (${customFilterCounts.needs_staff})`, bg: '#d97706' },
-                                { id: 'ready', label: `✅ Đã phân công (${customFilterCounts.ready})`, bg: '#059669' },
-                                { id: 'past', label: `⚫ Đã qua / Hoàn tất (${customFilterCounts.past})`, bg: '#475569' }
-                            ].map(tab => {
-                                const isActive = customStaffFilter === tab.id;
-                                return (
-                                    <button
-                                        key={tab.id}
-                                        type="button"
-                                        onClick={() => { setCustomStaffFilter(tab.id); setSelectedTour(null); }}
-                                        style={{
-                                            padding: '7px 14px',
-                                            borderRadius: '10px',
-                                            border: isActive ? 'none' : '1px solid #e2e8f0',
-                                            background: isActive ? tab.bg : '#f8fafc',
-                                            color: isActive ? '#ffffff' : '#475569',
-                                            fontSize: '13px',
-                                            fontWeight: '700',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.15s'
-                                        }}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                ) : (
-                    <MasterOperationalTimeline 
-                        guideSchedules={guideSchedules} 
-                        selectedMonth={selectedMonth} 
-                        setSelectedMonth={setSelectedMonth} 
-                        currentYear={currentYear}
-                        onYearChange={handleYearChange}
-                        tours={filteredTours}
-                        activeTourTab={activeTourTab}
-                        uniqueDestinations={uniqueDestinations}
-                        selectedDestination={selectedDestination}
-                        setSelectedDestination={setSelectedDestination}
-                    />
-                )}
+                {/* 2. THANH THỜI GIAN VẬN HÀNH 12 THÁNG TRONG NĂM (ĐỒNG BỘ CHO CẢ 2 TAB) */}
+                <MasterOperationalTimeline 
+                    guideSchedules={guideSchedules} 
+                    selectedMonth={selectedMonth} 
+                    setSelectedMonth={setSelectedMonth} 
+                    currentYear={currentYear}
+                    onYearChange={handleYearChange}
+                    tours={filteredTours}
+                    activeTourTab={activeTourTab}
+                    uniqueDestinations={uniqueDestinations}
+                    selectedDestination={selectedDestination}
+                    setSelectedDestination={setSelectedDestination}
+                    getCustomTourMeta={getCustomTourMeta}
+                />
 
                 {/* 3. KHU VỰC DANH SÁCH TOUR */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
