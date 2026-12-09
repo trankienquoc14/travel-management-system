@@ -25,5 +25,6 @@ router.put(
     serviceController.updateService
 );
 router.delete('/:id', protect, restrictTo(1, 3), serviceController.deleteService);
+router.post('/deduplicate', protect, restrictTo(1, 3), serviceController.deduplicateServices);
 
 module.exports = router;

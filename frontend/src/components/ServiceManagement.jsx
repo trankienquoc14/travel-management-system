@@ -34,6 +34,9 @@ const ServiceManagement = () => {
     const [imageFile, setImageFile] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
     const [mainTab, setMainTab] = useState('Active'); // 'Active' or 'Pending'
+    const [showDedupModal, setShowDedupModal] = useState(false);
+    const [dedupScope, setDedupScope] = useState('same_partner');
+    const [dedupLoading, setDedupLoading] = useState(false);
 
     const categories = ['Tất cả', 'Khách sạn', 'Xe vận chuyển', 'Nhà hàng', 'Vé tham quan', 'Vé máy bay', 'Khác'];
 
@@ -176,6 +179,25 @@ const ServiceManagement = () => {
         }
     };
 
+    const handleDeduplicate = async () => {
+        setDedupLoading(true);
+        try {
+            const token = localStorage.getItem('token');
+            const res = await axios.post(
+                'http://localhost:5000/api/services/deduplicate',
+                { scope: dedupScope, service_type: 'Khách sạn' },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            alert(res.data?.message || 'Đã hoàn tất dọn phòng trùng!');
+            setShowDedupModal(false);
+            fetchData();
+        } catch (error) {
+            alert('Lỗi khi dọn phòng trùng: ' + (error.response?.data?.message || error.message));
+        } finally {
+            setDedupLoading(false);
+        }
+    };
+
     // Filter logic
     const filteredServices = services.filter(service => {
         // Hiển thị tất cả dịch vụ (bao gồm Khách sạn, Xe vận chuyển...)
@@ -235,7 +257,7 @@ const ServiceManagement = () => {
 
             {/* Main Tabs */}
             {!showForm && (
-                <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', padding: '0 20px' }}>
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', padding: '0 20px', flexWrap: 'wrap', alignItems: 'center' }}>
                     <button 
                         onClick={() => setMainTab('Active')} 
                         style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', backgroundColor: mainTab === 'Active' ? '#3b82f6' : '#e2e8f0', color: mainTab === 'Active' ? '#fff' : '#475569', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s' }}
@@ -248,6 +270,48 @@ const ServiceManagement = () => {
                     >
                         ⏳ Chờ Duyệt / Tạm Ngưng
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => setShowDedupModal(true)}
+                        style={{ marginLeft: 'auto', padding: '10px 18px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s' }}
+                    >
+                        🧹 Dọn phòng trùng
+                    </button>
+                </div>
+            )}
+
+            {showDedupModal && (
+                <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+                    <div style={{ backgroundColor: '#fff', borderRadius: '16px', padding: '24px', maxWidth: '460px', width: '100%', boxShadow: '0 20px 35px rgba(0,0,0,0.2)' }}>
+                        <h3 style={{ margin: '0 0 10px 0', fontSize: '18px', color: '#0f172a' }}>🧹 Dọn Dẹp Phòng Khách Sạn Bị Trùng</h3>
+                        <p style={{ margin: '0 0 16px 0', fontSize: '13.5px', color: '#475569', lineHeight: 1.5 }}>
+                            Hệ thống sẽ tự động quét tất cả các tỉnh, giữ lại 1 bản ghi đang hoạt động mới nhất (hoặc bản đang có đơn đặt) và xóa các bản trùng dư thừa.
+                        </p>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
+                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: dedupScope === 'same_partner' ? '2px solid #2563eb' : '1px solid #cbd5e1', cursor: 'pointer', background: dedupScope === 'same_partner' ? '#eff6ff' : '#fff' }}>
+                                <input type="radio" name="dedupScope" value="same_partner" checked={dedupScope === 'same_partner'} onChange={() => setDedupScope('same_partner')} style={{ marginTop: '3px' }} />
+                                <div style={{ fontSize: '13px' }}>
+                                    <strong>Trùng cùng Tỉnh + Tên phòng + Đối tác (An toàn)</strong>
+                                    <div style={{ color: '#64748b', marginTop: '2px' }}>Giữ lại phòng nếu thuộc khách sạn/đối tác khác nhau trong cùng tỉnh.</div>
+                                </div>
+                            </label>
+                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: dedupScope === 'same_destination' ? '2px solid #dc2626' : '1px solid #cbd5e1', cursor: 'pointer', background: dedupScope === 'same_destination' ? '#fef2f2' : '#fff' }}>
+                                <input type="radio" name="dedupScope" value="same_destination" checked={dedupScope === 'same_destination'} onChange={() => setDedupScope('same_destination')} style={{ marginTop: '3px' }} />
+                                <div style={{ fontSize: '13px' }}>
+                                    <strong>Gộp trùng theo Tỉnh + Tên phòng (Tất cả đối tác)</strong>
+                                    <div style={{ color: '#64748b', marginTop: '2px' }}>Mỗi tỉnh chỉ giữ duy nhất 1 bản ghi cho mỗi tên phòng (VD: chỉ 1 Phòng Standard ở Hội An).</div>
+                                </div>
+                            </label>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                            <button type="button" onClick={() => setShowDedupModal(false)} disabled={dedupLoading} style={{ padding: '9px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', fontWeight: '600', cursor: 'pointer' }}>
+                                Hủy
+                            </button>
+                            <button type="button" onClick={handleDeduplicate} disabled={dedupLoading} style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#fff', fontWeight: '700', cursor: dedupLoading ? 'wait' : 'pointer' }}>
+                                {dedupLoading ? 'Đang dọn...' : 'Xác nhận dọn trùng'}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 

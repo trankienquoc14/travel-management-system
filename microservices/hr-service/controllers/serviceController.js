@@ -93,6 +93,32 @@ exports.createService = async (req, res) => {
         let parsedDestId = destination_id;
         if (parsedDestId === 'null' || parsedDestId === 'undefined' || parsedDestId === '' || parsedDestId === undefined) parsedDestId = null;
 
+        const cleanName = String(service_name || '').trim();
+        const normalizedType = normalizeServiceType(service_type);
+
+        // Chống tạo trùng dịch vụ/phòng đang Active tại cùng điểm đến & đối tác
+        if (cleanName) {
+            const [dupRows] = await sequelize.query(`
+                SELECT service_id FROM services
+                WHERE LOWER(TRIM(service_name)) = LOWER(?)
+                  AND service_type = ?
+                  AND COALESCE(destination_id, 0) = COALESCE(?, 0)
+                  AND COALESCE(partner_id, 0) = COALESCE(?, 0)
+                  AND status = 'Active'
+                LIMIT 1
+            `, {
+                replacements: [cleanName, normalizedType, parsedDestId, parsedPartnerId],
+                transaction: t
+            });
+            if (dupRows.length > 0) {
+                await t.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: `Dịch vụ "${cleanName}" (${normalizedType}) đã tồn tại tại khu vực này!`
+                });
+            }
+        }
+
         const [insertResult] = await sequelize.query(`
             INSERT INTO services (service_name, service_type, description, image_url, partner_id, destination_id, unit, base_cost, selling_price, attributes, status)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -213,6 +239,103 @@ exports.deleteService = async (req, res) => {
         invalidateServicesCache();
         res.status(200).json({ success: true, message: 'Đã gỡ đăng bán dịch vụ!' });
     } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Tự động dọn dẹp các phòng / dịch vụ khách sạn bị trùng lặp theo từng tỉnh
+exports.deduplicateServices = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const scope = req.body?.scope === 'same_destination' ? 'same_destination' : 'same_partner';
+        const serviceType = req.body?.service_type || 'Khách sạn';
+
+        const [rows] = await sequelize.query(`
+            SELECT s.service_id, s.service_name, s.service_type, s.destination_id, s.partner_id, s.status,
+                   (SELECT COUNT(*) FROM service_bookings sb WHERE sb.service_id = s.service_id) AS booking_refs,
+                   (SELECT COUNT(*) FROM travel_management.vehicles v WHERE v.service_id = s.service_id) AS vehicle_refs
+            FROM services s
+            WHERE s.service_type = ?
+            ORDER BY s.service_id DESC
+        `, { replacements: [serviceType], transaction: t });
+
+        const groups = new Map();
+        for (const r of rows) {
+            const nameKey = String(r.service_name || '').trim().toLowerCase();
+            if (!nameKey) continue;
+            const destKey = r.destination_id || 0;
+            const partnerKey = scope === 'same_destination' ? 'ANY' : (r.partner_id || 0);
+            const key = `${destKey}::${nameKey}::${partnerKey}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(r);
+        }
+
+        const idsToDelete = [];
+        const idsToDeactivate = [];
+
+        for (const [, list] of groups.entries()) {
+            if (list.length <= 1) continue;
+
+            // Sắp xếp để chọn bản tốt nhất giữ lại ở vị trí đầu tiên:
+            // 1. Có tham chiếu đơn hàng/xe -> 2. Đang Active -> 3. service_id lớn nhất (mới nhất)
+            list.sort((a, b) => {
+                const aRefs = Number(a.booking_refs || 0) + Number(a.vehicle_refs || 0);
+                const bRefs = Number(b.booking_refs || 0) + Number(b.vehicle_refs || 0);
+                if (aRefs !== bRefs) return bRefs - aRefs;
+                const aActive = a.status === 'Active' ? 1 : 0;
+                const bActive = b.status === 'Active' ? 1 : 0;
+                if (aActive !== bActive) return bActive - aActive;
+                return Number(b.service_id) - Number(a.service_id);
+            });
+
+            // Giữ list[0], xử lý các bản trùng còn lại
+            for (let i = 1; i < list.length; i++) {
+                const dup = list[i];
+                const hasRefs = Number(dup.booking_refs || 0) > 0 || Number(dup.vehicle_refs || 0) > 0;
+                if (hasRefs) {
+                    if (dup.status === 'Active') idsToDeactivate.push(dup.service_id);
+                } else {
+                    idsToDelete.push(dup.service_id);
+                }
+            }
+        }
+
+        if (idsToDelete.length > 0) {
+            await sequelize.query(`DELETE FROM hotel_service_details WHERE service_id IN (?)`, {
+                replacements: [idsToDelete],
+                transaction: t
+            });
+            await sequelize.query(`DELETE FROM vehicle_service_details WHERE service_id IN (?)`, {
+                replacements: [idsToDelete],
+                transaction: t
+            });
+            await sequelize.query(`DELETE FROM services WHERE service_id IN (?)`, {
+                replacements: [idsToDelete],
+                transaction: t
+            });
+        }
+
+        if (idsToDeactivate.length > 0) {
+            await sequelize.query(`UPDATE services SET status = 'Inactive' WHERE service_id IN (?)`, {
+                replacements: [idsToDeactivate],
+                transaction: t
+            });
+        }
+
+        await t.commit();
+        invalidateServicesCache();
+
+        res.status(200).json({
+            success: true,
+            deletedCount: idsToDelete.length,
+            deactivatedCount: idsToDeactivate.length,
+            message: idsToDelete.length + idsToDeactivate.length > 0
+                ? `Đã dọn dẹp ${idsToDelete.length} phòng trùng lặp (và ẩn ${idsToDeactivate.length} phòng trùng đang có lịch sử đơn)!`
+                : 'Không phát hiện phòng nào bị trùng lặp!'
+        });
+    } catch (error) {
+        if (t && !t.finished) await t.rollback();
+        console.error('Lỗi deduplicateServices:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 };
