@@ -1022,28 +1022,13 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             }, { headers: { Authorization: `Bearer ${token}` } });
 
             if (res.data.success) {
-                const isCustomTour = activeTourTab === 'custom' || Boolean(selectedTour?.is_custom);
-                const needsGuide = selectedTour?.custom_needs_guide !== false;
-                const parsedDesign = typeof selectedTour?.design_data === 'string'
-                    ? (() => { try { return JSON.parse(selectedTour.design_data); } catch { return null; } })()
-                    : selectedTour?.design_data;
-                const tr = parsedDesign?.costConfig?.selectedTransport || parsedDesign?.selectedTransport || null;
-                const trId = tr?.service_id ? Number(tr.service_id) : null;
-                const trName = (tr?.service_name || tr?.name || '').toLowerCase();
-                const isFlight = Boolean(
-                    tr?.service_type === 'Vé máy bay' ||
-                    tr?.vehicle_detail_type?.toLowerCase().includes('máy bay') ||
-                    trName.includes('máy bay') ||
-                    trName.includes('hàng không') ||
-                    trId === 1 || trId === 2
-                );
-                const needsDriver = selectedTour?.custom_needs_driver !== undefined ? Boolean(selectedTour.custom_needs_driver) : !isFlight;
-                const firstDep = departuresToSave[0];
-                const staffReadyForCustom = isCustomTour && firstDep && (!needsDriver || Boolean(firstDep.driver_id)) && (!needsGuide || Boolean(firstDep.guide_id));
-
-                await fetchGuideSchedules();
-                await fetchDriverSchedules();
-                await handleSelectTour(selectedTour);
+                alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
+                await Promise.all([
+                    fetchInitialData(),
+                    fetchGuideSchedules(),
+                    fetchDriverSchedules(),
+                    handleSelectTour(selectedTour)
+                ]);
 
                 // Tự động chuyển selectedMonth sang tháng của đợt vừa lưu nếu đang lọc theo tháng cụ thể
                 if (selectedMonth !== 'all' && departures.length > 0) {
@@ -1055,20 +1040,6 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                             setSelectedMonth(savedMonthStr);
                         }
                     }
-                }
-
-                if (staffReadyForCustom && typeof setActiveTab === 'function') {
-                    const goToServiceReq = window.confirm(
-                        `🎉 Đã lưu phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}\n\nBạn có muốn chuyển sang chức năng "Tạo yêu cầu cung cấp dịch vụ" để gửi cho đối tác ngay không?`
-                    );
-                    if (goToServiceReq) {
-                        if (typeof setNotificationDepartureId === 'function' && firstDep.departure_id) {
-                            setNotificationDepartureId(firstDep.departure_id);
-                        }
-                        setActiveTab('create_request');
-                    }
-                } else {
-                    alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
                 }
             }
         } catch (e) { 
