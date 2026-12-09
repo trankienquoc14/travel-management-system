@@ -5,7 +5,7 @@ export const articleCategories = [
     { id: 'destinations', name: 'Cẩm nang Điểm Đến', icon: '🏝️' },
     { id: 'tips', name: 'Mẹo & Kinh nghiệm', icon: '🎒' },
     { id: 'culture', name: 'Ẩm thực & Văn hóa', icon: '🍜' },
-    { id: 'company', name: 'Về VietTravel ERP', icon: '🏢' }
+    { id: 'company', name: 'Về TravelVN & Quy định', icon: '🏢' }
 ];
 
 export const articlesList = [
@@ -319,6 +319,38 @@ export const articlesList = [
         )
     },
     {
+        slug: 'central-vietnam-cuisine',
+        badge: '🍲 ĐẶC SẢN MIỀN TRUNG',
+        category: 'Ẩm thực & Văn hóa',
+        categorySlug: 'culture',
+        title: 'Tinh Hoa Ẩm Thực Miền Trung: Từ Bún Bò Huế, Cao Lầu Hội An Đến Mì Quảng Đậm Đà',
+        subtitle: 'Hành trình khám phá hương vị cay nồng, mặn mà và nét văn hóa ẩm thực cung đình – phố Hội đặc sắc.',
+        readTime: '5 phút đọc',
+        updated: 'Cập nhật: Tháng 12/2026',
+        author: 'Minh Thư',
+        authorRole: 'Chuyên gia Văn hóa & Ẩm thực',
+        heroImage: 'https://images.unsplash.com/photo-1555126634-323283e090fa?q=80&w=1200',
+        featured: false,
+        summary: 'Khám phá những món ngon trứ danh dải đất miền Trung: Bún bò Huế chuẩn vị cố đô, Cao lầu Hội An sợi vàng dai giòn và Mì Quảng tôm thịt.',
+        tourLink: '/tours?search=Đà Nẵng',
+        tourBtnText: 'Khám phá Tour Miền Trung',
+        content: (
+            <div>
+                <p style={{ fontSize: '16px', lineHeight: '1.8', color: '#334155' }}>
+                    Ẩm thực miền Trung nổi tiếng với sự tinh tế trong cách phối gia vị đậm đà, cay nồng và màu sắc bắt mắt. Mỗi vùng đất từ cố đô Huế đến phố cổ Hội An đều sở hữu những món ăn di sản khiến thực khách nhớ mãi.
+                </p>
+                <div style={{ background: '#fff7ed', borderRadius: '16px', padding: '20px', borderLeft: '4px solid #f97316', margin: '24px 0' }}>
+                    <h4 style={{ margin: '0 0 10px 0', color: '#c2410c', fontSize: '16.5px', fontWeight: '800' }}>🥢 3 Món Nhất Định Phải Thử Khi Đến Miền Trung</h4>
+                    <ul style={{ margin: 0, paddingLeft: '20px', lineHeight: '1.8', color: '#334155', fontSize: '14.5px' }}>
+                        <li><strong>Bún bò Huế:</strong> Nước dùng ninh xương bò thơm mùi sả và mắm ruốc đặc trưng, ăn kèm chả cua, giò heo và rau sống tươi.</li>
+                        <li><strong>Cao lầu Hội An:</strong> Sợi mì vàng óng trộn cùng thịt xá xíu, tóp mỡ giòn tan và rau sống Trà Quế.</li>
+                        <li><strong>Mì Quảng:</strong> Nước nhân sền sệt đậm vị tôm thịt gà, rắc đậu phộng rang và bánh tráng mè nướng giòn.</li>
+                    </ul>
+                </div>
+            </div>
+        )
+    },
+    {
         slug: 'about',
         badge: '🏢 DOANH NGHIỆP',
         category: 'Về VietTravel ERP',
@@ -447,33 +479,64 @@ export const articlesList = [
     {
         slug: 'terms',
         badge: '📜 QUY ĐỊNH',
-        category: 'Về VietTravel ERP',
+        category: 'Về TravelVN & Quy định',
         categorySlug: 'company',
-        title: 'Điều Khoản & Quy Định Sử Dụng Dịch Vụ',
-        subtitle: 'Quy định minh bạch về đặt dịch vụ, thanh toán, hoàn hủy tour và trách nhiệm hai bên.',
-        readTime: '4 phút đọc',
+        title: 'Điều Khoản & Quy Định Đặt Tour — Thanh Toán',
+        subtitle: 'Quy định minh bạch về điều kiện đặt tour, thanh toán VietQR, đổi lịch và hoàn hủy trên hệ thống TravelVN.',
+        readTime: '5 phút đọc',
         updated: 'Hiệu lực: Từ ngày 01/01/2026',
-        author: 'Phòng Pháp Chế',
-        authorRole: 'Tư Vấn Pháp Lý Doanh Nghiệp',
+        author: 'Phòng Pháp Chế TravelVN',
+        authorRole: 'Quy Định Dịch Vụ',
         heroImage: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=1200',
         featured: false,
-        summary: 'Quy định minh bạch về đặt dịch vụ, đặt cọc, thanh toán và biểu phí hoàn hủy tour rõ ràng, bảo vệ tối đa quyền lợi khách hàng.',
+        summary: 'Thông tin đầy đủ về quy trình đặt tour, thanh toán 100% qua VietQR/Tiền mặt, mốc đóng booking T-30 và biểu phí đổi lịch, hoàn hủy rõ ràng.',
         tourLink: '/home',
         tourBtnText: 'Về Trang Chủ',
         content: (
             <div>
                 <p style={{ fontSize: '16px', lineHeight: '1.8', color: '#334155' }}>
-                    Chào mừng Quý khách đến với <strong>VietTravel ERP System</strong>. Việc Quý khách đăng ký đặt tour hoặc sử dụng dịch vụ trên hệ thống đồng nghĩa với việc Quý khách chấp thuận các điều khoản và quy định dưới đây:
+                    Chào mừng Quý khách đến với <strong>TravelVN</strong>. Việc Quý khách đăng ký đặt tour hoặc sử dụng dịch vụ trên hệ thống đồng nghĩa với việc Quý khách chấp thuận các điều khoản và quy định dưới đây:
                 </p>
 
-                <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', marginTop: '32px', marginBottom: '14px' }}>
-                    Quy Định Thanh Toán & Đặt Cọc
+                <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', marginTop: '28px', marginBottom: '12px' }}>
+                    1. Quy Định Đặt Tour & Thanh Toán
                 </h3>
-                <div style={{ background: '#f8fafc', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', marginBottom: '24px' }}>
-                    <ul style={{ margin: 0, paddingLeft: '20px', lineHeight: '1.8', color: '#334155', fontSize: '14.5px' }}>
-                        <li><strong>Đặt cọc lần 1:</strong> Thanh toán 50% tổng giá trị tour ngay sau khi nhận xác nhận booking/báo giá.</li>
-                        <li><strong>Thanh toán lần 2:</strong> Hoàn tất 50% chi phí còn lại trước ngày khởi hành từ 3-5 ngày làm việc.</li>
-                        <li><strong>Hình thức thanh toán:</strong> Chuyển khoản ngân hàng, Quét mã VietQR hoặc thanh toán trực tiếp tại văn phòng.</li>
+                <div style={{ background: '#f8fafc', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', marginBottom: '22px' }}>
+                    <ul style={{ margin: 0, paddingLeft: '20px', lineHeight: '1.85', color: '#334155', fontSize: '14.5px' }}>
+                        <li><strong>Thời gian đặt trước (Mốc T-30):</strong> Các tour cố định chỉ nhận đặt chỗ trước ngày khởi hành tối thiểu <strong>30 ngày</strong> để đảm bảo chốt dịch vụ khách sạn, nhà hàng và vận chuyển với nhà cung cấp.</li>
+                        <li><strong>Ưu đãi cận ngày (30–37 ngày):</strong> Các đợt khởi hành còn trong khung <strong>30–37 ngày</strong> trước ngày đi được áp dụng tự động ưu đãi <strong>-10%</strong> trên giá vé người lớn.</li>
+                        <li><strong>Thanh toán xác nhận giữ chỗ:</strong> Quý khách thanh toán <strong>100% giá trị đơn đặt tour</strong> để hệ thống xác nhận giữ chỗ chính thức.</li>
+                        <li><strong>Chuyển khoản / Quét mã VietQR:</strong> Hệ thống tự động đối soát giao dịch và xác nhận đơn đặt tour thành công sau 3–5 giây.</li>
+                        <li><strong>Thanh toán tiền mặt tại văn phòng:</strong> Đơn hàng ở trạng thái <em>Chờ thanh toán</em> cho đến khi nhân viên xác nhận thu tiền (hoặc Quý khách có thể chuyển sang quét mã VietQR bất cứ lúc nào trong mục <em>Đơn đặt tour của tôi</em>).</li>
+                        <li><strong>Tour thiết kế riêng:</strong> Sau khi nhân viên văn phòng gửi báo giá chi tiết và Quý khách đồng ý xác nhận, tiến hành thanh toán theo giá trị báo giá đã chốt để kích hoạt lịch trình.</li>
+                    </ul>
+                </div>
+
+                <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', marginTop: '28px', marginBottom: '12px' }}>
+                    2. Chính Sách Hủy Tour & Hoàn Tiền
+                </h3>
+                <div style={{ background: '#f8fafc', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', marginBottom: '22px' }}>
+                    <ul style={{ margin: 0, paddingLeft: '20px', lineHeight: '1.85', color: '#334155', fontSize: '14.5px' }}>
+                        <li><strong>Đơn chưa thanh toán:</strong> Hỗ trợ hủy trực tiếp trên hệ thống ngay lập tức, <strong>miễn phí 100%</strong>.</li>
+                        <li><strong>Hủy trước ≥ 30 ngày:</strong> Phí hủy <strong>0%</strong> — Hoàn lại <strong>100%</strong> số tiền đã thanh toán.</li>
+                        <li><strong>Hủy từ 15 – 29 ngày trước khởi hành:</strong> Phí hủy <strong>30%</strong> — Hoàn lại <strong>70%</strong>.</li>
+                        <li><strong>Hủy từ 7 – 14 ngày trước khởi hành:</strong> Phí hủy <strong>50%</strong> — Hoàn lại <strong>50%</strong>.</li>
+                        <li><strong>Hủy từ 3 – 6 ngày trước khởi hành:</strong> Phí hủy <strong>75%</strong> — Hoàn lại <strong>25%</strong>.</li>
+                        <li><strong>Hủy dưới 3 ngày (&lt; 72 giờ):</strong> Phí hủy <strong>100%</strong> — Không hoàn tiền.</li>
+                        <li><strong>Trường hợp hủy từ phía TravelVN (thiếu khách tại mốc T-30):</strong> Hoàn lại <strong>100%</strong> chi phí đã thanh toán cho Quý khách.</li>
+                    </ul>
+                </div>
+
+                <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', marginTop: '28px', marginBottom: '12px' }}>
+                    3. Chính Sách Đổi Lịch Khởi Hành
+                </h3>
+                <div style={{ background: '#f8fafc', borderRadius: '16px', padding: '20px', border: '1px solid #e2e8f0', marginBottom: '22px' }}>
+                    <ul style={{ margin: 0, paddingLeft: '20px', lineHeight: '1.85', color: '#334155', fontSize: '14.5px' }}>
+                        <li><strong>Đổi lịch trước ≥ 30 ngày:</strong> <strong>Miễn phí 100%</strong> — Hệ thống tự động chuyển sang đợt khởi hành mới ngay lập tức.</li>
+                        <li><strong>Đổi lịch từ 15 – 29 ngày trước khởi hành:</strong> Phí đổi lịch <strong>15%</strong>.</li>
+                        <li><strong>Đổi lịch từ 7 – 14 ngày trước khởi hành:</strong> Phí đổi lịch <strong>30%</strong>.</li>
+                        <li><strong>Đổi lịch từ 3 – 6 ngày trước khởi hành:</strong> Phí đổi lịch <strong>45%</strong>.</li>
+                        <li><strong>Dưới 3 ngày (&lt; 72 giờ):</strong> Không hỗ trợ đổi lịch (<strong>100%</strong>).</li>
                     </ul>
                 </div>
             </div>

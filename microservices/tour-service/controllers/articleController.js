@@ -80,6 +80,24 @@ const SEED_COMPANY_ARTICLES = [
     tour_link: '/home',
     tour_btn_text: 'Về Trang Chủ',
     content_html: ''
+  },
+  {
+    slug: 'central-vietnam-cuisine',
+    badge: '🍲 ĐẶC SẢN MIỀN TRUNG',
+    category: 'Ẩm thực & Văn hóa',
+    category_slug: 'culture',
+    title: 'Tinh Hoa Ẩm Thực Miền Trung: Từ Bún Bò Huế, Cao Lầu Hội An Đến Mì Quảng Đậm Đà',
+    subtitle: 'Hành trình khám phá hương vị cay nồng, mặn mà và nét văn hóa ẩm thực cung đình – phố Hội đặc sắc.',
+    read_time: '5 phút đọc',
+    updated_label: 'Cập nhật: Tháng 12/2026',
+    author: 'Minh Thư',
+    author_role: 'Chuyên gia Văn hóa & Ẩm thực',
+    hero_image: 'https://images.unsplash.com/photo-1555126634-323283e090fa?q=80&w=1200',
+    featured: 0,
+    summary: 'Khám phá những món ngon trứ danh dải đất miền Trung: Bún bò Huế chuẩn vị cố đô, Cao lầu Hội An sợi vàng dai giòn và Mì Quảng tôm thịt.',
+    tour_link: '/tours?search=Đà Nẵng',
+    tour_btn_text: 'Khám phá Tour Miền Trung',
+    content_html: ''
   }
 ];
 

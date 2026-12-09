@@ -245,7 +245,7 @@ const ArticlesPage = () => {
                     >
                         <div style={{ height: '360px', overflow: 'hidden', position: 'relative' }}>
                             <img 
-                                src={featuredArticle.heroImage} 
+                                src={getImageUrl(featuredArticle.heroImage || featuredArticle.hero_image)} 
                                 alt={featuredArticle.title}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                             />
