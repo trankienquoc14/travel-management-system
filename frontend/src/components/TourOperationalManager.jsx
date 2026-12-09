@@ -1072,7 +1072,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                 }
             }
         } catch (e) { 
-            alert("Lỗi khi lưu lịch trình khởi hành!"); 
+            alert(e?.response?.data?.message || "Lỗi khi lưu lịch trình khởi hành!"); 
         } finally { 
             setLoading(false); 
         }

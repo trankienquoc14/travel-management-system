@@ -398,9 +398,9 @@ exports.saveTourOperationalSchedule = async (req, res) => {
     if (targetTourId) {
       await sequelize.query(`
         UPDATE tours 
-        SET tour_name=?, destination=?, duration_days=?, base_price=?, base_cost=?, markup_percent=?, description=?, image_url=?, status=? 
+        SET tour_name=?, destination=?, duration_days=COALESCE(?, duration_days), base_price=?, base_cost=?, markup_percent=?, description=?, image_url=?, status=? 
         WHERE tour_id=?
-      `, { replacements: [tour_name, destination, duration_days, base_price, base_cost, markup_percent, description, finalImageUrl, status, targetTourId], transaction });
+      `, { replacements: [tour_name || '', destination || '', duration_days ?? null, base_price ?? 0, base_cost ?? 0, markup_percent ?? 20, description ?? null, finalImageUrl, status || 'Active', targetTourId], transaction });
     } else {
       const [insertResult] = await sequelize.query(`
         INSERT INTO tours (tour_name, destination, duration_days, base_price, base_cost, markup_percent, description, image_url, status, created_by)
@@ -522,7 +522,7 @@ exports.saveTourOperationalSchedule = async (req, res) => {
               const newDepDate = dep.departure_date ? String(dep.departure_date).substring(0, 10) : '';
               const newRetDate = dep.return_date ? String(dep.return_date).substring(0, 10) : '';
               const isOldPast = oldRetStr ? oldRetStr < todayStr : false;
-              const isOldClosed = oldDep.status === 'Closed' || oldDep.status === 'Completed' || isOldPast;
+              const isOldClosed = (!isCustomTour && oldDep.status === 'Closed') || oldDep.status === 'Completed' || isOldPast;
 
               if (isOldClosed) {
                 const oldGuide = oldDep.guide_id ? Number(oldDep.guide_id) : null;
