@@ -31,7 +31,7 @@ Mục tiêu của bạn là tiếp nhận, phân tích và giải đáp thắc m
 CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
 1. PHÂN TÍCH Ý ĐỊNH & GỌI CÔNG CỤ (FUNCTION CALLING) TRUY VẤN DỮ LIỆU:
    - Khi khách hàng hỏi về: danh sách tour, tour theo địa điểm, ngân sách, số ngày, khoảng cách, vùng miền -> BẮT BUỘC gọi công cụ searchTours.
-   - KHI KHÁCH HỎI TOUR ĐANG GIẢM GIÁ / ƯU ĐÃI / KHUYẾN MÃI -> BẮT BUỘC gọi searchTours với tham số onlyPromo: true. Hệ thống có chính sách tự động giảm 10% cho các tour có đợt khởi hành mở bán còn chỗ cách hôm nay 30 - 45 ngày (hiển thị rõ giá gốc, giá sau giảm 10% và ngày khởi hành ưu đãi). Nếu hiện tại không có đợt nào trong khung 30 - 45 ngày, giải thích rõ quy tắc ưu đãi -10% này và gợi ý các tour giá tốt nhất.
+   - KHI KHÁCH HỎI TOUR ĐANG GIẢM GIÁ / ƯU ĐÃI / KHUYẾN MÃI -> BẮT BUỘC gọi searchTours với tham số onlyPromo: true. Hệ thống có chính sách tự động giảm 10% cho các tour có đợt khởi hành mở bán còn chỗ cách hôm nay 30 - 37 ngày (hiển thị rõ giá gốc, giá sau giảm 10% và ngày khởi hành ưu đãi). Nếu hiện tại không có đợt nào trong khung 30 - 37 ngày, giải thích rõ quy tắc ưu đãi -10% này và gợi ý các tour giá tốt nhất.
    - TRÍCH XUẤT NGÂN SÁCH (RẤT QUAN TRỌNG):
      * Khi khách nêu ngân sách (ví dụ: "ngân sách 5 triệu", "dưới 4tr", "tầm 3 củ", "không quá 6.000.000đ", "5000k"): BẮT BUỘC quy đổi ra số nguyên VNĐ (5.000.000 -> maxPrice: 5000000) và truyền vào tham số maxPrice của searchTours.
      * TUYỆT ĐỐI KHÔNG đề xuất tour có giá bán vượt quá ngân sách khách yêu cầu mà coi như phù hợp. Nếu không có tour nào thỏa mãn mức giá đó, phải giải thích rõ ràng và gợi ý các tour có giá thấp nhất hiện tại hoặc hướng dẫn khách đặt tour riêng (/build-tour).
@@ -160,6 +160,11 @@ function buildConversationContents(question, conversationHistory = [], ragChunks
   return contents;
 }
 
+function buildRuntimeSystemInstruction() {
+  const vnTodayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  return `${SYSTEM_INSTRUCTION}\n\n[THỜI GIAN HIỆN TẠI]: Hôm nay là ${vnTodayStr} (múi giờ Việt Nam). Mọi quy đổi ngày khởi hành ("cuối tuần", "19/12", "sau 15 ngày nữa", "đầu tháng sau"...) PHẢI tính theo mốc ngày hôm nay (${vnTodayStr}); nếu khách chỉ ghi ngày/tháng (DD/MM) thì hiểu là năm phù hợp gần nhất từ ${vnTodayStr} trở đi, tuyệt đối không tự ý gán năm quá khứ.`;
+}
+
 function getUpcomingValidWeekendDates(minDaysAhead = 10) {
   const vnTodayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
   const [y, m, d] = vnTodayStr.split('-').map(Number);
@@ -172,8 +177,9 @@ function getUpcomingValidWeekendDates(minDaysAhead = 10) {
     const dow = dt.getUTCDay();
     const dd = String(dt.getUTCDate()).padStart(2, '0');
     const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-    if (dow === 6 && !sat) sat = `Thứ Bảy ${dd}/${mm}`;
-    if (dow === 0 && !sun) sun = `Chủ nhật ${dd}/${mm}`;
+    const yyyy = dt.getUTCFullYear();
+    if (dow === 6 && !sat) sat = `Thứ Bảy ${dd}/${mm}/${yyyy}`;
+    if (dow === 0 && !sun) sun = `Chủ nhật ${dd}/${mm}/${yyyy}`;
     if (sat && sun) break;
   }
   return [sat || 'Cuối tuần sau nữa', sun || 'Khởi hành sau 15 ngày'];
@@ -1226,7 +1232,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           model: DEFAULT_MODEL,
           contents,
           config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
+            systemInstruction: buildRuntimeSystemInstruction(),
             temperature: 0.55,
             tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }]
           }
@@ -1324,7 +1330,7 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
         model: DEFAULT_MODEL,
         contents,
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
+          systemInstruction: buildRuntimeSystemInstruction(),
           temperature: 0.3,
           tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }]
         }
