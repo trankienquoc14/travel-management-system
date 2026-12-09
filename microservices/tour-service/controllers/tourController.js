@@ -917,19 +917,64 @@ exports.saveFixedTourDesign = async (req, res) => {
 // 1. LĂ¡ÂºÂ¥y danh sÄ‚Â¡ch tĂ¡ÂºÂ¥t cĂ¡ÂºÂ£ cÄ‚Â¡c Tour cĂ¡Â»â€˜ Ă„â€˜Ă¡Â»â€¹nh (Cho mÄ‚Â n hÄ‚Â¬nh chÄ‚Â­nh)
 exports.getAllFixedTours = async (req, res) => {
     try {
-        const [tours] = await sequelize.query(`
+        const [rawTours] = await sequelize.query(`
             SELECT t.tour_id, t.tour_name, t.destination, t.duration_days, t.status, t.base_price, t.image_url, t.markup_percent, t.base_cost, t.design_data, t.is_custom,
                    GROUP_CONCAT(d.departure_date ORDER BY d.departure_date ASC) as departure_dates,
+                   MIN(d.departure_id) as primary_departure_id,
+                   MIN(d.departure_date) as primary_departure_date,
+                   MIN(d.return_date) as primary_return_date,
+                   MAX(d.guide_id) as primary_guide_id,
+                   MAX(d.driver_id) as primary_driver_id,
+                   MAX(d.status) as primary_departure_status,
                    EXISTS (
                        SELECT 1 FROM departures d2
                        JOIN bookings b2 ON b2.departure_id = d2.departure_id
                        WHERE d2.tour_id = t.tour_id AND b2.payment_status = 'Paid' AND b2.booking_status != 'Cancelled'
-                   ) as custom_is_paid
+                   ) as custom_is_paid,
+                   (
+                       SELECT r2.requirements
+                       FROM departures d2
+                       JOIN bookings b2 ON b2.departure_id = d2.departure_id
+                       JOIN custom_tour_quotes q2 ON b2.quote_id = q2.quote_id
+                       JOIN custom_tour_requests r2 ON q2.request_id = r2.request_id
+                       WHERE d2.tour_id = t.tour_id
+                       ORDER BY b2.booking_id DESC
+                       LIMIT 1
+                   ) as custom_requirements
             FROM tours t
             LEFT JOIN departures d ON t.tour_id = d.tour_id AND d.status != 'Completed'
             GROUP BY t.tour_id
             ORDER BY t.tour_id DESC
         `);
+
+        const tours = rawTours.map(t => {
+            const { custom_requirements, ...cleanTour } = t;
+            const isCustom = Boolean(t.is_custom === 1 || t.is_custom === true);
+            let computedDuration = t.duration_days;
+            if ((!computedDuration || Number(computedDuration) <= 0) && isCustom) {
+                if (t.primary_departure_date && t.primary_return_date) {
+                    const d1 = new Date(String(t.primary_departure_date).split('T')[0] + 'T00:00:00');
+                    const d2 = new Date(String(t.primary_return_date).split('T')[0] + 'T00:00:00');
+                    const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+                    if (!Number.isNaN(diff) && diff > 0) computedDuration = diff;
+                }
+                if (!computedDuration && t.design_data) {
+                    try {
+                        const parsed = typeof t.design_data === 'string' ? JSON.parse(t.design_data) : t.design_data;
+                        const len = (parsed?.days || parsed?.itinerary || []).length;
+                        if (len > 0) computedDuration = len;
+                    } catch {}
+                }
+            }
+            return {
+                ...cleanTour,
+                duration_days: computedDuration || t.duration_days,
+                custom_is_paid: Boolean(Number(t.custom_is_paid)),
+                custom_needs_guide: isCustom ? doesCustomTourNeedGuide(t.design_data, custom_requirements) : true,
+                tour_is_flight: isCustom ? isTourFlightOnly(t.design_data) : false
+            };
+        });
+
         toursListCache = { data: tours, expiresAt: Date.now() + 30 * 1000 };
     res.status(200).json({ success: true, data: tours });
     } catch (error) {
