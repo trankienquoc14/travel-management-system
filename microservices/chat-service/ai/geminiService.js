@@ -191,11 +191,52 @@ function getUpcomingValidWeekendDates(minDaysAhead = 10) {
   return [sat || 'Cuối tuần sau nữa', sun || 'Khởi hành sau 15 ngày'];
 }
 
-function buildCustomTourQuickReplies(draftResult) {
+function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHistory = []) {
+  const nextArgs = { ...(args || {}) };
+  if (!nextArgs.pickup_location || !String(nextArgs.pickup_location).trim()) {
+    const userTexts = [
+      ...(Array.isArray(conversationHistory) ? conversationHistory : [])
+        .filter((m) => m && m.role !== 'assistant' && m.role !== 'model')
+        .map((m) => String(m.text || m.content || '')),
+      String(question || '')
+    ];
+    for (let i = userTexts.length - 1; i >= 0; i--) {
+      const txt = userTexts[i].trim();
+      const match = txt.match(/(?:đón tại|xuất phát từ|khởi hành từ|điểm đón(?:\s*là|\s*ở)?|đón ở)\s*[:\-]?\s*([^,.!?\n;]+)/i);
+      if (match && match[1]) {
+        nextArgs.pickup_location = match[1].trim();
+        break;
+      }
+      const normTxt = normalizeVi(txt);
+      if (/^(tp\.?\s*hcm|ho chi minh|sai gon|ha noi|da nang|can tho)$/.test(normTxt)) {
+        nextArgs.pickup_location = txt;
+        break;
+      }
+    }
+  }
+  return nextArgs;
+}
+
+function buildCustomTourQuickReplies(draftResult, replyText = '') {
   if (!draftResult || !draftResult.isCustomTourDraft) return null;
   const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
   if (missing.length === 0) {
     return ['Khách sạn 4 sao', 'Xe Limousine riêng', 'Thêm hướng dẫn viên riêng'];
+  }
+
+  const normReply = normalizeVi(replyText);
+  if (/(ngay nao|ngay khoi hanh|ngay di|khi nao|du kien khoi hanh)/.test(normReply)) {
+    const [satLabel, sunLabel] = getUpcomingValidWeekendDates(10);
+    return [satLabel, sunLabel, 'Khởi hành sau 15 ngày nữa', 'Đầu tháng sau'];
+  }
+  if (/(ngan sach|muc chi phi|muc gia|bao nhieu moi khach|bao nhieu cho moi|kinh phi)/.test(normReply)) {
+    return ['Ngân sách 5 triệu/khách', 'Ngân sách 7 triệu/khách', 'Ngân sách 10 triệu/khách'];
+  }
+  if (/(diem don|don tai dau|xuat phat tu dau|don khach o dau|don o dau)/.test(normReply)) {
+    return ['Đón tại TP.HCM', 'Đón tại Hà Nội', 'Đón tại Đà Nẵng', 'Đón tại Cần Thơ'];
+  }
+  if (/(diem den|tinh\/thanh pho nao|di dau)/.test(normReply)) {
+    return ['Đi Phú Quốc 4N3Đ', 'Đi Đà Lạt 3N2Đ', 'Đi Nha Trang 3N2Đ', 'Đi Sapa 3N2Đ'];
   }
 
   const firstMissing = missing[0];
@@ -215,8 +256,8 @@ function buildCustomTourQuickReplies(draftResult) {
   return ['Đón tại TP.HCM', 'Khởi hành sau 15 ngày nữa', 'Ngân sách 5 triệu/khách'];
 }
 
-function buildSuggestions(question, toolsUsed = [], handoffSuggested = false, draftResult = null) {
-  const draftReplies = buildCustomTourQuickReplies(draftResult);
+function buildSuggestions(question, toolsUsed = [], handoffSuggested = false, draftResult = null, replyText = '') {
+  const draftReplies = buildCustomTourQuickReplies(draftResult, replyText);
   if (draftReplies) {
     return draftReplies;
   }
@@ -1255,7 +1296,10 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           const responseParts = [];
           for (const call of fnCalls) {
             toolsUsed.push(call.name);
-            const result = await executeErpTool(pool, call.name, call.args || {}, { authUser });
+            const toolArgs = call.name === 'prepareCustomTourDraft'
+              ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory)
+              : (call.args || {});
+            const result = await executeErpTool(pool, call.name, toolArgs, { authUser });
             toolResults.push(result);
             responseParts.push({
               functionResponse: {
@@ -1280,7 +1324,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
         const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
         return {
           reply: text,
-          suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult),
+          suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult, text),
           toolsUsed,
           mode: 'gemini',
           handoffSuggested: handoff,
@@ -1369,7 +1413,10 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
         const responseParts = [];
         for (const call of roundFunctionCalls) {
           toolsUsed.push(call.name);
-          const result = await executeErpTool(pool, call.name, call.args || {}, { authUser });
+          const toolArgs = call.name === 'prepareCustomTourDraft'
+            ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory)
+            : (call.args || {});
+          const result = await executeErpTool(pool, call.name, toolArgs, { authUser });
           toolResults.push(result);
           responseParts.push({
             functionResponse: {
@@ -1395,7 +1442,7 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
       const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
       return {
         reply: finalText,
-        suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult),
+        suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult, finalText),
         toolsUsed,
         mode: 'gemini_stream',
         handoffSuggested: handoff,
