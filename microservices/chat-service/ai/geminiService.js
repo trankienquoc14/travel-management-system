@@ -157,7 +157,54 @@ function buildConversationContents(question, conversationHistory = [], ragChunks
   return contents;
 }
 
-function buildSuggestions(question, toolsUsed = [], handoffSuggested = false) {
+function getUpcomingValidWeekendDates(minDaysAhead = 10) {
+  const vnTodayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const [y, m, d] = vnTodayStr.split('-').map(Number);
+  const baseUtc = new Date(Date.UTC(y, m - 1, d));
+  let sat = null;
+  let sun = null;
+  for (let offset = minDaysAhead; offset <= minDaysAhead + 14; offset++) {
+    const dt = new Date(baseUtc.getTime());
+    dt.setUTCDate(dt.getUTCDate() + offset);
+    const dow = dt.getUTCDay();
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    if (dow === 6 && !sat) sat = `Thứ Bảy ${dd}/${mm}`;
+    if (dow === 0 && !sun) sun = `Chủ nhật ${dd}/${mm}`;
+    if (sat && sun) break;
+  }
+  return [sat || 'Cuối tuần sau nữa', sun || 'Khởi hành sau 15 ngày'];
+}
+
+function buildCustomTourQuickReplies(draftResult) {
+  if (!draftResult || !draftResult.isCustomTourDraft) return null;
+  const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
+  if (missing.length === 0) {
+    return ['Khách sạn 4 sao', 'Xe Limousine riêng', 'Thêm hướng dẫn viên riêng'];
+  }
+
+  const firstMissing = missing[0];
+  if (firstMissing.includes('Điểm đến')) {
+    return ['Đi Phú Quốc 4N3Đ', 'Đi Đà Lạt 3N2Đ', 'Đi Nha Trang 3N2Đ', 'Đi Sapa 3N2Đ'];
+  }
+  if (firstMissing.includes('Điểm đón')) {
+    return ['Đón tại TP.HCM', 'Đón tại Hà Nội', 'Đón tại Đà Nẵng', 'Đón tại Cần Thơ'];
+  }
+  if (firstMissing.includes('Ngày khởi hành')) {
+    const [satLabel, sunLabel] = getUpcomingValidWeekendDates(10);
+    return [satLabel, sunLabel, 'Khởi hành sau 15 ngày nữa', 'Đầu tháng sau'];
+  }
+  if (firstMissing.includes('Ngân sách')) {
+    return ['Ngân sách 5 triệu/khách', 'Ngân sách 7 triệu/khách', 'Ngân sách 10 triệu/khách'];
+  }
+  return ['Đón tại TP.HCM', 'Khởi hành sau 15 ngày nữa', 'Ngân sách 5 triệu/khách'];
+}
+
+function buildSuggestions(question, toolsUsed = [], handoffSuggested = false, draftResult = null) {
+  const draftReplies = buildCustomTourQuickReplies(draftResult);
+  if (draftReplies) {
+    return draftReplies;
+  }
   if (handoffSuggested) {
     return ['Liên hệ nhân viên', 'Thiết kế tour riêng', 'Xem tất cả tour'];
   }
@@ -1218,7 +1265,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
         const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
         return {
           reply: text,
-          suggestions: buildSuggestions(question, toolsUsed, handoff),
+          suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult),
           toolsUsed,
           mode: 'gemini',
           handoffSuggested: handoff,
@@ -1333,7 +1380,7 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
       const draftResult = [...toolResults].reverse().find((r) => r && r.isCustomTourDraft);
       return {
         reply: finalText,
-        suggestions: buildSuggestions(question, toolsUsed, handoff),
+        suggestions: buildSuggestions(question, toolsUsed, handoff, draftResult),
         toolsUsed,
         mode: 'gemini_stream',
         handoffSuggested: handoff,
@@ -2725,5 +2772,6 @@ module.exports = {
   isUsableGeminiKey,
   copilotTourDesign,
   probeGeminiHealth,
-  parseCustomTourDraftFromText
+  parseCustomTourDraftFromText,
+  buildSuggestions
 };
