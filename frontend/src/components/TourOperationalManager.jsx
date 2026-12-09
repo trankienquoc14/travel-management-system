@@ -1037,8 +1037,9 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                     trName.includes('hàng không') ||
                     trId === 1 || trId === 2
                 );
+                const needsDriver = selectedTour?.custom_needs_driver !== undefined ? Boolean(selectedTour.custom_needs_driver) : !isFlight;
                 const firstDep = departuresToSave[0];
-                const staffReadyForCustom = isCustomTour && firstDep && (isFlight || Boolean(firstDep.driver_id)) && (!needsGuide || Boolean(firstDep.guide_id));
+                const staffReadyForCustom = isCustomTour && firstDep && (!needsDriver || Boolean(firstDep.driver_id)) && (!needsGuide || Boolean(firstDep.guide_id));
 
                 await fetchGuideSchedules();
                 await fetchDriverSchedules();
@@ -1266,7 +1267,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             (retDateStr && retDateStr < todayStr) ||
             (depDateStr && depDateStr < todayStr)
         );
-        const needsDriver = !t.tour_is_flight;
+        const needsDriver = t.custom_needs_driver !== undefined ? Boolean(t.custom_needs_driver) : !t.tour_is_flight;
         const needsGuide = t.custom_needs_guide !== false && t.custom_needs_guide !== 0;
         const hasDriver = Boolean(t.primary_driver_id);
         const hasGuide = Boolean(t.primary_guide_id);
@@ -1958,9 +1959,9 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
 
                                                                                     {/* PHÂN CÔNG TÀI XẾ & BIỂN SỐ XE & HDV & TRẠNG THÁI */}
                                                                                     <div style={{ flex: '1', display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                                                                                        {isFlight ? (
+                                                                                        {(isFlight || (isCustomTourItem && selectedTour?.custom_needs_driver === false)) ? (
                                                                                             <>
-                                                                                                {/* Phương tiện Máy bay */}
+                                                                                                {/* Phương tiện Máy bay / Khách tự túc */}
                                                                                                 <div 
                                                                                                     title={vehicleNameToDisplay}
                                                                                                     style={{ 
@@ -1977,7 +1978,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                                                         whiteSpace: 'nowrap'
                                                                                                     }}
                                                                                                 >
-                                                                                                    ✈️ {vehicleNameToDisplay}
+                                                                                                    {isFlight ? `✈️ ${vehicleNameToDisplay}` : '🚘 Khách tự túc phương tiện'}
                                                                                                 </div>
 
                                                                                                 {/* Badge Không phân công Tài xế & Xe */}
@@ -2016,7 +2017,34 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                                                     ))}
                                                                                                 </select>
 
-                                                                                                {/* Select Biển số xe cụ thể + ghi chú loại xe thiết kế */}
+                                                                                                {/* Tour Thiết Kế Riêng: Chỉ hiển thị cố định phương tiện đã chốt với khách, không cho chọn/đổi xe */}
+                                                                                                {isCustomTourItem ? (
+                                                                                                    <div
+                                                                                                        title={formatVehicleDisplayName(selectedTransportObj) || vehicleNameToDisplay}
+                                                                                                        style={{
+                                                                                                            flex: '1 1 210px',
+                                                                                                            minWidth: '185px',
+                                                                                                            padding: '8px 12px',
+                                                                                                            border: '1px solid #bae6fd',
+                                                                                                            background: '#f0f9ff',
+                                                                                                            borderRadius: '8px',
+                                                                                                            color: '#0369a1',
+                                                                                                            fontSize: '12px',
+                                                                                                            fontWeight: '700',
+                                                                                                            display: 'flex',
+                                                                                                            alignItems: 'center',
+                                                                                                            gap: '6px',
+                                                                                                            whiteSpace: 'nowrap',
+                                                                                                            overflow: 'hidden',
+                                                                                                            textOverflow: 'ellipsis'
+                                                                                                        }}
+                                                                                                    >
+                                                                                                        <span>🚘 Xe đã chốt:</span>
+                                                                                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                                                            {formatVehicleDisplayName(selectedTransportObj) || vehicleNameToDisplay}
+                                                                                                        </span>
+                                                                                                    </div>
+                                                                                                ) : (
                                                                                                 <div style={{ flex: '1 1 210px', minWidth: '185px', display: 'flex', flexDirection: 'column' }}>
                                                                                                     <select 
                                                                                                         value={dep.vehicle_number || ''} 
@@ -2046,6 +2074,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                                                         Thiết kế: {formatVehicleDisplayName(selectedTransportObj) || vehicleNameToDisplay}
                                                                                                     </div>
                                                                                                 </div>
+                                                                                                )}
                                                                                             </>
                                                                                         )}
 

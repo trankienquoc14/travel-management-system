@@ -55,8 +55,44 @@ const doesCustomTourNeedGuide = (designData, requestRequirements) => {
     return true;
 };
 
+/**
+ * Xác định tour riêng có phải khách tự túc phương tiện hay không.
+ */
+const isTourSelfTransport = (designData, requestRequirements) => {
+    const parsedDesign = parseJsonSafe(designData);
+    const parsedReq = parseJsonSafe(requestRequirements);
+
+    const proposedTransport = parsedDesign?.proposedServices?.transport;
+    if (proposedTransport && typeof proposedTransport === 'object') {
+        if (proposedTransport.isSelfArranged === true) return true;
+        if (typeof proposedTransport.name === 'string' && proposedTransport.name.toLowerCase().includes('tự túc')) {
+            return true;
+        }
+    }
+
+    const tourTransport = parsedDesign?.costConfig?.selectedTransport || parsedDesign?.selectedTransport || null;
+    const tName = (tourTransport?.service_name || tourTransport?.name || '').toLowerCase();
+    if (tName.includes('tự túc')) return true;
+
+    if (typeof parsedReq?.transport === 'string' && parsedReq.transport.toLowerCase().includes('tự túc')) {
+        return true;
+    }
+    return false;
+};
+
+/**
+ * Xác định tour thiết kế riêng có cần điều phối Tài xế hay không.
+ */
+const doesCustomTourNeedDriver = (designData, requestRequirements) => {
+    if (isTourFlightOnly(designData)) return false;
+    if (isTourSelfTransport(designData, requestRequirements)) return false;
+    return true;
+};
+
 module.exports = {
     parseJsonSafe,
     isTourFlightOnly,
+    isTourSelfTransport,
+    doesCustomTourNeedDriver,
     doesCustomTourNeedGuide
 };

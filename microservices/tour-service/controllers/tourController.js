@@ -1,6 +1,6 @@
 const { calculateDepartureCrossBooking } = require('../utils/roomCalculator');
 const { sendTourCancellationEmail } = require('../utils/emailService');
-const { isTourFlightOnly, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
+const { isTourFlightOnly, doesCustomTourNeedDriver, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
 const sequelize = require('../config/database');
 const Tour = require('../models/Tour');
 const jwt = require('jsonwebtoken');
@@ -352,6 +352,7 @@ exports.getTourOperationalDetail = async (req, res) => {
     const [departures] = await sequelize.query(`SELECT * FROM departures WHERE tour_id = ? ORDER BY departure_date ASC`, { replacements: [id] });
 
     let customNeedsGuide = true;
+    let customNeedsDriver = true;
     if (tour.is_custom === 1 || tour.is_custom === true) {
       const [reqRows] = await sequelize.query(`
         SELECT r.requirements
@@ -365,9 +366,10 @@ exports.getTourOperationalDetail = async (req, res) => {
       `, { replacements: [id] });
       const rawReq = reqRows.length > 0 ? reqRows[0].requirements : null;
       customNeedsGuide = doesCustomTourNeedGuide(tour.design_data, rawReq);
+      customNeedsDriver = doesCustomTourNeedDriver(tour.design_data, rawReq);
     }
 
-    res.status(200).json({ success: true, data: { ...tour, itineraryDays: days, departures, custom_needs_guide: customNeedsGuide } });
+    res.status(200).json({ success: true, data: { ...tour, itineraryDays: days, departures, custom_needs_guide: customNeedsGuide, custom_needs_driver: customNeedsDriver } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -966,12 +968,14 @@ exports.getAllFixedTours = async (req, res) => {
                     } catch {}
                 }
             }
+            const customNeedsDriver = isCustom ? doesCustomTourNeedDriver(t.design_data, custom_requirements) : true;
             return {
                 ...cleanTour,
                 duration_days: computedDuration || t.duration_days,
                 custom_is_paid: Boolean(Number(t.custom_is_paid)),
                 custom_needs_guide: isCustom ? doesCustomTourNeedGuide(t.design_data, custom_requirements) : true,
-                tour_is_flight: isCustom ? isTourFlightOnly(t.design_data) : false
+                custom_needs_driver: customNeedsDriver,
+                tour_is_flight: isCustom ? !customNeedsDriver : false
             };
         });
 
@@ -1378,6 +1382,7 @@ exports.getOperationalDepartures = async (req, res) => {
             }
 
             const { custom_requirements, ...cleanRow } = r;
+            const customNeedsDriver = r.is_custom ? doesCustomTourNeedDriver(r.design_data, custom_requirements) : !isTourFlightOnly(r.design_data);
             const tourIsFlight = isTourFlightOnly(r.design_data);
             const customNeedsGuide = r.is_custom ? doesCustomTourNeedGuide(r.design_data, custom_requirements) : true;
 
@@ -1391,6 +1396,7 @@ exports.getOperationalDepartures = async (req, res) => {
                 total_required_rooms: total_required_rooms,
                 custom_is_paid: Boolean(Number(r.custom_is_paid)),
                 custom_needs_guide: customNeedsGuide,
+                custom_needs_driver: customNeedsDriver,
                 tour_is_flight: tourIsFlight
             };
         }));
