@@ -471,6 +471,8 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
     const [baseCost, setBaseCost] = useState(0);
     const [basePrice, setBasePrice] = useState(0);
     const [activeTourTab, setActiveTourTab] = useState('fixed'); // 'fixed' | 'custom'
+    const [customSearchTerm, setCustomSearchTerm] = useState('');
+    const [customStaffFilter, setCustomStaffFilter] = useState('all'); // 'all' | 'needs_staff' | 'ready' | 'past'
     const [addDepartureModalMonth, setAddDepartureModalMonth] = useState(null);
     const [modalSearchTerm, setModalSearchTerm] = useState('');
     const [modalDestinationFilter, setModalDestinationFilter] = useState('all');
@@ -1177,10 +1179,105 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
         return 0;
     };
 
+    const formatShortDateVN = (dateVal) => {
+        if (!dateVal) return '';
+        const s = String(dateVal).split('T')[0];
+        const parts = s.split('-');
+        if (parts.length !== 3) return s;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    };
+
+    const getCustomTourMeta = (t) => {
+        const depDateStr = t.primary_departure_date ? String(t.primary_departure_date).split('T')[0] : '';
+        const retDateStr = t.primary_return_date ? String(t.primary_return_date).split('T')[0] : '';
+        const isPastOrDone = Boolean(
+            t.primary_departure_status === 'Completed' ||
+            (retDateStr && retDateStr < todayStr) ||
+            (depDateStr && depDateStr < todayStr)
+        );
+        const needsDriver = !t.tour_is_flight;
+        const needsGuide = t.custom_needs_guide !== false && t.custom_needs_guide !== 0;
+        const hasDriver = Boolean(t.primary_driver_id);
+        const hasGuide = Boolean(t.primary_guide_id);
+        const missing = [];
+        if (needsDriver && !hasDriver) missing.push('Tài xế');
+        if (needsGuide && !hasGuide) missing.push('HDV');
+        return {
+            depDateStr,
+            retDateStr,
+            isPastOrDone,
+            needsDriver,
+            needsGuide,
+            hasDriver,
+            hasGuide,
+            missing,
+            staffReady: missing.length === 0
+        };
+    };
+
+    const customPendingAssignCount = useMemo(() => {
+        return tours
+            .filter(t => t.is_custom === 1 || t.is_custom === true)
+            .filter(t => {
+                const meta = getCustomTourMeta(t);
+                return !meta.isPastOrDone && !meta.staffReady;
+            }).length;
+    }, [tours, todayStr]);
+
     // Xác định các tháng cần hiển thị
     const monthsToRender = selectedMonth === 'all' 
         ? Array.from({ length: 12 }, (_, i) => i + 1)
         : [Number(selectedMonth.split('-')[1])];
+
+    const customToursBase = useMemo(() => {
+        return tours
+            .filter(t => t.is_custom === 1 || t.is_custom === true)
+            .filter(t => selectedDestination === 'all' || (t.destination && t.destination.toLowerCase().includes(selectedDestination.toLowerCase())))
+            .filter(t => {
+                if (!customSearchTerm.trim()) return true;
+                const q = customSearchTerm.trim().toLowerCase();
+                return (t.tour_name && t.tour_name.toLowerCase().includes(q)) ||
+                    (t.destination && t.destination.toLowerCase().includes(q));
+            });
+    }, [tours, selectedDestination, customSearchTerm]);
+
+    const customFilterCounts = useMemo(() => {
+        let needs_staff = 0;
+        let ready = 0;
+        let past = 0;
+        customToursBase.forEach(t => {
+            const meta = getCustomTourMeta(t);
+            if (meta.isPastOrDone) past++;
+            else if (!meta.staffReady) needs_staff++;
+            else ready++;
+        });
+        return { all: customToursBase.length, needs_staff, ready, past };
+    }, [customToursBase, todayStr]);
+
+    const customToursList = useMemo(() => {
+        return customToursBase
+            .filter(t => {
+                if (customStaffFilter === 'all') return true;
+                const meta = getCustomTourMeta(t);
+                if (customStaffFilter === 'past') return meta.isPastOrDone;
+                if (customStaffFilter === 'needs_staff') return !meta.isPastOrDone && !meta.staffReady;
+                if (customStaffFilter === 'ready') return !meta.isPastOrDone && meta.staffReady;
+                return true;
+            })
+            .sort((a, b) => {
+                const mA = getCustomTourMeta(a);
+                const mB = getCustomTourMeta(b);
+                const rankA = mA.isPastOrDone ? 2 : (!mA.staffReady ? 0 : 1);
+                const rankB = mB.isPastOrDone ? 2 : (!mB.staffReady ? 0 : 1);
+                if (rankA !== rankB) return rankA - rankB;
+                if (mA.depDateStr && mB.depDateStr) return mA.depDateStr.localeCompare(mB.depDateStr);
+                return Number(b.tour_id) - Number(a.tour_id);
+            });
+    }, [customToursBase, customStaffFilter, todayStr]);
+
+    const displayGroups = activeTourTab === 'custom'
+        ? [{ key: 'custom_all', m: null, toursInGroup: customToursList }]
+        : monthsToRender.map(m => ({ key: m, m, toursInGroup: getToursForMonth(m) }));
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', fontFamily: '"Outfit", "Inter", sans-serif', background: '#f5f7fa', overflowY: 'auto' }}>
@@ -1201,69 +1298,146 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                     </button>
                     <button 
                         onClick={() => { setActiveTourTab('custom'); setSelectedTour(null); }}
-                        style={{ padding: '10px 24px', background: activeTourTab === 'custom' ? '#fff' : 'transparent', color: activeTourTab === 'custom' ? '#0194f3' : '#475569', border: 'none', borderRadius: '10px', fontWeight: '700', fontSize: '15px', cursor: 'pointer', boxShadow: activeTourTab === 'custom' ? '0 2px 8px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s' }}
+                        style={{ padding: '10px 24px', background: activeTourTab === 'custom' ? '#fff' : 'transparent', color: activeTourTab === 'custom' ? '#0194f3' : '#475569', border: 'none', borderRadius: '10px', fontWeight: '700', fontSize: '15px', cursor: 'pointer', boxShadow: activeTourTab === 'custom' ? '0 2px 8px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
-                        Thiết Kế Riêng
+                        <span>Thiết Kế Riêng</span>
+                        {customPendingAssignCount > 0 && (
+                            <span style={{ background: '#f59e0b', color: '#fff', fontSize: '11px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px' }}>
+                                {customPendingAssignCount}
+                            </span>
+                        )}
                     </button>
                 </div>
 
-                {/* 2. THANH THỜI GIAN VẬN HÀNH 12 THÁNG TRONG NĂM */}
-                <MasterOperationalTimeline 
-                    guideSchedules={guideSchedules} 
-                    selectedMonth={selectedMonth} 
-                    setSelectedMonth={setSelectedMonth} 
-                    currentYear={currentYear}
-                    onYearChange={handleYearChange}
-                    tours={filteredTours}
-                    activeTourTab={activeTourTab}
-                    uniqueDestinations={uniqueDestinations}
-                    selectedDestination={selectedDestination}
-                    setSelectedDestination={setSelectedDestination}
-                />
+                {/* 2. THANH THỜI GIAN VẬN HÀNH (CHO TOUR CỐ ĐỊNH) HOẶC BỘ LỌC NHANH (CHO TOUR THIẾT KẾ RIÊNG) */}
+                {activeTourTab === 'custom' ? (
+                    <div style={{ background: '#ffffff', borderRadius: '20px', padding: '20px 24px', marginBottom: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.04)', border: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
+                            <div>
+                                <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <span>✨</span> DANH SÁCH TOUR THIẾT KẾ RIÊNG ĐÃ THANH TOÁN
+                                </h3>
+                                <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+                                    Hiển thị tất cả tour riêng đã thanh toán đủ (không giới hạn tháng/năm), ưu tiên tour chưa phân công nhân sự lên đầu.
+                                </p>
+                            </div>
+                            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                <input
+                                    type="text"
+                                    value={customSearchTerm}
+                                    onChange={(e) => setCustomSearchTerm(e.target.value)}
+                                    placeholder="🔍 Tìm tên tour, điểm đến..."
+                                    style={{ padding: '8px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#1e293b', minWidth: '220px', outline: 'none' }}
+                                />
+                                <select
+                                    value={selectedDestination}
+                                    onChange={(e) => { setSelectedDestination(e.target.value); setSelectedTour(null); }}
+                                    style={{ padding: '8px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', background: '#fff', color: '#0f172a', fontWeight: '700', fontSize: '13px', cursor: 'pointer', outline: 'none' }}
+                                >
+                                    <option value="all">Tất cả tỉnh thành</option>
+                                    {uniqueDestinations.map(dest => (
+                                        <option key={dest} value={dest}>{dest}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
 
-                {/* 3. KHU VỰC DANH SÁCH TOUR ĐƯỢC GẮN TRỰC TIẾP THEO TỪNG THÁNG */}
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {[
+                                { id: 'all', label: `Tất cả (${customFilterCounts.all})`, bg: '#0284c7' },
+                                { id: 'needs_staff', label: `⚠️ Cần phân công (${customFilterCounts.needs_staff})`, bg: '#d97706' },
+                                { id: 'ready', label: `✅ Đã phân công (${customFilterCounts.ready})`, bg: '#059669' },
+                                { id: 'past', label: `⚫ Đã qua / Hoàn tất (${customFilterCounts.past})`, bg: '#475569' }
+                            ].map(tab => {
+                                const isActive = customStaffFilter === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => { setCustomStaffFilter(tab.id); setSelectedTour(null); }}
+                                        style={{
+                                            padding: '7px 14px',
+                                            borderRadius: '10px',
+                                            border: isActive ? 'none' : '1px solid #e2e8f0',
+                                            background: isActive ? tab.bg : '#f8fafc',
+                                            color: isActive ? '#ffffff' : '#475569',
+                                            fontSize: '13px',
+                                            fontWeight: '700',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.15s'
+                                        }}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                ) : (
+                    <MasterOperationalTimeline 
+                        guideSchedules={guideSchedules} 
+                        selectedMonth={selectedMonth} 
+                        setSelectedMonth={setSelectedMonth} 
+                        currentYear={currentYear}
+                        onYearChange={handleYearChange}
+                        tours={filteredTours}
+                        activeTourTab={activeTourTab}
+                        uniqueDestinations={uniqueDestinations}
+                        selectedDestination={selectedDestination}
+                        setSelectedDestination={setSelectedDestination}
+                    />
+                )}
+
+                {/* 3. KHU VỰC DANH SÁCH TOUR */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    {monthsToRender.map(m => {
-                        const toursInMonth = getToursForMonth(m);
+                    {displayGroups.map(({ key: groupKey, m, toursInGroup: toursInMonth }) => {
                         const tourIdsInMonth = new Set(toursInMonth.map(t => t.tour_id));
                         
-                        // Đếm chính xác số đợt khởi hành thực tế của các tour trong tháng m
+                        // Đếm chính xác số đợt khởi hành thực tế của các tour trong nhóm/tháng
                         let monthSchedulesCount = 0;
-                        toursInMonth.forEach(t => {
-                            const tourIdNum = Number(t.tour_id);
-                            if (selectedTour && Number(selectedTour.tour_id) === tourIdNum) {
-                                monthSchedulesCount += (departures || []).filter(dep => 
-                                    checkDateMatchesMonthYear(dep.departure_date, m)
-                                ).length;
-                            } else {
-                                const fromGuide = (guideSchedules || []).filter(sch => 
-                                    Number(sch.tour_id) === tourIdNum && checkDateMatchesMonthYear(sch.departure_date, m)
-                                ).length;
-                                if (fromGuide > 0) {
-                                    monthSchedulesCount += fromGuide;
-                                } else if (t.departure_dates) {
-                                    monthSchedulesCount += String(t.departure_dates).split(',').filter(dStr => 
-                                        checkDateMatchesMonthYear(dStr.trim(), m)
+                        if (m === null) {
+                            monthSchedulesCount = toursInMonth.length;
+                        } else {
+                            toursInMonth.forEach(t => {
+                                const tourIdNum = Number(t.tour_id);
+                                if (selectedTour && Number(selectedTour.tour_id) === tourIdNum) {
+                                    monthSchedulesCount += (departures || []).filter(dep => 
+                                        checkDateMatchesMonthYear(dep.departure_date, m)
                                     ).length;
+                                } else {
+                                    const fromGuide = (guideSchedules || []).filter(sch => 
+                                        Number(sch.tour_id) === tourIdNum && checkDateMatchesMonthYear(sch.departure_date, m)
+                                    ).length;
+                                    if (fromGuide > 0) {
+                                        monthSchedulesCount += fromGuide;
+                                    } else if (t.departure_dates) {
+                                        monthSchedulesCount += String(t.departure_dates).split(',').filter(dStr => 
+                                            checkDateMatchesMonthYear(dStr.trim(), m)
+                                        ).length;
+                                    }
                                 }
-                            }
-                        });
+                            });
+                        }
                         
-                        // Nếu đang chọn "Tất cả" và tháng này không có tour thì bỏ qua cho gọn giao diện
-                        if (selectedMonth === 'all' && toursInMonth.length === 0) return null;
+                        // Nếu đang chọn "Tất cả" (Tour Cố Định) và tháng này không có tour thì bỏ qua cho gọn giao diện
+                        if (m !== null && selectedMonth === 'all' && toursInMonth.length === 0) return null;
 
                         return (
-                            <div key={m} style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #cbd5e1', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+                            <div key={groupKey} style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #cbd5e1', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
                                 
-                                {/* HEADER KHU VỰC THÁNG M */}
+                                {/* HEADER KHU VỰC */}
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '2px solid #f1f5f9', paddingBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
                                     <h3 style={{ margin: 0, fontSize: '19px', color: '#1e3a8a', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span>📅</span> THÁNG {m} / {currentYear}
+                                        {m === null ? (
+                                            <><span>✨</span> TẤT CẢ TOUR THIẾT KẾ RIÊNG</>
+                                        ) : (
+                                            <><span>📅</span> THÁNG {m} / {currentYear}</>
+                                        )}
                                     </h3>
                                     
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                                         {/* Nút Mở Giao diện Chọn Tour Chuyên nghiệp (chỉ áp dụng cho Tour Cố Định) */}
-                                        {activeTourTab !== 'custom' && (
+                                        {activeTourTab !== 'custom' && m !== null && (
                                         <button 
                                             type="button"
                                             onClick={() => {
@@ -1301,16 +1475,20 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                     </div>
                                 </div>
 
-                                {/* NẾU KHÔNG CÓ TOUR TRONG THÁNG NÀY */}
+                                {/* NẾU KHÔNG CÓ TOUR */}
                                 {toursInMonth.length === 0 ? (
                                     <div style={{ textAlign: 'center', padding: '36px', background: '#f8fafc', borderRadius: '14px', border: '2px dashed #cbd5e1', color: '#64748b', fontSize: '14px', fontWeight: '600' }}>
-                                        🗓️ Chưa có tour nào có lịch khởi hành trong Tháng {m}/{currentYear}
+                                        {m === null
+                                            ? '✨ Không có tour thiết kế riêng nào phù hợp với bộ lọc hiện tại'
+                                            : `🗓️ Chưa có tour nào có lịch khởi hành trong Tháng ${m}/${currentYear}`}
                                     </div>
                                 ) : (
-                                    /* DANH SÁCH TOUR VÀ LỊCH CHẠY GẮN TRỰC TIẾP TRONG THÁNG NÀY */
+                                    /* DANH SÁCH TOUR VÀ LỊCH CHẠY */
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                         {toursInMonth.map(t => {
                                             const isExpanded = selectedTour?.tour_id === t.tour_id;
+                                            const isCustomCard = activeTourTab === 'custom' || t.is_custom === 1 || t.is_custom === true;
+                                            const customMeta = isCustomCard ? getCustomTourMeta(t) : null;
 
                                             return (
                                                 <div key={t.tour_id} style={{ background: '#fff', borderRadius: '18px', border: isExpanded ? '2px solid #0194f3' : '1px solid #e2e8f0', overflow: 'hidden', boxShadow: isExpanded ? '0 12px 30px rgba(1, 148, 243, 0.15)' : '0 2px 8px rgba(0,0,0,0.02)', transition: 'all 0.3s ease' }}>
@@ -1318,32 +1496,52 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                     {/* TOUR HEADER (CLICK ĐỂ MỞ RỘNG / THU GỌN) */}
                                                     <div 
                                                         onClick={() => isExpanded ? setSelectedTour(null) : handleSelectTour(t)}
-                                                        style={{ padding: '20px 24px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isExpanded ? '#f8fafc' : '#fff', borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none' }}
+                                                        style={{ padding: '20px 24px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isExpanded ? '#f8fafc' : '#fff', borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none', gap: '12px', flexWrap: 'wrap' }}
                                                     >
                                                         <div>
                                                             <h4 style={{ margin: '0 0 6px 0', fontSize: '18px', fontWeight: '800', color: isExpanded ? '#0369a1' : '#111827' }}>
                                                                 🚩 {t.tour_name}
                                                             </h4>
                                                             <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '500', display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                                                <span>🕒 {t.duration_days} Ngày</span>
+                                                                {isCustomCard && customMeta?.depDateStr && (
+                                                                    <span style={{ color: '#0369a1', fontWeight: '700' }}>
+                                                                        📅 {formatShortDateVN(customMeta.depDateStr)}{customMeta.retDateStr ? ` → ${formatShortDateVN(customMeta.retDateStr)}` : ''}
+                                                                    </span>
+                                                                )}
+                                                                {Number(t.duration_days) > 0 && <span>🕒 {t.duration_days} Ngày</span>}
                                                                 <span>📍 {t.destination}</span>
-                                                                <span style={{ color: '#0ea5e9' }}>💵 Tỷ suất LN: {t.markup_percent}%</span>
+                                                                {!isCustomCard && <span style={{ color: '#0ea5e9' }}>💵 Tỷ suất LN: {t.markup_percent}%</span>}
                                                             </div>
                                                         </div>
 
-                                                        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                                                            <span style={{ 
-                                                                fontSize: '12px', 
-                                                                padding: '6px 12px', 
-                                                                borderRadius: '20px', 
-                                                                fontWeight: '700',
-                                                                background: (activeTourTab === 'custom' || t.is_custom === 1) ? '#f3e8ff' : (t.status === 'Active' ? '#ecfdf5' : '#fffbeb'),
-                                                                color: (activeTourTab === 'custom' || t.is_custom === 1) ? '#7e22ce' : (t.status === 'Active' ? '#059669' : '#d97706')
-                                                            }}>
-                                                                {(activeTourTab === 'custom' || t.is_custom === 1)
-                                                                    ? '✨ Tour Riêng (Đã thanh toán)'
-                                                                    : (t.status === 'Active' ? 'Đang mở bán' : 'Chờ mở bán')}
-                                                            </span>
+                                                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                                            {isCustomCard ? (
+                                                                <span style={{ 
+                                                                    fontSize: '12px', 
+                                                                    padding: '6px 12px', 
+                                                                    borderRadius: '20px', 
+                                                                    fontWeight: '700',
+                                                                    background: customMeta?.isPastOrDone ? '#f1f5f9' : (!customMeta?.staffReady ? '#fef3c7' : '#ecfdf5'),
+                                                                    color: customMeta?.isPastOrDone ? '#475569' : (!customMeta?.staffReady ? '#b45309' : '#059669')
+                                                                }}>
+                                                                    {customMeta?.isPastOrDone
+                                                                        ? '⚫ Đã qua / Hoàn tất'
+                                                                        : (!customMeta?.staffReady
+                                                                            ? `⚠️ Cần phân công ${customMeta.missing.join(' & ')}`
+                                                                            : '✅ Đã phân công nhân sự')}
+                                                                </span>
+                                                            ) : (
+                                                                <span style={{ 
+                                                                    fontSize: '12px', 
+                                                                    padding: '6px 12px', 
+                                                                    borderRadius: '20px', 
+                                                                    fontWeight: '700',
+                                                                    background: t.status === 'Active' ? '#ecfdf5' : '#fffbeb',
+                                                                    color: t.status === 'Active' ? '#059669' : '#d97706'
+                                                                }}>
+                                                                    {t.status === 'Active' ? 'Đang mở bán' : 'Chờ mở bán'}
+                                                                </span>
+                                                            )}
                                                             <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: isExpanded ? '#e0f2fe' : '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.3s' }}>
                                                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={isExpanded ? '#0ea5e9' : '#94a3b8'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                                             </div>
@@ -1375,6 +1573,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                     .map((dep, realIdx) => ({ ...dep, realIdx }))
                                                                     .filter(dep => {
                                                                         if (!dep.departure_date) return false;
+                                                                        if (m === null) return true;
                                                                         
                                                                         const d = new Date(dep.departure_date);
                                                                         const depMonth = d.getMonth() + 1;
@@ -1905,25 +2104,36 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                 </div>
                                                             )}
                                                             
-                                                            {/* BIỂU ĐỒ NGHẼN LỊCH HDV */}
-                                                            <div style={{ marginTop: '30px' }}>
-                                                                <GuideTimelineCalendar 
-                                                                    guides={guides}
-                                                                    guideSchedules={guideSchedules}
-                                                                    selectedMonth={selectedMonth}
-                                                                    currentYear={currentYear}
-                                                                />
-                                                            </div>
+                                                            {(() => {
+                                                                const customDepDate = m === null && departures[0]?.departure_date ? new Date(departures[0].departure_date) : null;
+                                                                const calYear = customDepDate && !Number.isNaN(customDepDate.getTime()) ? customDepDate.getFullYear() : currentYear;
+                                                                const calMonth = customDepDate && !Number.isNaN(customDepDate.getTime())
+                                                                    ? `${calYear}-${String(customDepDate.getMonth() + 1).padStart(2, '0')}`
+                                                                    : selectedMonth;
+                                                                return (
+                                                                    <>
+                                                                        {/* BIỂU ĐỒ NGHẼN LỊCH HDV */}
+                                                                        <div style={{ marginTop: '30px' }}>
+                                                                            <GuideTimelineCalendar 
+                                                                                guides={guides}
+                                                                                guideSchedules={guideSchedules}
+                                                                                selectedMonth={calMonth}
+                                                                                currentYear={calYear}
+                                                                            />
+                                                                        </div>
 
-                                                            {/* BIỂU ĐỒ NGHẼN LỊCH TÀI XẾ */}
-                                                            <div style={{ marginTop: '20px' }}>
-                                                                <DriverTimelineCalendar 
-                                                                    drivers={drivers}
-                                                                    driverSchedules={driverSchedules}
-                                                                    selectedMonth={selectedMonth}
-                                                                    currentYear={currentYear}
-                                                                />
-                                                            </div>
+                                                                        {/* BIỂU ĐỒ NGHẼN LỊCH TÀI XẾ */}
+                                                                        <div style={{ marginTop: '20px' }}>
+                                                                            <DriverTimelineCalendar 
+                                                                                drivers={drivers}
+                                                                                driverSchedules={driverSchedules}
+                                                                                selectedMonth={calMonth}
+                                                                                currentYear={calYear}
+                                                                            />
+                                                                        </div>
+                                                                    </>
+                                                                );
+                                                            })()}
 
                                                         </div>
                                                     )}
