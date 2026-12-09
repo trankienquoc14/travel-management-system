@@ -231,20 +231,61 @@ const CustomerAIChatWidget = () => {
     return (
       <div style={{ lineHeight: '1.6', fontSize: '13.5px' }}>
         {lines.map((line, idx) => {
+          const trimmedLine = line.trim();
           // Tiêu đề ###
-          if (line.startsWith('### ')) {
+          if (trimmedLine.startsWith('### ')) {
             return (
-              <h4 key={idx} style={{ margin: '10px 0 4px', fontSize: '14.5px', color: '#1e293b', fontWeight: '800' }}>
-                {renderInlineMarkdown(line.replace('### ', ''))}
+              <h4 key={idx} style={{ margin: '10px 0 4px', fontSize: '14px', color: '#0f172a', fontWeight: '800' }}>
+                {renderInlineMarkdown(trimmedLine.replace(/^###\s+/, ''))}
               </h4>
             );
           }
-          // Dòng gạch đầu dòng • hoặc -
-          if (line.startsWith('• ') || line.startsWith('- ')) {
+          // Dòng đánh số 1. 2. 3.
+          const numMatch = trimmedLine.match(/^(\d+)\.\s+(.*)$/);
+          if (numMatch) {
             return (
-              <div key={idx} style={{ display: 'flex', gap: '6px', margin: '3px 0', paddingLeft: '4px' }}>
-                <span style={{ color: '#0284c7', fontWeight: '800' }}>•</span>
-                <span style={{ flex: 1 }}>{renderInlineMarkdown(line.replace(/^[•-]\s*/, ''))}</span>
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                  marginTop: idx === 0 ? '2px' : '10px',
+                  marginBottom: '4px',
+                  paddingTop: idx === 0 ? 0 : '8px',
+                  borderTop: idx === 0 ? 'none' : '1px dashed #e2e8f0'
+                }}
+              >
+                <span
+                  style={{
+                    minWidth: '20px',
+                    height: '20px',
+                    borderRadius: '6px',
+                    background: '#e0f2fe',
+                    color: '#0369a1',
+                    fontSize: '11.5px',
+                    fontWeight: '800',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: '1px',
+                    flexShrink: 0
+                  }}
+                >
+                  {numMatch[1]}
+                </span>
+                <div style={{ flex: 1, fontWeight: '700', color: '#0f172a', lineHeight: '1.45' }}>
+                  {renderInlineMarkdown(numMatch[2])}
+                </div>
+              </div>
+            );
+          }
+          // Dòng gạch đầu dòng •, -, hoặc *
+          if (/^[•*-]\s+/.test(trimmedLine)) {
+            return (
+              <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '7px', margin: '3px 0', paddingLeft: '6px', color: '#334155' }}>
+                <span style={{ color: '#0ea5e9', fontWeight: '800', lineHeight: '1.5' }}>•</span>
+                <span style={{ flex: 1, lineHeight: '1.55' }}>{renderInlineMarkdown(trimmedLine.replace(/^[•*-]\s+/, ''))}</span>
               </div>
             );
           }
@@ -300,17 +341,16 @@ const CustomerAIChatWidget = () => {
               }
             }}
             style={{
-              color: '#0284c7',
+              color: '#0369a1',
               fontWeight: '700',
-              textDecoration: 'underline',
+              textDecoration: 'none',
+              borderBottom: '1px solid #bae6fd',
               cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '2px'
+              display: 'inline'
             }}
             title="Bấm để xem chi tiết"
           >
-            {renderBoldAndCode(part.label)}
+            {renderBoldAndCode(part.label)} ↗
           </span>
         );
       }
@@ -319,11 +359,14 @@ const CustomerAIChatWidget = () => {
   };
 
   const renderBoldAndCode = (str) => {
-    // Render in đậm **bold** (xóa dấu ** thừa nếu AI quên đóng cặp)
-    const boldParts = str.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    // Render in đậm **bold**, in nghiêng *italic*, và code `text`
+    const boldParts = str.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     return boldParts.map((b, j) => {
       if (b.startsWith('**') && b.endsWith('**')) {
         return <strong key={j} style={{ color: '#0f172a', fontWeight: '700' }}>{b.slice(2, -2)}</strong>;
+      }
+      if (b.startsWith('*') && b.endsWith('*') && b.length > 2) {
+        return <em key={j} style={{ color: '#334155', fontStyle: 'italic' }}>{b.slice(1, -1)}</em>;
       }
       if (b.startsWith('`') && b.endsWith('`')) {
         return (
@@ -332,7 +375,7 @@ const CustomerAIChatWidget = () => {
           </code>
         );
       }
-      return b.includes('**') ? b.replace(/\*\*/g, '') : b;
+      return b.replace(/\*\*/g, '');
     });
   };
 
