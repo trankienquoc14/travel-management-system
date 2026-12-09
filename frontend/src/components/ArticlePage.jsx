@@ -37,11 +37,31 @@ const ArticlePage = () => {
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
-            .then((res) => {
-                if (res.data?.success && res.data.data) setDbArticle(res.data.data);
-            })
-            .catch(() => {});
+
+        if (articlesMap[currentKey]?.categorySlug === 'company') {
+            setDbArticle(null);
+        } else {
+            let cachedMatch = null;
+            try {
+                const cached = localStorage.getItem('travelvn_articles_cache_v1');
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed)) {
+                        cachedMatch = parsed.find((a) => a.slug === currentKey) || null;
+                    }
+                }
+            } catch (e) {}
+            setDbArticle(cachedMatch);
+
+            axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
+                .then((res) => {
+                    if (res.data?.success && res.data.data) setDbArticle(res.data.data);
+                })
+                .catch(() => {
+                    if (!cachedMatch) setDbArticle(null);
+                });
+        }
+
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {
                 if (res.data?.success && Array.isArray(res.data.data)) {
@@ -55,7 +75,7 @@ const ArticlePage = () => {
     }, [slug, currentKey]);
 
     const staticFallback = articlesMap[currentKey] || articlesMap['about'] || articlesList[0];
-    const article = dbArticle || staticFallback;
+    const article = (dbArticle && dbArticle.slug === currentKey) ? dbArticle : staticFallback;
     const heroImg = getImageUrl(article.heroImage || article.hero_image);
 
     // Các bài viết gợi ý khác
