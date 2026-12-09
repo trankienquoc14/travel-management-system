@@ -1125,7 +1125,12 @@ const Dashboard = () => {
           </KeepAliveTab>
 
           <KeepAliveTab tabKey="operational_manager" currentTab={activeTab} visitedTabs={visitedTabs}>
-            {(isTourManager || isAdmin) && <TourOperationalManager />}
+            {(isTourManager || isAdmin) && (
+              <TourOperationalManager
+                setActiveTab={setActiveTab}
+                setNotificationDepartureId={setNotificationDepartureId}
+              />
+            )}
           </KeepAliveTab>
 
           <KeepAliveTab tabKey="tour_operations" currentTab={activeTab} visitedTabs={visitedTabs}>

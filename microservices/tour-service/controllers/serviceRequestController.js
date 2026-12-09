@@ -1,4 +1,5 @@
 const sequelize = require('../config/database');
+const { isTourFlightOnly, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
 
 exports.getGroups = async (req, res) => {
     try {
@@ -96,6 +97,58 @@ exports.createGroup = async (req, res) => {
                 success: false, 
                 message: 'Lịch khởi hành này đã có Yêu cầu cung cấp dịch vụ. Vui lòng sử dụng chức năng Yêu cầu bổ sung nếu có nhu cầu phát sinh.' 
             });
+        }
+
+        const [depMetaRows] = await sequelize.query(
+            `SELECT d.departure_id, d.guide_id, d.driver_id, t.is_custom, t.design_data
+             FROM departures d
+             JOIN tours t ON d.tour_id = t.tour_id
+             WHERE d.departure_id = ?
+             LIMIT 1`,
+            { replacements: [departure_id] }
+        );
+        if (depMetaRows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy lịch khởi hành!' });
+        }
+        const depMeta = depMetaRows[0];
+        if (depMeta.is_custom === 1 || depMeta.is_custom === true) {
+            const [paidBookings] = await sequelize.query(
+                `SELECT 1 FROM bookings WHERE departure_id = ? AND payment_status = 'Paid' AND booking_status != 'Cancelled' LIMIT 1`,
+                { replacements: [departure_id] }
+            );
+            if (paidBookings.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Tour thiết kế riêng chưa được khách hàng thanh toán đầy đủ nên chưa thể tạo yêu cầu cung cấp dịch vụ!'
+                });
+            }
+
+            const [reqRows] = await sequelize.query(
+                `SELECT r.requirements
+                 FROM bookings b
+                 JOIN custom_tour_quotes q ON b.quote_id = q.quote_id
+                 JOIN custom_tour_requests r ON q.request_id = r.request_id
+                 WHERE b.departure_id = ?
+                 ORDER BY b.booking_id DESC
+                 LIMIT 1`,
+                { replacements: [departure_id] }
+            );
+            const rawReq = reqRows.length > 0 ? reqRows[0].requirements : null;
+            const tourIsFlight = isTourFlightOnly(depMeta.design_data);
+            const needsGuide = doesCustomTourNeedGuide(depMeta.design_data, rawReq);
+
+            if (!tourIsFlight && !depMeta.driver_id) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Tour thiết kế riêng cần được phân công và lưu Tài xế ở mục Thiết lập Lịch trình trước khi tạo yêu cầu cung cấp dịch vụ!'
+                });
+            }
+            if (needsGuide && !depMeta.guide_id) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Tour thiết kế riêng có yêu cầu Hướng dẫn viên: vui lòng phân công và lưu HDV ở mục Thiết lập Lịch trình trước khi tạo yêu cầu cung cấp dịch vụ!'
+                });
+            }
         }
 
         

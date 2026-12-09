@@ -1,5 +1,6 @@
 const { calculateDepartureCrossBooking } = require('../utils/roomCalculator');
 const { sendTourCancellationEmail } = require('../utils/emailService');
+const { isTourFlightOnly, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
 const sequelize = require('../config/database');
 const Tour = require('../models/Tour');
 const jwt = require('jsonwebtoken');
@@ -350,7 +351,23 @@ exports.getTourOperationalDetail = async (req, res) => {
 
     const [departures] = await sequelize.query(`SELECT * FROM departures WHERE tour_id = ? ORDER BY departure_date ASC`, { replacements: [id] });
 
-    res.status(200).json({ success: true, data: { ...tour, itineraryDays: days, departures } });
+    let customNeedsGuide = true;
+    if (tour.is_custom === 1 || tour.is_custom === true) {
+      const [reqRows] = await sequelize.query(`
+        SELECT r.requirements
+        FROM bookings b
+        JOIN departures d ON b.departure_id = d.departure_id
+        JOIN custom_tour_quotes q ON b.quote_id = q.quote_id
+        JOIN custom_tour_requests r ON q.request_id = r.request_id
+        WHERE d.tour_id = ?
+        ORDER BY b.booking_id DESC
+        LIMIT 1
+      `, { replacements: [id] });
+      const rawReq = reqRows.length > 0 ? reqRows[0].requirements : null;
+      customNeedsGuide = doesCustomTourNeedGuide(tour.design_data, rawReq);
+    }
+
+    res.status(200).json({ success: true, data: { ...tour, itineraryDays: days, departures, custom_needs_guide: customNeedsGuide } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -902,7 +919,12 @@ exports.getAllFixedTours = async (req, res) => {
     try {
         const [tours] = await sequelize.query(`
             SELECT t.tour_id, t.tour_name, t.destination, t.duration_days, t.status, t.base_price, t.image_url, t.markup_percent, t.base_cost, t.design_data, t.is_custom,
-                   GROUP_CONCAT(d.departure_date ORDER BY d.departure_date ASC) as departure_dates
+                   GROUP_CONCAT(d.departure_date ORDER BY d.departure_date ASC) as departure_dates,
+                   EXISTS (
+                       SELECT 1 FROM departures d2
+                       JOIN bookings b2 ON b2.departure_id = d2.departure_id
+                       WHERE d2.tour_id = t.tour_id AND b2.payment_status = 'Paid' AND b2.booking_status != 'Cancelled'
+                   ) as custom_is_paid
             FROM tours t
             LEFT JOIN departures d ON t.tour_id = d.tour_id AND d.status != 'Completed'
             GROUP BY t.tour_id
@@ -1184,8 +1206,22 @@ exports.getOperationalDepartures = async (req, res) => {
             SELECT 
                 d.departure_id, d.tour_id, d.departure_date, d.return_date, 
                 d.max_slots, d.available_slots, d.status, 
+                d.guide_id, d.driver_id, d.vehicle_number,
                 d.operational_status, d.decision_history,
-                t.tour_name, t.duration_days, t.design_data, t.is_custom, t.destination
+                t.tour_name, t.duration_days, t.design_data, t.is_custom, t.destination,
+                EXISTS (
+                    SELECT 1 FROM bookings b2
+                    WHERE b2.departure_id = d.departure_id AND b2.payment_status = 'Paid' AND b2.booking_status != 'Cancelled'
+                ) as custom_is_paid,
+                (
+                    SELECT r2.requirements
+                    FROM bookings b2
+                    JOIN custom_tour_quotes q2 ON b2.quote_id = q2.quote_id
+                    JOIN custom_tour_requests r2 ON q2.request_id = r2.request_id
+                    WHERE b2.departure_id = d.departure_id
+                    ORDER BY b2.booking_id DESC
+                    LIMIT 1
+                ) as custom_requirements
             FROM departures d
             JOIN tours t ON d.tour_id = t.tour_id
             ORDER BY d.departure_date ASC
@@ -1296,14 +1332,21 @@ exports.getOperationalDepartures = async (req, res) => {
                 decHistory = typeof r.decision_history === 'string' ? JSON.parse(r.decision_history) : r.decision_history;
             }
 
+            const { custom_requirements, ...cleanRow } = r;
+            const tourIsFlight = isTourFlightOnly(r.design_data);
+            const customNeedsGuide = r.is_custom ? doesCustomTourNeedGuide(r.design_data, custom_requirements) : true;
+
             return {
-                ...r,
+                ...cleanRow,
                 min_pax: minPax,
                 current_pax: currentPax,
                 days_until: daysUntil,
                 milestone: milestone,
                 decision_history: decHistory,
-                total_required_rooms: total_required_rooms
+                total_required_rooms: total_required_rooms,
+                custom_is_paid: Boolean(Number(r.custom_is_paid)),
+                custom_needs_guide: customNeedsGuide,
+                tour_is_flight: tourIsFlight
             };
         }));
         

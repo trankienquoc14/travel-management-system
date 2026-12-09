@@ -451,7 +451,7 @@ const VIETNAM_POPULAR_DESTINATIONS = [
     "TP. Hồ Chí Minh", "Vũng Tàu", "Bà Rịa - Vũng Tàu", "Tây Ninh", "Cần Thơ", "Phú Quốc", "Kiên Giang", "Đồng Tháp", "Sa Đéc", "An Giang", "Châu Đốc", "Tiền Giang", "Mỹ Tho", "Bến Tre", "Cà Mau", "Bạc Liêu", "Sóc Trăng"
 ];
 
-const TourOperationalManager = () => {
+const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {}) => {
     const [tours, setTours] = useState([]);
     const [dbDestinations, setDbDestinations] = useState([]);
     const [selectedDestination, setSelectedDestination] = useState('all');
@@ -511,7 +511,10 @@ const TourOperationalManager = () => {
             // 1. Fetch Approved/Active Tours
             const resTours = await axios.get('http://localhost:5000/api/tours/staff/tours', { headers });
             if (resTours.data.success) {
-                const opsTours = (resTours.data.data || []).filter(t => t.status === 'Approved' || t.status === 'Active');
+                const opsTours = (resTours.data.data || []).filter(t =>
+                    (t.status === 'Approved' || t.status === 'Active') &&
+                    (!t.is_custom || Number(t.custom_is_paid) === 1 || t.custom_is_paid === true)
+                );
                 setTours(opsTours);
             }
 
@@ -585,7 +588,9 @@ const TourOperationalManager = () => {
                     return {
                         ...dep,
                         _originalMonth: origM,
-                        guide_id: (dep.guide_id && guides.some(g => g.user_id === Number(dep.guide_id))) ? Number(dep.guide_id) : null,
+                        guide_id: (d.is_custom && d.custom_needs_guide === false)
+                            ? null
+                            : ((dep.guide_id && guides.some(g => g.user_id === Number(dep.guide_id))) ? Number(dep.guide_id) : null),
                         driver_id: tourIsFlight ? null : ((dep.driver_id && drivers.some(drv => drv.user_id === Number(dep.driver_id))) ? Number(dep.driver_id) : null),
                         vehicle_number: tourIsFlight ? '' : (dep.vehicle_number || ''),
                         original_max_slots: dep.max_slots,
@@ -692,7 +697,8 @@ const TourOperationalManager = () => {
 
         for (let i = 0; i < departures.length; i++) {
             const dep = departures[i];
-            const isPastTour = dep.status === 'Closed' || dep.status === 'Completed' || (dep.return_date && dep.return_date < todayStr) || (dep.departure_date && dep.departure_date < todayStr);
+            const isCustomTourItem = activeTourTab === 'custom' || Boolean(selectedTour?.is_custom);
+            const isPastTour = (!isCustomTourItem && dep.status === 'Closed') || dep.status === 'Completed' || (dep.return_date && dep.return_date < todayStr) || (dep.departure_date && dep.departure_date < todayStr);
 
             const depD = dep.departure_date ? new Date(dep.departure_date) : null;
             const depMonthNum = depD ? depD.getMonth() + 1 : null;
@@ -943,7 +949,24 @@ const TourOperationalManager = () => {
             }, { headers: { Authorization: `Bearer ${token}` } });
 
             if (res.data.success) {
-                alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
+                const isCustomTour = activeTourTab === 'custom' || Boolean(selectedTour?.is_custom);
+                const needsGuide = selectedTour?.custom_needs_guide !== false;
+                const parsedDesign = typeof selectedTour?.design_data === 'string'
+                    ? (() => { try { return JSON.parse(selectedTour.design_data); } catch { return null; } })()
+                    : selectedTour?.design_data;
+                const tr = parsedDesign?.costConfig?.selectedTransport || parsedDesign?.selectedTransport || null;
+                const trId = tr?.service_id ? Number(tr.service_id) : null;
+                const trName = (tr?.service_name || tr?.name || '').toLowerCase();
+                const isFlight = Boolean(
+                    tr?.service_type === 'Vé máy bay' ||
+                    tr?.vehicle_detail_type?.toLowerCase().includes('máy bay') ||
+                    trName.includes('máy bay') ||
+                    trName.includes('hàng không') ||
+                    trId === 1 || trId === 2
+                );
+                const firstDep = departuresToSave[0];
+                const staffReadyForCustom = isCustomTour && firstDep && (isFlight || Boolean(firstDep.driver_id)) && (!needsGuide || Boolean(firstDep.guide_id));
+
                 await fetchGuideSchedules();
                 await fetchDriverSchedules();
                 await handleSelectTour(selectedTour);
@@ -958,6 +981,20 @@ const TourOperationalManager = () => {
                             setSelectedMonth(savedMonthStr);
                         }
                     }
+                }
+
+                if (staffReadyForCustom && typeof setActiveTab === 'function') {
+                    const goToServiceReq = window.confirm(
+                        `🎉 Đã lưu phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}\n\nBạn có muốn chuyển sang chức năng "Tạo yêu cầu cung cấp dịch vụ" để gửi cho đối tác ngay không?`
+                    );
+                    if (goToServiceReq) {
+                        if (typeof setNotificationDepartureId === 'function' && firstDep.departure_id) {
+                            setNotificationDepartureId(firstDep.departure_id);
+                        }
+                        setActiveTab('create_request');
+                    }
+                } else {
+                    alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
                 }
             }
         } catch (e) { 
@@ -1225,7 +1262,8 @@ const TourOperationalManager = () => {
                                     </h3>
                                     
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                                        {/* Nút Mở Giao diện Chọn Tour Chuyên nghiệp */}
+                                        {/* Nút Mở Giao diện Chọn Tour Chuyên nghiệp (chỉ áp dụng cho Tour Cố Định) */}
+                                        {activeTourTab !== 'custom' && (
                                         <button 
                                             type="button"
                                             onClick={() => {
@@ -1255,6 +1293,7 @@ const TourOperationalManager = () => {
                                         >
                                             <span style={{ fontSize: '14px', color: '#0284c7' }}>➕</span> Chọn Tour để mở đợt bán mới trong Tháng {m}...
                                         </button>
+                                        )}
 
                                         <span style={{ background: monthSchedulesCount > 0 ? '#0284c7' : '#94a3b8', color: '#ffffff', padding: '4px 14px', borderRadius: '14px', fontSize: '12px', fontWeight: '800' }}>
                                             🚀 {monthSchedulesCount} đợt khởi hành ({toursInMonth.length} tour)
@@ -1298,10 +1337,12 @@ const TourOperationalManager = () => {
                                                                 padding: '6px 12px', 
                                                                 borderRadius: '20px', 
                                                                 fontWeight: '700',
-                                                                background: t.status === 'Active' ? '#ecfdf5' : '#fffbeb',
-                                                                color: t.status === 'Active' ? '#059669' : '#d97706'
+                                                                background: (activeTourTab === 'custom' || t.is_custom === 1) ? '#f3e8ff' : (t.status === 'Active' ? '#ecfdf5' : '#fffbeb'),
+                                                                color: (activeTourTab === 'custom' || t.is_custom === 1) ? '#7e22ce' : (t.status === 'Active' ? '#059669' : '#d97706')
                                                             }}>
-                                                                {t.status === 'Active' ? 'Đang mở bán' : 'Chờ mở bán'}
+                                                                {(activeTourTab === 'custom' || t.is_custom === 1)
+                                                                    ? '✨ Tour Riêng (Đã thanh toán)'
+                                                                    : (t.status === 'Active' ? 'Đang mở bán' : 'Chờ mở bán')}
                                                             </span>
                                                             <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: isExpanded ? '#e0f2fe' : '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.3s' }}>
                                                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={isExpanded ? '#0ea5e9' : '#94a3b8'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1316,7 +1357,9 @@ const TourOperationalManager = () => {
                                                             {/* TOOLBAR NÚT THÊM ĐỢT MỚI */}
                                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                                                                 <div style={{ fontWeight: '700', fontSize: '14px', color: '#1e3a8a' }}>
-                                                                    📋 Thiết Lập Ngày Khởi Hành, Loại Xe & Phân Công Nhân Sự (HDV / Tài Xế):
+                                                                    {activeTourTab === 'custom'
+                                                                        ? `📋 Phân Công Nhân Sự Cho Tour Thiết Kế Riêng (Tài Xế${selectedTour?.custom_needs_guide === false ? ' • Khách tự túc HDV' : ' & HDV'}):`
+                                                                        : '📋 Thiết Lập Ngày Khởi Hành, Loại Xe & Phân Công Nhân Sự (HDV / Tài Xế):'}
                                                                 </div>
                                                                  {activeTourTab !== 'custom' && (
                                                                     <button onClick={() => handleAddNewDeparture(selectedTour, `${currentYear}-${String(m).padStart(2, '0')}`)} disabled={loading} style={{ padding: '8px 16px', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1356,7 +1399,8 @@ const TourOperationalManager = () => {
 
                                                                             const bookedSlots = (dep.departure_id && dep.original_max_slots !== undefined && dep.original_available_slots !== undefined) ? Math.max(0, dep.original_max_slots - dep.original_available_slots) : 0;
                                                                             const hasBookings = bookedSlots > 0;
-                                                                            const isPastTour = dep.status === 'Closed' || dep.status === 'Completed' || (dep.return_date && dep.return_date < todayStr) || (dep.departure_date && dep.departure_date < todayStr);
+                                                                            const isCustomTourItem = activeTourTab === 'custom' || Boolean(selectedTour?.is_custom);
+            const isPastTour = (!isCustomTourItem && dep.status === 'Closed') || dep.status === 'Completed' || (dep.return_date && dep.return_date < todayStr) || (dep.departure_date && dep.departure_date < todayStr);
                                                                             const disableDate = activeTourTab === 'custom' || isPastTour || hasBookings;
                                                                             const disableSlot = activeTourTab === 'custom' || isPastTour;
                                                                             
@@ -1752,6 +1796,28 @@ const TourOperationalManager = () => {
                                                                                         )}
 
                                                                                         {/* Select HDV */}
+                                                                                        {(isCustomTourItem && selectedTour?.custom_needs_guide === false) ? (
+                                                                                            <div
+                                                                                                style={{
+                                                                                                    flex: '1 1 150px',
+                                                                                                    minWidth: '130px',
+                                                                                                    padding: '8px 12px',
+                                                                                                    border: '1px dashed #cbd5e1',
+                                                                                                    background: '#f8fafc',
+                                                                                                    borderRadius: '8px',
+                                                                                                    color: '#64748b',
+                                                                                                    fontSize: '12px',
+                                                                                                    fontWeight: '600',
+                                                                                                    display: 'flex',
+                                                                                                    alignItems: 'center',
+                                                                                                    gap: '6px',
+                                                                                                    whiteSpace: 'nowrap'
+                                                                                                }}
+                                                                                                title="Khách hàng chọn tự túc, không yêu cầu Hướng dẫn viên"
+                                                                                            >
+                                                                                                🚫 Khách tự túc HDV
+                                                                                            </div>
+                                                                                        ) : (
                                                                                         <select 
                                                                                             value={dep.guide_id || ''} 
                                                                                             onChange={e => { const up = [...departures]; up[idx].guide_id = e.target.value ? Number(e.target.value) : null; setDepartures(up); }} 
@@ -1764,6 +1830,7 @@ const TourOperationalManager = () => {
                                                                                                 <option key={g.user_id} value={g.user_id} style={{ background: '#fff', color: '#111827' }}>🚩 {g.full_name}</option>
                                                                                             ))}
                                                                                         </select>
+                                                                                        )}
 
                                                                                         {/* Status (Read-only badge — vận hành quản lý đóng/mở/hoàn tất ở màn hình Vận hành Tour) */}
                                                                                         <span
@@ -1782,7 +1849,9 @@ const TourOperationalManager = () => {
                                                                                                 whiteSpace: 'nowrap'
                                                                                             }}
                                                                                         >
-                                                                                            {status === 'Completed' ? '⚫ Hoàn tất' : (status === 'Closed' || isPastTour ? '🔴 Đã đóng' : '🟢 Mở bán')}
+                                                                                            {isCustomTourItem
+                                                                                                ? (status === 'Completed' ? '⚫ Hoàn tất' : '✨ Tour Riêng')
+                                                                                                : (status === 'Completed' ? '⚫ Hoàn tất' : (status === 'Closed' || isPastTour ? '🔴 Đã đóng' : '🟢 Mở bán'))}
                                                                                         </span>
 
                                                                                         {activeTourTab !== 'custom' && !isPastTour && (

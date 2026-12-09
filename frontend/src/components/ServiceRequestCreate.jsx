@@ -59,9 +59,22 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         fetchData();
     }, []);
 
+    const getCustomStaffStatus = (d) => {
+        if (!d || !d.is_custom) return { ready: true, missingText: '' };
+        const needsDriver = !d.tour_is_flight;
+        const needsGuide = d.custom_needs_guide !== false && d.custom_needs_guide !== 0;
+        const missing = [];
+        if (needsDriver && !d.driver_id) missing.push('Tài xế');
+        if (needsGuide && !d.guide_id) missing.push('HDV');
+        return {
+            ready: missing.length === 0,
+            missingText: missing.length > 0 ? `Chưa phân công ${missing.join(' & ')}` : ''
+        };
+    };
+
     // Filter logic
     const filteredDepartures = useMemo(() => {
-        let result = departures;
+        let result = departures.filter(d => !d.is_custom || d.custom_is_paid === true || Number(d.custom_is_paid) === 1);
         if (searchTerm) {
             const lowerSearch = searchTerm.toLowerCase();
             result = result.filter(d => 
@@ -109,6 +122,12 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
     const currentDepartures = filteredDepartures.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
     const handleSelectDeparture = (depId) => {
+        const target = departures.find(d => d.departure_id === depId || d.departure_id === parseInt(depId));
+        const staffStatus = getCustomStaffStatus(target);
+        if (!staffStatus.ready) {
+            alert(`⚠️ ${staffStatus.missingText}. Vui lòng vào mục "Thiết lập Lịch trình" để phân công và bấm Lưu trước khi tạo yêu cầu cung cấp dịch vụ!`);
+            return;
+        }
         setSelectedDepId(depId);
         setIsModalOpen(false);
     };
@@ -610,6 +629,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                 <tbody>
                                     {currentDepartures.length > 0 ? currentDepartures.map(d => {
                                         const hasInitial = serviceGroups.some(g => g.departure_id === d.departure_id && g.request_type === 'INITIAL');
+                                        const staffStatus = getCustomStaffStatus(d);
                                         return (
                                         <tr key={d.departure_id} style={{ borderBottom: '1px solid #f1f5f9', background: hasInitial ? '#f8fafc' : '#fff' }}>
                                             <td style={{ padding: '12px 20px' }}>
@@ -643,6 +663,19 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                                             alert('Không tìm thấy ID yêu cầu');
                                                         }
                                                     }} style={{ color: '#0369a1', fontWeight: '600', fontSize: '13px', padding: '6px 12px', background: '#e0f2fe', border: 'none', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}>Xem yêu cầu</button>
+                                                ) : !staffStatus.ready ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            if (typeof setActiveTab === 'function' && window.confirm(`⚠️ ${staffStatus.missingText}.\n\nBạn có muốn chuyển sang mục "Thiết lập Lịch trình" để phân công và lưu nhân sự trước không?`)) {
+                                                                setActiveTab('operational_manager');
+                                                            }
+                                                        }}
+                                                        title={`${staffStatus.missingText}. Vui lòng phân công và lưu ở Thiết lập Lịch trình trước.`}
+                                                        style={{ padding: '6px 10px', background: '#fef3c7', color: '#b45309', border: '1px solid #fcd34d', borderRadius: '6px', fontSize: '12px', fontWeight: '600', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                                    >
+                                                        🔒 {staffStatus.missingText}
+                                                    </button>
                                                 ) : (
                                                     <button 
                                                         onClick={() => handleSelectDeparture(d.departure_id)}
