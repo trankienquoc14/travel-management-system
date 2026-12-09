@@ -38,29 +38,25 @@ const ArticlePage = () => {
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        if (articlesMap[currentKey]?.categorySlug === 'company') {
-            setDbArticle(null);
-        } else {
-            let cachedMatch = null;
-            try {
-                const cached = localStorage.getItem('travelvn_articles_cache_v1');
-                if (cached) {
-                    const parsed = JSON.parse(cached);
-                    if (Array.isArray(parsed)) {
-                        cachedMatch = parsed.find((a) => a.slug === currentKey) || null;
-                    }
+        let cachedMatch = null;
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    cachedMatch = parsed.find((a) => a.slug === currentKey) || null;
                 }
-            } catch (e) {}
-            setDbArticle(cachedMatch);
+            }
+        } catch (e) {}
+        setDbArticle(cachedMatch);
 
-            axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
-                .then((res) => {
-                    if (res.data?.success && res.data.data) setDbArticle(res.data.data);
-                })
-                .catch(() => {
-                    if (!cachedMatch) setDbArticle(null);
-                });
-        }
+        axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
+            .then((res) => {
+                if (res.data?.success && res.data.data) setDbArticle(res.data.data);
+            })
+            .catch(() => {
+                if (!cachedMatch) setDbArticle(null);
+            });
 
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {

@@ -33,8 +33,9 @@ const ArticlesPage = () => {
                     try {
                         localStorage.setItem('travelvn_articles_cache_v1', JSON.stringify(res.data.data));
                     } catch (e) {}
-                    const companyArticles = articlesList.filter(a => a.categorySlug === 'company');
-                    setArticles([...res.data.data, ...companyArticles]);
+                    const dbSlugs = new Set(res.data.data.map(a => a.slug));
+                    const companyFallback = articlesList.filter(a => a.categorySlug === 'company' && !dbSlugs.has(a.slug));
+                    setArticles([...res.data.data, ...companyFallback]);
                 }
             })
             .catch(() => {

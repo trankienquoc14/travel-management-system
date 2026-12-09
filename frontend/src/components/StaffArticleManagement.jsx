@@ -14,7 +14,8 @@ const API_BASE_URL = (
 const CATEGORY_OPTIONS = [
   { value: 'destinations', label: '🏝️ Cẩm nang Điểm Đến' },
   { value: 'tips', label: '🎒 Mẹo & Kinh nghiệm' },
-  { value: 'culture', label: '🍜 Ẩm thực & Văn hóa' }
+  { value: 'culture', label: '🍜 Ẩm thực & Văn hóa' },
+  { value: 'company', label: '🏢 Về TravelVN & Quy định' }
 ];
 
 const EMPTY_FORM = {

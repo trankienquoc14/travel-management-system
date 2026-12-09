@@ -4,8 +4,84 @@ const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
 const CATEGORY_MAP = {
   destinations: 'Cẩm nang Điểm Đến',
   tips: 'Mẹo & Kinh nghiệm',
-  culture: 'Ẩm thực & Văn hóa'
+  culture: 'Ẩm thực & Văn hóa',
+  company: 'Về TravelVN & Quy định'
 };
+
+const SEED_COMPANY_ARTICLES = [
+  {
+    slug: 'about',
+    badge: '🏢 GIỚI THIỆU',
+    category: 'Về TravelVN & Quy định',
+    category_slug: 'company',
+    title: 'Về Chúng Tôi — Hệ Sinh Thái Du Lịch TravelVN',
+    subtitle: 'Sứ mệnh kiến tạo những hành trình an toàn, minh bạch và đẳng cấp trên khắp Việt Nam.',
+    read_time: '3 phút đọc',
+    updated_label: 'Cập nhật: Tháng 12/2026',
+    author: 'Ban Điều Hành TravelVN',
+    author_role: 'Ban Quản Trị Hệ Thống',
+    hero_image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200',
+    featured: 0,
+    summary: 'Giới thiệu về TravelVN, tầm nhìn, giá trị cốt lõi và cam kết chất lượng dịch vụ lữ hành trọn gói.',
+    tour_link: '/tours',
+    tour_btn_text: 'Khám phá các Tour nổi bật',
+    content_html: ''
+  },
+  {
+    slug: 'guides',
+    badge: '🚩 ĐỘI NGŨ HDV',
+    category: 'Về TravelVN & Quy định',
+    category_slug: 'company',
+    title: 'Đội Ngũ Hướng Dẫn Viên Chuyên Nghiệp Tại TravelVN',
+    subtitle: 'Tận tâm, am hiểu văn hóa bản địa và luôn đồng hành cùng du khách trên mọi cung đường.',
+    read_time: '3 phút đọc',
+    updated_label: 'Cập nhật: Tháng 12/2026',
+    author: 'Phòng Nhân Sự & Điều Hành',
+    author_role: 'TravelVN Care',
+    hero_image: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?q=80&w=1200',
+    featured: 0,
+    summary: 'Tiêu chuẩn tuyển chọn, đào tạo và quy trình phục vụ của đội ngũ hướng dẫn viên, tài xế TravelVN.',
+    tour_link: '/tours',
+    tour_btn_text: 'Xem các Tour đang mở bán',
+    content_html: ''
+  },
+  {
+    slug: 'privacy',
+    badge: '🔒 BẢO MẬT',
+    category: 'Về TravelVN & Quy định',
+    category_slug: 'company',
+    title: 'Chính Sách Bảo Mật Thông Tin Khách Hàng',
+    subtitle: 'Cam kết bảo vệ tuyệt đối dữ liệu cá nhân, thông tin thanh toán và hồ sơ đặt tour của quý khách.',
+    read_time: '4 phút đọc',
+    updated_label: 'Cập nhật: Tháng 12/2026',
+    author: 'Bộ Phận Pháp Chế TravelVN',
+    author_role: 'An Toàn Thông Tin',
+    hero_image: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?q=80&w=1200',
+    featured: 0,
+    summary: 'Quy định thu thập, lưu trữ, mã hóa và bảo vệ thông tin khách hàng khi đặt tour trên TravelVN.',
+    tour_link: '/home',
+    tour_btn_text: 'Về Trang Chủ',
+    content_html: ''
+  },
+  {
+    slug: 'terms',
+    badge: '📜 QUY ĐỊNH',
+    category: 'Về TravelVN & Quy định',
+    category_slug: 'company',
+    title: 'Điều Khoản Sử Dụng & Quy Định Đặt Tour',
+    subtitle: 'Quy định về thanh toán, điều kiện đặt trước 30 ngày, chính sách đổi lịch và hoàn hủy tour.',
+    read_time: '5 phút đọc',
+    updated_label: 'Cập nhật: Tháng 12/2026',
+    author: 'Bộ Phận Pháp Chế TravelVN',
+    author_role: 'Quy Định Dịch Vụ',
+    hero_image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=1200',
+    featured: 0,
+    summary: 'Thông tin đầy đủ về quy trình đặt tour, thanh toán VietQR, chính sách hoàn hủy và đổi lịch theo mốc ngày khởi hành.',
+    tour_link: '/home',
+    tour_btn_text: 'Về Trang Chủ',
+    content_html: ''
+  }
+];
 
 const SEED_ARTICLES = [
   {
@@ -189,6 +265,39 @@ async function ensureArticlesSchemaAndSeed() {
             a.content_html,
             a.tour_link,
             a.tour_btn_text
+          ]
+        }
+      );
+    }
+  }
+
+  // Đảm bảo 4 bài thông tin công ty / quy định luôn có trong DB để NVVP có thể chỉnh sửa
+  for (const c of SEED_COMPANY_ARTICLES) {
+    const [existsRows] = await sequelize.query(`SELECT article_id FROM articles WHERE slug = ? LIMIT 1`, {
+      replacements: [c.slug]
+    });
+    if (existsRows.length === 0) {
+      await sequelize.query(
+        `INSERT INTO articles (slug, badge, category, category_slug, title, subtitle, read_time, updated_label, author, author_role, hero_image, featured, summary, content_html, tour_link, tour_btn_text, is_published)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        {
+          replacements: [
+            c.slug,
+            c.badge,
+            c.category,
+            c.category_slug,
+            c.title,
+            c.subtitle,
+            c.read_time,
+            c.updated_label,
+            c.author,
+            c.author_role,
+            c.hero_image,
+            c.featured,
+            c.summary,
+            c.content_html,
+            c.tour_link,
+            c.tour_btn_text
           ]
         }
       );
