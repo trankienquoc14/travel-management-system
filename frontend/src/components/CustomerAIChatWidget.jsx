@@ -680,51 +680,57 @@ const CustomerAIChatWidget = () => {
                       color: '#1e293b',
                       boxShadow: '0 2px 8px rgba(79, 70, 229, 0.08)'
                     }}>
-                      <div style={{ fontWeight: '700', color: '#4338ca', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <div style={{ fontWeight: '700', color: m.customTourDraft.missingFields?.length > 0 ? '#b45309' : '#4338ca', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <Sparkles size={13} />
-                        <span>Bản nháp Thiết kế Tour đã chuẩn bị sẵn</span>
+                        <span>
+                          {m.customTourDraft.missingFields?.length > 0
+                            ? 'Đang thu thập thông tin Thiết kế Tour'
+                            : 'Bản nháp Thiết kế Tour đã sẵn sàng'}
+                        </span>
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', color: '#334155', marginBottom: '6px' }}>
                         {m.customTourDraft.draft.destination && <span>📍 {m.customTourDraft.draft.destination}</span>}
+                        {m.customTourDraft.draft.pickup_location && <span>• 🚐 Đón tại {m.customTourDraft.draft.pickup_location}</span>}
                         {m.customTourDraft.draft.duration_days && <span>• ⏱️ {m.customTourDraft.draft.duration_days} ngày</span>}
                         {m.customTourDraft.draft.departure_date && <span>• 📅 {m.customTourDraft.draft.departure_date}</span>}
                         {m.customTourDraft.draft.budget_estimate && (
                           <span>• 💰 {Number(m.customTourDraft.draft.budget_estimate).toLocaleString('vi-VN')}đ/khách</span>
                         )}
                       </div>
-                      {m.customTourDraft.missingFields?.length > 0 && (
-                        <div style={{ color: '#b45309', fontSize: '11.5px', marginBottom: '6px' }}>
-                          ⚠️ Cần bổ sung thêm trên form: {m.customTourDraft.missingFields.join(', ')}
+                      {m.customTourDraft.missingFields?.length > 0 ? (
+                        <div style={{ color: '#b45309', fontSize: '11.5px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '7px 9px', lineHeight: '1.45' }}>
+                          💬 Vui lòng nhắn bổ sung trong chat để AI điền đầy đủ: <strong>{m.customTourDraft.missingFields.join(', ')}</strong>
                         </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              sessionStorage.setItem('pending_custom_tour_draft', JSON.stringify(m.customTourDraft.draft));
+                            } catch (e) {}
+                            setIsOpen(false);
+                            navigate('/build-tour', { state: { aiDraft: m.customTourDraft.draft } });
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px',
+                            background: 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '12.5px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          <span>Mở form Thiết kế Tour đã điền sẵn</span>
+                        </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          try {
-                            sessionStorage.setItem('pending_custom_tour_draft', JSON.stringify(m.customTourDraft.draft));
-                          } catch (e) {}
-                          setIsOpen(false);
-                          navigate('/build-tour', { state: { aiDraft: m.customTourDraft.draft } });
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          background: 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontSize: '12.5px',
-                          fontWeight: '700',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px'
-                        }}
-                      >
-                        <Sparkles size={13} />
-                        <span>Mở form Thiết kế Tour đã điền sẵn</span>
-                      </button>
                     </div>
                   )}
 
