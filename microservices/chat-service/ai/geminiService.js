@@ -137,7 +137,7 @@ function detectOutOfScopeQuery(normQ) {
   return offTopicSignals;
 }
 
-function buildConversationContents(question, conversationHistory = [], ragChunks = []) {
+function buildConversationContents(question, conversationHistory = [], ragChunks = [], currentCustomTourDraft = null) {
   const contents = [];
 
   if (Array.isArray(conversationHistory)) {
@@ -153,9 +153,21 @@ function buildConversationContents(question, conversationHistory = [], ragChunks
   }
 
   let userPrompt = question;
+  const parts = [];
   if (ragChunks.length > 0) {
     const kbText = ragChunks.map((c) => `### ${c.title}\n${c.content}`).join('\n\n');
-    userPrompt = `[KIẾN THỨC DOANH NGHIỆP (RAG) LIÊN QUAN]\n${kbText}\n\n[CÂU HỎI CỦA KHÁCH HÀNG]\n${question}`;
+    parts.push(`[KIẾN THỨC DOANH NGHIỆP (RAG) LIÊN QUAN]\n${kbText}`);
+  }
+  if (currentCustomTourDraft && typeof currentCustomTourDraft === 'object') {
+    const d = currentCustomTourDraft;
+    parts.push(
+      `[BẢN NHÁP TOUR RIÊNG ĐANG THU THẬP]\n` +
+      `Dữ liệu đã có: destination="${d.destination || ''}", pickup_location="${d.pickup_location || ''}", departure_date="${d.departure_date || ''}", budget_estimate="${d.budget_estimate || ''}", duration_days="${d.duration_days || ''}".\n` +
+      `Nếu khách hàng đang trả lời bổ sung thông tin cho bản nháp này (hoặc chỉ nói ngắn gọn tên điểm đến/điểm đón/ngày/ngân sách), BẮT BUỘC gọi prepareCustomTourDraft với đầy đủ thông tin cũ + mới; KHÔNG gọi searchTours trừ khi khách hỏi rõ về tour cố định đang mở bán.`
+    );
+  }
+  if (parts.length > 0) {
+    userPrompt = `${parts.join('\n\n')}\n\n[CÂU HỎI CỦA KHÁCH HÀNG]\n${question}`;
   }
 
   contents.push({
@@ -236,7 +248,8 @@ function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHisto
         break;
       }
       const normTxt = normalizeVi(txt);
-      if (/^(tp\.?\s*hcm|ho chi minh|sai gon|ha noi|da nang|can tho)$/.test(normTxt)) {
+      const isSameAsDest = nextArgs.destination && normalizeVi(nextArgs.destination) === normTxt;
+      if (!isSameAsDest && /^(tp\.?\s*hcm|ho chi minh|sai gon|ha noi|da nang|can tho)$/.test(normTxt)) {
         nextArgs.pickup_location = txt;
         break;
       }
@@ -329,6 +342,75 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
   } else if (normQ === 'them huong dan vien rieng') {
     patchArgs = { guideMode: 'company' };
     confirmText = 'TravelVN đã bổ sung **Hướng dẫn viên riêng theo đoàn** vào bản nháp cho bạn rồi ạ.';
+  } else {
+    // 2. Xử lý câu trả lời tự do ngắn gọn theo đúng trường còn thiếu trong bản nháp
+    const isOffTopicOrQuery = /(chinh sach|huy tour|hoan tien|thanh toan|don hang|booking|gia ve|giam gia|khuyen mai|mo ban|danh sach tour|co tour nao|tu van vien|nhan vien)/.test(normQ);
+    const hasQuestionMark = q.includes('?');
+    if (!isOffTopicOrQuery && !hasQuestionMark) {
+      if (!currentCustomTourDraft.destination) {
+        const destEntry = DEST_MAP.find((d) => d.regex.test(normQ));
+        const wordsCount = q.split(/\s+/).filter(Boolean).length;
+        if (destEntry || wordsCount <= 5) {
+          const daysM = q.match(/(\d+)\s*(?:ngày|n)\b/i);
+          let destText = destEntry ? destEntry.dest : q.replace(/\b\d+\s*(?:ngày|n|đêm|đ).*$/i, '').trim();
+          if (destText) {
+            patchArgs = { destination: destText };
+            if (daysM && Number(daysM[1]) > 0) patchArgs.duration_days = Number(daysM[1]);
+            confirmText = patchArgs.duration_days
+              ? `TravelVN đã ghi nhận điểm đến **${destText}** (${patchArgs.duration_days} ngày) rồi ạ.`
+              : `TravelVN đã ghi nhận điểm đến **${destText}** rồi ạ.`;
+          }
+        }
+      } else if (!currentCustomTourDraft.pickup_location) {
+        const wordsCount = q.split(/\s+/).filter(Boolean).length;
+        const looksLikeDateOrBudget = /^\d{1,2}[/-]\d{1,2}/.test(q) || /\d+\s*(trieu|tr|k|dong|vnd)\b/.test(normQ);
+        if (wordsCount <= 6 && !looksLikeDateOrBudget) {
+          const locClean = q.replace(/^(?:đón tại|đón ở|xuất phát từ|khởi hành từ|từ|ở)\s+/i, '').trim();
+          if (locClean) {
+            patchArgs = { pickup_location: locClean };
+            confirmText = `TravelVN đã ghi nhận điểm đón tại **${locClean}** rồi ạ.`;
+          }
+        }
+      } else if (!currentCustomTourDraft.departure_date) {
+        const dmy = q.match(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?/);
+        const ymd = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (ymd) {
+          const iso = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+          patchArgs = { departure_date: iso };
+          confirmText = `TravelVN đã ghi nhận ngày khởi hành **${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}**.`;
+        } else if (dmy) {
+          const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+          let yr = dmy[3] ? Number(dmy[3]) : todayVN.getFullYear();
+          const mo = Number(dmy[2]);
+          const dy = Number(dmy[1]);
+          if (!dmy[3]) {
+            const candidate = new Date(yr, mo - 1, dy);
+            if (candidate < todayVN) yr += 1;
+          }
+          const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+          patchArgs = { departure_date: iso };
+          confirmText = `TravelVN đã ghi nhận ngày khởi hành **${String(dy).padStart(2, '0')}/${String(mo).padStart(2, '0')}/${yr}**.`;
+        }
+      } else if (!currentCustomTourDraft.budget_estimate) {
+        const bm = normQ.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|m)(?:\s*(\d))?(?=\s|$|\/|k)/);
+        const rawNum = normQ.match(/^(\d{6,9})(?:\s*(?:d|dong|vnd))?$/);
+        if (bm) {
+          const baseM = parseFloat(bm[1].replace(',', '.'));
+          const decPart = bm[3] ? Number(bm[3]) * 0.1 : 0;
+          const vnd = Math.round((baseM + decPart) * 1000000);
+          if (vnd > 0) {
+            patchArgs = { budget_estimate: vnd };
+            confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
+          }
+        } else if (rawNum) {
+          const vnd = Number(rawNum[1]);
+          if (vnd > 0) {
+            patchArgs = { budget_estimate: vnd };
+            confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
+          }
+        }
+      }
+    }
   }
 
   if (!patchArgs) return null;
@@ -336,6 +418,18 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
   const mergedArgs = enrichPrepareCustomTourArgs(patchArgs, question, conversationHistory, currentCustomTourDraft);
   const draftResult = await prepareCustomTourDraft(pool, mergedArgs);
   const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
+
+  if (draftResult.dateWarning) {
+    const replyText = `${draftResult.dateWarning}\n\nBạn vui lòng chọn lại một **ngày khởi hành** hợp lệ (từ ngày **${draftResult.draft?.minValidDateStr || ''}** trở đi) giúp TravelVN nhé!`;
+    return {
+      reply: replyText,
+      suggestions: buildSuggestions(question, ['prepareCustomTourDraft'], false, draftResult, replyText),
+      toolsUsed: ['prepareCustomTourDraft'],
+      mode: 'custom_draft_fastpath',
+      handoffSuggested: false,
+      customTourDraft: draftResult
+    };
+  }
 
   let followUp = '';
   if (missing.length > 0) {
@@ -704,7 +798,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
   // 0. Nếu fallback rơi vào ý định thiết kế tour riêng -> mở luồng thu thập bản nháp thay vì trả văn bản tĩnh cũ
   if (/(thiet ke tour|tour rieng|tao tour rieng|len lich trinh rieng)/.test(normQ)) {
     const destMatch = DEST_MAP.find((d) => d.regex.test(normQ));
-    const draftResult = await prepareCustomTourDraft(pool, destMatch ? { destination: destMatch.name } : {});
+    const draftResult = await prepareCustomTourDraft(pool, destMatch ? { destination: destMatch.dest } : {});
     const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
     const firstMissing = missing[0] || '';
     let askLine = 'Bạn dự định đi tham quan **điểm đến (tỉnh/thành phố)** nào vậy ạ?';
@@ -712,7 +806,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     else if (firstMissing.includes('Ngày khởi hành')) askLine = 'Bạn dự kiến **ngày nào** sẽ khởi hành ạ *(cách hôm nay tối thiểu 10 ngày)*?';
     else if (firstMissing.includes('Ngân sách')) askLine = 'Bạn dự định **ngân sách ước tính** khoảng bao nhiêu cho mỗi khách ạ?';
     const replyText = destMatch
-      ? `Dạ, TravelVN đã ghi nhận điểm đến **${destMatch.name}** cho tour thiết kế riêng.\n\n${askLine}`
+      ? `Dạ, TravelVN đã ghi nhận điểm đến **${destMatch.dest}** cho tour thiết kế riêng.\n\n${askLine}`
       : `Dạ, TravelVN rất sẵn lòng hỗ trợ bạn thiết kế lịch trình tour riêng theo yêu cầu ạ!\n\n${askLine}`;
     return {
       reply: replyText,
@@ -1465,7 +1559,7 @@ async function askAI({ pool, question, conversationHistory = [], currentCustomTo
   }
 
   const ragChunks = retrieveKnowledge(question, 3);
-  const contents = buildConversationContents(question, conversationHistory, ragChunks);
+  const contents = buildConversationContents(question, conversationHistory, ragChunks, currentCustomTourDraft);
   const toolsUsed = [];
   const toolResults = [];
 
@@ -1578,7 +1672,7 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
   }
 
   const ragChunks = retrieveKnowledge(question, 3);
-  const contents = buildConversationContents(question, conversationHistory, ragChunks);
+  const contents = buildConversationContents(question, conversationHistory, ragChunks, currentCustomTourDraft);
   const toolsUsed = [];
   const toolResults = [];
 
