@@ -224,18 +224,23 @@ function buildCustomTourQuickReplies(draftResult, replyText = '') {
     return ['Khách sạn 4 sao', 'Xe Limousine riêng', 'Thêm hướng dẫn viên riêng'];
   }
 
+  const needDestination = missing.some((f) => f.includes('Điểm đến'));
+  const needPickup = missing.some((f) => f.includes('Điểm đón'));
+  const needDate = missing.some((f) => f.includes('Ngày khởi hành'));
+  const needBudget = missing.some((f) => f.includes('Ngân sách'));
+
   const normReply = normalizeVi(replyText);
-  if (/(ngay nao|ngay khoi hanh|ngay di|khi nao|du kien khoi hanh)/.test(normReply)) {
+  if (needBudget && /(ngan sach|muc chi phi|chi phi|muc gia|bao nhieu moi khach|bao nhieu cho moi|bao nhieu tien|moi khach|kinh phi)/.test(normReply)) {
+    return ['Ngân sách 5 triệu/khách', 'Ngân sách 7 triệu/khách', 'Ngân sách 10 triệu/khách'];
+  }
+  if (needDate && /(ngay nao|ngay khoi hanh|ngay di|khi nao|du kien khoi hanh)/.test(normReply)) {
     const [satLabel, sunLabel] = getUpcomingValidWeekendDates(10);
     return [satLabel, sunLabel, 'Khởi hành sau 15 ngày nữa', 'Đầu tháng sau'];
   }
-  if (/(ngan sach|muc chi phi|muc gia|bao nhieu moi khach|bao nhieu cho moi|kinh phi)/.test(normReply)) {
-    return ['Ngân sách 5 triệu/khách', 'Ngân sách 7 triệu/khách', 'Ngân sách 10 triệu/khách'];
-  }
-  if (/(diem don|don tai dau|xuat phat tu dau|don khach o dau|don o dau)/.test(normReply)) {
+  if (needPickup && /(diem don|don tai dau|xuat phat tu dau|don khach o dau|don o dau)/.test(normReply)) {
     return ['Đón tại TP.HCM', 'Đón tại Hà Nội', 'Đón tại Đà Nẵng', 'Đón tại Cần Thơ'];
   }
-  if (/(diem den|tinh\/thanh pho nao|di dau)/.test(normReply)) {
+  if (needDestination && /(diem den|tinh\/thanh pho nao|di dau)/.test(normReply)) {
     return ['Đi Phú Quốc 4N3Đ', 'Đi Đà Lạt 3N2Đ', 'Đi Nha Trang 3N2Đ', 'Đi Sapa 3N2Đ'];
   }
 
