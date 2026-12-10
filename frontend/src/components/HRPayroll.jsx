@@ -208,19 +208,23 @@ const HRPayroll = () => {
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
             <strong style={{ color: '#1e40af' }}>🏢 Khối Văn phòng (HR, Manager, Staff):</strong>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
-              Lương cơ bản chức danh (HR: 12tr, Manager: 10tr, Staff: 8tr) tính theo ngày công chấm công tiêu chuẩn (26 ngày).
+              (Lương cơ bản / 26) × Số ngày công FaceID (đủ check-in + check-out = 1 công, nghỉ phép = 0.5 công) + Phụ cấp + Thưởng - Khấu trừ.
             </div>
           </div>
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
             <strong style={{ color: '#15803d' }}>🚩 Hướng dẫn viên (Tour Guide):</strong>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
+<<<<<<< HEAD
               Cộng tổng <strong>tiền định phí HDV</strong> (Đơn giá HDV/ngày × Số ngày) của tất cả tour <strong>đã hoàn thành</strong> + <strong>Phụ cấp</strong> (150.000 ₫/đêm lưu trú + 50.000 ₫/tour liên lạc).
+=======
+              Lấy từ <strong>đơn giá HDV thiết kế tour</strong> (mặc định 500.000 ₫/ngày) × số ngày tour đã xác nhận vận hành / hoàn thành và có chấm công FaceID.
+>>>>>>> 2117a44083f19b23c1c26b84c6facb7b8f55d084
             </div>
           </div>
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #fed7aa' }}>
-            <strong style={{ color: '#c2410c' }}>🚗 Đề xuất Tài xế (Driver):</strong>
+            <strong style={{ color: '#c2410c' }}>🚗 Tài xế (Driver):</strong>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
-              <strong>Lương cứng 5.000.000 ₫</strong> (bảo dưỡng, trực xe) + <strong>Công tác phí 400.000 ₫/ngày</strong> tour thực tế phục vụ đoàn.
+              <strong>Lương cứng 5.000.000 ₫</strong> + <strong>400.000 ₫/ngày</strong> chuyến xe đã xác nhận vận hành / hoàn thành và có chấm công FaceID.
             </div>
           </div>
         </div>

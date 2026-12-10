@@ -1,5 +1,5 @@
 const sequelize = require('../config/database');
-const { isTourFlightOnly, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
+const { doesCustomTourNeedDriver, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
 
 exports.getGroups = async (req, res) => {
     try {
@@ -134,10 +134,10 @@ exports.createGroup = async (req, res) => {
                 { replacements: [departure_id] }
             );
             const rawReq = reqRows.length > 0 ? reqRows[0].requirements : null;
-            const tourIsFlight = isTourFlightOnly(depMeta.design_data);
+            const needsDriver = doesCustomTourNeedDriver(depMeta.design_data, rawReq);
             const needsGuide = doesCustomTourNeedGuide(depMeta.design_data, rawReq);
 
-            if (!tourIsFlight && !depMeta.driver_id) {
+            if (needsDriver && !depMeta.driver_id) {
                 return res.status(400).json({
                     success: false,
                     message: 'Tour thiết kế riêng cần được phân công và lưu Tài xế ở mục Thiết lập Lịch trình trước khi tạo yêu cầu cung cấp dịch vụ!'

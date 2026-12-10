@@ -61,7 +61,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
 
     const getCustomStaffStatus = (d) => {
         if (!d || !d.is_custom) return { ready: true, missingText: '' };
-        const needsDriver = !d.tour_is_flight;
+        const needsDriver = d.custom_needs_driver !== undefined ? Boolean(d.custom_needs_driver) : !d.tour_is_flight;
         const needsGuide = d.custom_needs_guide !== false && d.custom_needs_guide !== 0;
         const missing = [];
         if (needsDriver && !d.driver_id) missing.push('Tài xế');
