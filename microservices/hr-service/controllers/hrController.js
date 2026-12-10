@@ -873,7 +873,7 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 5 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
-            AND (d.status IS NULL OR d.status != 'Cancelled')
+            AND d.status = 'Completed'
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 
@@ -885,6 +885,8 @@ exports.getPayroll = async (req, res) => {
           const guideRate = Number(design?.costConfig?.fixed?.guidePerDay) || 500000;
           const days = Number(gt.duration_days) || 1;
           const tourPay = days * guideRate;
+          const overnightNights = Math.max(0, days - 1);
+          const tourAllowance = (overnightNights * 150000) + 50000; // 150k/đêm lưu trú + 50k/tour liên lạc
 
           if (!guideToursMap[gt.user_id]) guideToursMap[gt.user_id] = [];
           guideToursMap[gt.user_id].push({
@@ -894,7 +896,8 @@ exports.getPayroll = async (req, res) => {
             return_date: gt.return_date,
             duration_days: days,
             guide_rate: guideRate,
-            tour_pay: tourPay
+            tour_pay: tourPay,
+            guide_allowance: tourAllowance
           });
         });
       } catch (err) {
@@ -972,6 +975,7 @@ exports.getPayroll = async (req, res) => {
 
         const totalGuideDays = myGuideTours.reduce((acc, t) => acc + t.duration_days, 0);
         const totalGuidePay = myGuideTours.reduce((acc, t) => acc + t.tour_pay, 0);
+        const totalGuideAllowance = myGuideTours.reduce((acc, t) => acc + (t.guide_allowance || 0), 0);
 
         const totalDriverDays = myDriverTrips.reduce((acc, t) => acc + t.duration_days, 0);
         const totalDriverTripPay = myDriverTrips.reduce((acc, t) => acc + t.trip_pay, 0);
@@ -985,14 +989,14 @@ exports.getPayroll = async (req, res) => {
 
         if (isGuide) {
           salaryType = 'guide';
-          // Đối với Hướng dẫn viên: Lấy theo tour đã thiết kế bao nhiêu tiền/ngày
+          // Hướng dẫn viên: Cộng tổng tiền định phí của tất cả tour đã hoàn thành + Phụ cấp lưu đêm & liên lạc
           defaultBase = totalGuidePay;
           defaultDays = totalGuideDays;
-          defaultAllowance = 0.00;
-          defaultNet = totalGuidePay;
-          defaultNotes = totalGuideDays > 0 
-            ? `Thù lao ${totalGuideDays} ngày dẫn tour theo giá thiết kế tour` 
-            : 'Chưa có lịch tour trong tháng';
+          defaultAllowance = totalGuideAllowance;
+          defaultNet = totalGuidePay + totalGuideAllowance;
+          defaultNotes = myGuideTours.length > 0
+            ? `Hoàn thành ${myGuideTours.length} tour (${totalGuideDays} ngày) + Phụ cấp lưu đêm & liên lạc`
+            : 'Chưa có tour hoàn thành trong tháng';
         } else if (isDriver) {
           salaryType = 'driver';
           // Đối với Tài xế: Đề xuất Lương cứng 5.000.000 ₫ + Công tác phí chạy tour 400.000 ₫/ngày tour

@@ -214,7 +214,7 @@ const HRPayroll = () => {
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
             <strong style={{ color: '#15803d' }}>🚩 Hướng dẫn viên (Tour Guide):</strong>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
-              Lấy trực tiếp từ <strong>đơn giá thiết kế tour</strong> (500.000 ₫ - 1.000.000 ₫/ngày) × <strong>số ngày tour thực tế</strong> được phân công trong tháng.
+              Cộng tổng <strong>tiền định phí HDV</strong> (Đơn giá HDV/ngày × Số ngày) của tất cả tour <strong>đã hoàn thành</strong> + <strong>Phụ cấp</strong> (150.000 ₫/đêm lưu trú + 50.000 ₫/tour liên lạc).
             </div>
           </div>
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #fed7aa' }}>
@@ -361,6 +361,11 @@ const HRPayroll = () => {
                           background: isLocked ? '#f1f5f9' : (isDriver && item.allowance > 0 ? '#fff7ed' : '#fff')
                         }}
                       />
+                      {isGuide && item.allowance > 0 && (
+                        <div style={{ fontSize: '11px', color: '#15803d', marginTop: '2px' }}>
+                          Lưu đêm 150k + 50k/tour
+                        </div>
+                      )}
                       {isDriver && item.allowance > 0 && (
                         <div style={{ fontSize: '11px', color: '#c2410c', marginTop: '2px' }}>
                           Phí tour ({item.working_days}x400k)
@@ -598,7 +603,7 @@ const HRPayroll = () => {
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isDriver ? 'Công tác phí chạy tour (400k/ngày):' : 'Phụ cấp:'}</span>
+                    <span>{isGuide ? 'Phụ cấp (Lưu đêm 150k/đêm + Liên lạc 50k/tour):' : (isDriver ? 'Công tác phí chạy tour (400k/ngày):' : 'Phụ cấp:')}</span>
                     <span style={{ color: '#166534', fontWeight: '600' }}>+ {formatCurrency(selectedSlip.allowance)}</span>
                   </div>
 
