@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import ErrorBoundary from './ErrorBoundary';
 import StaffNotificationBell from './StaffNotificationBell';
+import { clearChatSessionOnLogout } from '../utils/authSession';
 
 const TourManagement = lazy(() => import('./TourManagement'));
 const TourForm = lazy(() => import('./TourForm'));
@@ -299,6 +300,7 @@ const Dashboard = () => {
     }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearChatSessionOnLogout();
     navigate('/home');
   };
 

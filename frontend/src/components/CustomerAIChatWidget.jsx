@@ -37,9 +37,36 @@ const CustomerAIChatWidget = () => {
 
   // Lưu lịch sử chat tạm vào sessionStorage
   useEffect(() => {
-    sessionStorage.setItem('travel_ai_chat_messages', JSON.stringify(messages));
+    if (messages.length > 0) {
+      sessionStorage.setItem('travel_ai_chat_messages', JSON.stringify(messages));
+    } else {
+      sessionStorage.removeItem('travel_ai_chat_messages');
+    }
     scrollToBottom();
   }, [messages, isTyping]);
+
+  // Xóa sạch lịch sử chat & đóng khung chat ngay khi người dùng đăng xuất
+  useEffect(() => {
+    const resetChatOnLogout = () => {
+      sessionStorage.removeItem('travel_ai_chat_messages');
+      sessionStorage.removeItem('pending_custom_tour_draft');
+      setMessages([]);
+      setInputQuestion('');
+      setIsTyping(false);
+      setIsOpen(false);
+    };
+    const handleStorageChange = (e) => {
+      if (e.key === 'token' && !e.newValue) {
+        resetChatOnLogout();
+      }
+    };
+    window.addEventListener('travelvn:logout', resetChatOnLogout);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('travelvn:logout', resetChatOnLogout);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

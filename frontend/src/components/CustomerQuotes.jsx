@@ -5,6 +5,7 @@ import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { useRealtime } from '../services/realtimeService';
+import { clearChatSessionOnLogout } from '../utils/authSession';
 import '../index.css';
 
 const cleanHotelDisplayName = (name) => {
@@ -335,6 +336,7 @@ const CustomerQuotes = () => {
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        clearChatSessionOnLogout();
         navigate('/login');
     };
 

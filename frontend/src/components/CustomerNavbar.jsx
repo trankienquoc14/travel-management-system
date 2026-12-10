@@ -5,6 +5,7 @@ import UserProfile from './UserProfile';
 import soundService from '../utils/soundService';
 import { notifyBell } from '../context/NotificationContext';
 import { useRealtime } from '../services/realtimeService';
+import { clearChatSessionOnLogout } from '../utils/authSession';
 
 const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
@@ -136,6 +137,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        clearChatSessionOnLogout();
         setUser(null);
         setNotifications([]);
         setUnreadCount(0);

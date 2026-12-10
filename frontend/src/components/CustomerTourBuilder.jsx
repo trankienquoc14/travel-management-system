@@ -5,6 +5,7 @@ import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import '../styles/CustomerTourBuilder.css';
 import '../index.css';
+import { clearChatSessionOnLogout } from '../utils/authSession';
 import { 
     MapPin as FiMapPin, Calendar as FiCalendar, Users as FiUsers, DollarSign as FiDollarSign, 
     CheckCircle as FiCheckCircle, ChevronRight as FiChevronRight, ChevronLeft as FiChevronLeft,
@@ -532,6 +533,7 @@ const CustomerTourBuilder = () => {
 
     const handleLogout = () => {
         localStorage.clear();
+        clearChatSessionOnLogout();
         navigate('/login');
     };
 
