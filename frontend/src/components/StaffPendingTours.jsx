@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import { 
     Search, 
     Filter, 
@@ -35,7 +36,7 @@ const resolveTourImage = (url) => {
     let clean = url.trim();
     if (!clean.startsWith('/')) clean = '/' + clean;
     if (!clean.startsWith('/uploads/')) clean = '/uploads' + clean;
-    return 'http://localhost:5000' + clean;
+    return resolveAssetUrl(clean);
 };
 
 const formatMoney = (amount) => {

@@ -425,11 +425,17 @@ const MyBookings = () => {
     const [itineraryModalBooking, setItineraryModalBooking] = useState(null);
     const [remoteDays, setRemoteDays] = useState(null);
     const [loadingRemote, setLoadingRemote] = useState(false);
+    const [destinations, setDestinations] = useState([]);
     const [reviewModalData, setReviewModalData] = useState(null); // Modal Đánh giá tour
     
     useEffect(() => {
         const fetchRemote = async () => {
             if (!itineraryModalBooking) return;
+            if (destinations.length === 0) {
+                axios.get('http://localhost:5000/api/destinations')
+                    .then(r => { if (r.data?.success && Array.isArray(r.data.data)) setDestinations(r.data.data); })
+                    .catch(() => {});
+            }
             let localDays = [];
             try {
                 if (itineraryModalBooking.design_data) {

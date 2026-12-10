@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import ActivityItem from './ActivityItem';
+import { resolveAssetUrl } from '../../utils/apiConfig';
 
 const DayCard = ({ day, dIndex, days, setDays, destinations, allServices, dayImages, setDayImages, dayImagePreviews, setDayImagePreviews, requestData }) => {
     const [places, setPlaces] = useState([]);
@@ -154,7 +155,7 @@ const DayCard = ({ day, dIndex, days, setDays, destinations, allServices, dayIma
                             </>
                         ) : (dayImagePreviews && dayImagePreviews[day.dayIndex]) ? (
                              <>
-                                <img src={'http://localhost:5000' + dayImagePreviews[day.dayIndex]} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <img src={resolveAssetUrl(dayImagePreviews[day.dayIndex])} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 <button onClick={() => { const newPrv = {...dayImagePreviews}; delete newPrv[day.dayIndex]; setDayImagePreviews(newPrv); }} style={{ position: 'absolute', top: 2, right: 2, background: 'red', color: 'white', border: 'none', borderRadius: '50%', cursor: 'pointer', fontSize: '10px', width: '20px', height: '20px' }}>x</button>
                             </>
                         ) : (

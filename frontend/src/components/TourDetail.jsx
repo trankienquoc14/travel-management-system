@@ -4,6 +4,7 @@ import axios from 'axios';
 import CustomerFooter from './CustomerFooter';
 import CustomerNavbar from './CustomerNavbar';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import { extractTourId, createTourSlug } from '../utils/slugify';
 import { getImageUrl } from '../utils/imageUrl';
 import TourReviewModal from './TourReviewModal';
@@ -81,7 +82,7 @@ const DayItem = ({ day, isOldFormat, index, getDestString, tour, parsedDesign, d
         let path = img;
         if (path.startsWith('/uploads/')) path = path.replace('/uploads/', '');
         if (!path.startsWith('uploads/')) path = 'uploads/' + path;
-        img = 'http://localhost:5000/' + path;
+        img = resolveAssetUrl(path);
     }
     img = img || bgImage;
 
@@ -1284,7 +1285,7 @@ const TourDetail = () => {
                                                     overflow: 'hidden'
                                                 }}>
                                                     {rev.customer_avatar ? (
-                                                        <img src={rev.customer_avatar.startsWith('http') ? rev.customer_avatar : `http://localhost:5000${rev.customer_avatar}`} alt={rev.customer_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        <img src={resolveAssetUrl(rev.customer_avatar)} alt={rev.customer_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     ) : (
                                                         (rev.customer_name || 'K').charAt(0).toUpperCase()
                                                     )}
@@ -1359,7 +1360,7 @@ const TourDetail = () => {
                                                 </div>
                                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                                                     {rev.images.map((imgUrl, imgIdx) => {
-                                                        const fullSrc = imgUrl.startsWith('http') ? imgUrl : `http://localhost:5000${imgUrl}`;
+                                                        const fullSrc = resolveAssetUrl(imgUrl);
                                                         return (
                                                             <div
                                                                 key={imgIdx}

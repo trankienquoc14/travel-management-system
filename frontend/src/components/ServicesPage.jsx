@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import ServiceBookingModal from './ServiceBookingModal';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import '../index.css';
 
 const ServicesPage = () => {
@@ -95,7 +96,7 @@ const ServicesPage = () => {
         if (!url) return 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?q=80&w=1200';
         if (url.startsWith('http')) return url;
         const clean = url.replace(/^\/?uploads\//, '');
-        return `http://localhost:5000/uploads/${clean}`;
+        return resolveAssetUrl(`/uploads/${clean}`);
     };
 
     const formatCurrency = (amount) => {

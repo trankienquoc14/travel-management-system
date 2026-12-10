@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { useRealtime } from '../services/realtimeService';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import { 
     Calculator, DollarSign, Users, Bus, UserCheck, Utensils, Hotel, 
     Ticket, ShieldCheck, TrendingUp, RotateCcw, Check, X, AlertCircle, Sparkles 
@@ -168,7 +169,7 @@ const TourManagement = () => {
         if (url.startsWith('http')) return url;
         let imagePath = url.startsWith('/') ? url.substring(1) : url;
         if (!imagePath.startsWith('uploads/')) imagePath = `uploads/${imagePath}`;
-        return `http://localhost:5000/${imagePath}`;
+        return resolveAssetUrl(imagePath);
     };
 
     const handleDelete = async (id) => {

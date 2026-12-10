@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useRealtime } from '../services/realtimeService';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import { 
     Search,
     Plus,
@@ -4830,7 +4831,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                                                 {days.map((day) => {
                                                     const userUploadedImg = parsedItinerary.dayImages?.[day?.dayIndex];
                                                     const imageUrl = userUploadedImg 
-                                                        ? (userUploadedImg.startsWith('/') ? `http://localhost:5000${userUploadedImg}` : userUploadedImg)
+                                                        ? resolveAssetUrl(userUploadedImg)
                                                         : defaultImg;
 
                                                     return (

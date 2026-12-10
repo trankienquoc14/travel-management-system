@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
 import { getOperationStatusInfo, getDepartureDisplayStatus } from '../utils/operationGuard';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import '../styles/partner.css';
 
 const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -2136,7 +2137,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                               {up.image_url && (
                                 <div style={{ marginTop: '8px' }}>
                                   <img 
-                                    src={up.image_url.startsWith('blob:') ? up.image_url : `http://localhost:5000${up.image_url}`} 
+                                    src={resolveAssetUrl(up.image_url)} 
                                     alt="Live Trip" 
                                     style={{ maxWidth: '100%', maxHeight: '200px', borderRadius: '6px', objectFit: 'cover', border: '1px solid #cbd5e1' }} 
                                   />
@@ -2197,7 +2198,7 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                           
                           {inc.image_url && (
                             <div style={{ marginBottom: '8px' }}>
-                              <a href={`http://localhost:5000${inc.image_url}`} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#1e3a8a', textDecoration: 'underline', fontWeight: '600' }}>🖼️ Xem hình ảnh hiện trường sự cố</a>
+                              <a href={resolveAssetUrl(inc.image_url)} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#1e3a8a', textDecoration: 'underline', fontWeight: '600' }}>🖼️ Xem hình ảnh hiện trường sự cố</a>
                             </div>
                           )}
 

@@ -1146,11 +1146,11 @@ exports.getVehicles = async (req, res) => {
                 vsd.vehicle_type as vehicle_detail_type,
                 vsd.vehicle_model,
                 (
-                    SELECT COUNT(*) FROM travel_management.vehicles v 
+                    SELECT COUNT(*) FROM vehicles v 
                     WHERE v.service_id = s.service_id
                 ) as total_vehicles_count,
                 (
-                    SELECT COUNT(*) FROM travel_management.vehicles v 
+                    SELECT COUNT(*) FROM vehicles v 
                     WHERE v.service_id = s.service_id AND v.status = 'AVAILABLE'
                 ) as available_vehicles_count,
                 s.status,

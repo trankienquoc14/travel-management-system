@@ -118,7 +118,8 @@ const StaffPaymentManagement = () => {
         parsedDepDate: depDate, 
         parsedStartLoc: startLoc, 
         parsedEndLoc: endLoc,
-        fallbackTourName
+        fallbackTourName,
+        matchedCustomerName: matchedBook.customer_name || ''
     };
   });
 
@@ -134,7 +135,7 @@ const StaffPaymentManagement = () => {
 
 
     // 4. Advanced Search Filter
-    const searchStr = `${item.parsedEndLoc} ${item.fallbackTourName} ${item.customer_name || matchedBook.customer_name || ''} ${item.booking_id} #bkg-${item.booking_id} bkg-${item.booking_id}`.toLowerCase();
+    const searchStr = `${item.parsedEndLoc} ${item.fallbackTourName} ${item.customer_name || item.matchedCustomerName || ''} ${item.booking_id} #bkg-${item.booking_id} bkg-${item.booking_id}`.toLowerCase();
     if (filterEndLoc && filterEndLoc.trim() !== '') {
         if (!searchStr.includes(filterEndLoc.trim().toLowerCase())) return false;
     }

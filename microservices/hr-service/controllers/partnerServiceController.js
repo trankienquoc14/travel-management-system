@@ -9,15 +9,15 @@ exports.getMyInventory = async (req, res) => {
             return res.status(401).json({ success: false, message: 'Lỗi Token!' });
         }
 
-        // Đã sửa: Nối bảng qua u.email = p.email 
         const [services] = await sequelize.query(`
-            SELECT ps.*, s.service_name, s.service_type, ps.unit_price as price
-            FROM services ps
-            JOIN services s ON ps.service_id = s.service_id
-            JOIN partners p ON ps.partner_id = p.partner_id
+            SELECT s.*, s.service_id as partner_service_id,
+                   COALESCE(NULLIF(s.selling_price, 0), s.base_cost) as price,
+                   s.capacity as available_quantity
+            FROM services s
+            JOIN partners p ON s.partner_id = p.partner_id
             JOIN users u ON u.email = p.email
             WHERE u.user_id = ?
-            ORDER BY ps.partner_service_id DESC
+            ORDER BY s.service_id DESC
         `, { replacements: [userId] });
 
         res.status(200).json({ success: true, data: services });
@@ -58,21 +58,14 @@ exports.addServiceToInventory = async (req, res) => {
             finalImageUrl = `/uploads/${req.file.filename}`;
         }
 
-        // Bước 1: Tạo một Master Service ở trạng thái Pending (Chờ duyệt)
-        const [insertId, metadata] = await sequelize.query(`
+        // Tạo Dịch vụ mới trong bảng services với trạng thái Pending (Chờ duyệt)
+        await sequelize.query(`
             INSERT INTO services (service_name, service_type, description, image_url, partner_id, destination_id, unit, base_cost, selling_price, capacity, status)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')
         `, { replacements: [
             service_name, service_type || 'Khách sạn', description || '', finalImageUrl, partner_id,
-            destination_id || null, unit || '', 0, 0, capacity || 0
+            destination_id || null, unit || '', Number(price) || 0, Number(price) || 0, Number(capacity || available_quantity) || 0
         ] });
-        const newServiceId = insertId;
-
-        // Bước 2: Thêm vào kho của đối tác với trạng thái Pending
-        await sequelize.query(`
-            INSERT INTO services (partner_id, service_id, unit_price, available_quantity, status)
-            VALUES (?, ?, ?, ?, 'Pending')
-        `, { replacements: [partner_id, newServiceId, price, available_quantity] });
 
         res.status(201).json({ success: true, message: 'Đã gửi yêu cầu thêm dịch vụ mới! Đang chờ Quản lý duyệt.' });
     } catch (error) {
@@ -91,11 +84,11 @@ exports.deletePartnerService = async (req, res) => {
 
         if (!isStaffOrAdmin) {
             const [owned] = await sequelize.query(`
-                SELECT ps.partner_service_id
-                FROM services ps
-                JOIN partners p ON ps.partner_id = p.partner_id
+                SELECT s.service_id
+                FROM services s
+                JOIN partners p ON s.partner_id = p.partner_id
                 JOIN users u ON u.email = p.email
-                WHERE ps.partner_service_id = ? AND u.user_id = ?
+                WHERE s.service_id = ? AND u.user_id = ?
             `, { replacements: [id, userId] });
 
             if (owned.length === 0) {
@@ -106,7 +99,7 @@ exports.deletePartnerService = async (req, res) => {
         // Xóa hẳn khỏi database
         const [result] = await sequelize.query(`
             DELETE FROM services 
-            WHERE partner_service_id = ?
+            WHERE service_id = ?
         `, { replacements: [id] });
 
         if (result.affectedRows === 0) {
@@ -132,11 +125,11 @@ exports.updatePartnerService = async (req, res) => {
 
         // 1. Kiểm tra quyền sở hữu
         const [rows] = await sequelize.query(`
-            SELECT ps.partner_service_id 
-            FROM services ps
-            JOIN partners p ON ps.partner_id = p.partner_id
+            SELECT s.service_id 
+            FROM services s
+            JOIN partners p ON s.partner_id = p.partner_id
             JOIN users u ON u.email = p.email
-            WHERE ps.partner_service_id = ? AND u.user_id = ?
+            WHERE s.service_id = ? AND u.user_id = ?
         `, { replacements: [id, userId] });
 
         if (rows.length === 0) {
@@ -146,9 +139,9 @@ exports.updatePartnerService = async (req, res) => {
         // 2. Cập nhật dữ liệu
         await sequelize.query(`
             UPDATE services 
-            SET unit_price = ?, available_quantity = ?
-            WHERE partner_service_id = ?
-        `, { replacements: [price, available_quantity, id] });
+            SET base_cost = ?, selling_price = ?, capacity = ?
+            WHERE service_id = ?
+        `, { replacements: [Number(price) || 0, Number(price) || 0, Number(available_quantity) || 0, id] });
 
         res.status(200).json({ success: true, message: 'Đã cập nhật giá và số lượng thành công!' });
     } catch (error) {
@@ -165,11 +158,11 @@ exports.getServicesByDestination = async (req, res) => {
 
         // Lấy KS ở tỉnh đó HOẶC Xe cộ toàn quốc (NULL)
         let query = `
-            SELECT ps.partner_service_id, p.partner_name, p.partner_type, s.service_name, s.image_url, ps.unit_price as price
-            FROM services ps
-            JOIN partners p ON ps.partner_id = p.partner_id
-            JOIN services s ON ps.service_id = s.service_id
-            WHERE p.status = 'Active' AND ps.status = 'Active'
+            SELECT s.service_id as partner_service_id, p.partner_name, p.partner_type, s.service_name, s.image_url,
+                   COALESCE(NULLIF(s.selling_price, 0), s.base_cost) as price
+            FROM services s
+            JOIN partners p ON s.partner_id = p.partner_id
+            WHERE p.status = 'Active' AND s.status = 'Active'
         `;
         let replacements = [];
 

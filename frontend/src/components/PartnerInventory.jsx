@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../styles/partner.css';
+import { resolveAssetUrl } from '../utils/apiConfig';
 
 const PartnerInventory = () => {
     const [myServices, setMyServices] = useState([]);
@@ -155,7 +156,7 @@ const PartnerInventory = () => {
                                         <td className="partner-name">
                                             {item.image_url && (
                                                 <img 
-                                                    src={`http://localhost:5000${item.image_url}`} 
+                                                    src={resolveAssetUrl(item.image_url)} 
                                                     alt="thumb" 
                                                     style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px', marginRight: '10px', verticalAlign: 'middle', display: 'inline-block' }} 
                                                 />

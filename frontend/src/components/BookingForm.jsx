@@ -253,11 +253,36 @@ const BookingFormInner = () => {
         }
     }, [navigate, bookingData]);
 
+    const isCustom = Boolean(bookingData?.isCustomTour);
+    const quote = bookingData?.quoteData;
+    const tour = bookingData?.tour;
+
+    let depDateObj = null;
+    if (tour?.departures && bookingData?.departureId) {
+        const dep = tour.departures.find(d => String(d.departure_id) === String(bookingData.departureId) || String(d.id) === String(bookingData.departureId));
+        if (dep && dep.departure_date) {
+            depDateObj = new Date(dep.departure_date);
+        }
+    }
+    if (!depDateObj && bookingData?.departure_date) {
+        depDateObj = new Date(bookingData.departure_date);
+    }
+    if (!depDateObj && bookingData?.selectedDeparture) {
+        if (typeof bookingData.selectedDeparture === 'object' && bookingData.selectedDeparture.departure_date) {
+            depDateObj = new Date(bookingData.selectedDeparture.departure_date);
+        } else if (typeof bookingData.selectedDeparture === 'string') {
+            depDateObj = new Date(bookingData.selectedDeparture);
+        }
+    }
+    if (!depDateObj && isCustom && quote?.departure_date) {
+        depDateObj = new Date(quote.departure_date);
+    }
+
+    // --- BẢNG QUY TẮC ĐỘ TUỔI HÀNH KHÁCH DỰA TRÊN NGÀY KHỞI HÀNH TOUR ---
+    const ageRules = useMemo(() => getPassengerAgeRules(depDateObj), [depDateObj]);
+
     if (!bookingData) return null;
 
-    const isCustom = bookingData.isCustomTour;
-    const quote = bookingData.quoteData;
-    const tour = bookingData.tour;
     const selDep = bookingData.selectedDeparture; // Might be passed from TourDetail? Actually let's just use what's available.
 
     const parsedDesign = isCustom
@@ -271,24 +296,6 @@ const BookingFormInner = () => {
     // --- 1. DEPARTURE & RETURN DATES ---
     let depDateStr = 'Đang cập nhật';
     let retDateStr = 'Đang cập nhật';
-    let depDateObj = null;
-
-    if (tour?.departures && bookingData.departureId) {
-        const dep = tour.departures.find(d => String(d.departure_id) === String(bookingData.departureId) || String(d.id) === String(bookingData.departureId));
-        if (dep && dep.departure_date) {
-            depDateObj = new Date(dep.departure_date);
-        }
-    }
-    if (!depDateObj && bookingData.departure_date) {
-        depDateObj = new Date(bookingData.departure_date);
-    }
-    if (!depDateObj && bookingData.selectedDeparture) {
-        if (typeof bookingData.selectedDeparture === 'object' && bookingData.selectedDeparture.departure_date) {
-            depDateObj = new Date(bookingData.selectedDeparture.departure_date);
-        } else if (typeof bookingData.selectedDeparture === 'string') {
-            depDateObj = new Date(bookingData.selectedDeparture);
-        }
-    }
 
     if (depDateObj && !isNaN(depDateObj.getTime())) {
         depDateStr = depDateObj.toLocaleDateString('vi-VN');
@@ -297,13 +304,9 @@ const BookingFormInner = () => {
         retObj.setDate(retObj.getDate() + Math.max(0, durationDays - 1));
         retDateStr = retObj.toLocaleDateString('vi-VN');
     } else if (isCustom && quote) {
-        if (!depDateObj && quote.departure_date) depDateObj = new Date(quote.departure_date);
         depDateStr = quote.departure_date ? new Date(quote.departure_date).toLocaleDateString('vi-VN') : 'Đang cập nhật';
         retDateStr = quote.return_date ? new Date(quote.return_date).toLocaleDateString('vi-VN') : 'Đang cập nhật';
     }
-
-    // --- BẢNG QUY TẮC ĐỘ TUỔI HÀNH KHÁCH DỰA TRÊN NGÀY KHỞI HÀNH TOUR ---
-    const ageRules = useMemo(() => getPassengerAgeRules(depDateObj), [depDateObj]);
 
     // --- 2. TRANSPORT & TIME ---
     const transportType = parsedDesign?.costConfig?.selectedTransport?.service_type;

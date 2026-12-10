@@ -39,7 +39,7 @@ exports.getAllServices = async (req, res) => {
                        hsd.max_adults, hsd.max_children, hsd.max_infants, hsd.min_adults, hsd.single_room_allowed, hsd.single_room_supplement
                 FROM services s
                 LEFT JOIN partners p ON s.partner_id = p.partner_id
-                LEFT JOIN travel_management.destinations d ON s.destination_id = d.destination_id
+                LEFT JOIN destinations d ON s.destination_id = d.destination_id
                 LEFT JOIN vehicle_service_details vsd ON s.service_id = vsd.service_id
                 LEFT JOIN hotel_service_details hsd ON s.service_id = hsd.service_id
                 ORDER BY s.service_id DESC
@@ -48,7 +48,7 @@ exports.getAllServices = async (req, res) => {
                 SELECT service_id, seat_capacity,
                        COUNT(*) AS total_cnt,
                        SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) AS avail_cnt
-                FROM travel_management.vehicles
+                FROM vehicles
                 GROUP BY service_id, seat_capacity
             `).catch(() => [[]])
         ]);
@@ -253,7 +253,7 @@ exports.deduplicateServices = async (req, res) => {
         const [rows] = await sequelize.query(`
             SELECT s.service_id, s.service_name, s.service_type, s.destination_id, s.partner_id, s.status,
                    (SELECT COUNT(*) FROM service_bookings sb WHERE sb.service_id = s.service_id) AS booking_refs,
-                   (SELECT COUNT(*) FROM travel_management.vehicles v WHERE v.service_id = s.service_id) AS vehicle_refs
+                   (SELECT COUNT(*) FROM vehicles v WHERE v.service_id = s.service_id) AS vehicle_refs
             FROM services s
             WHERE s.service_type = ?
             ORDER BY s.service_id DESC

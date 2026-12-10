@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { resolveAssetUrl } from '../utils/apiConfig';
 
 const UserProfile = ({ onProfileUpdated }) => {
     const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'password'
@@ -350,7 +351,7 @@ const UserProfile = ({ onProfileUpdated }) => {
                     }}>
                         {avatar ? (
                             <img
-                                src={avatar.startsWith('data:') || avatar.startsWith('http') ? avatar : `http://localhost:5000${avatar}`}
+                                src={resolveAssetUrl(avatar)}
                                 alt="Avatar"
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                             />

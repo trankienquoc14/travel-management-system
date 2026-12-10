@@ -4,6 +4,7 @@ import axios from 'axios';
 import ErrorBoundary from './ErrorBoundary';
 import StaffNotificationBell from './StaffNotificationBell';
 import { clearChatSessionOnLogout } from '../utils/authSession';
+import { resolveAssetUrl } from '../utils/apiConfig';
 
 const TourManagement = lazy(() => import('./TourManagement'));
 const TourForm = lazy(() => import('./TourForm'));
@@ -972,7 +973,7 @@ const Dashboard = () => {
             <div className="user-profile" style={{ cursor: 'pointer' }} onClick={() => setActiveTab('profile')} title="Bấm để xem & chỉnh sửa Hồ sơ cá nhân">
               <div className="avatar" style={{ width: '36px', height: '36px', borderRadius: '50%', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0284c7', color: '#fff', fontWeight: '800' }}>
                 {user.avatar ? (
-                  <img src={user.avatar.startsWith('data:') || user.avatar.startsWith('http') ? user.avatar : `http://localhost:5000${user.avatar}`} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={resolveAssetUrl(user.avatar)} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   (user.fullName || 'U').charAt(0).toUpperCase()
                 )}

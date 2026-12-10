@@ -2140,7 +2140,7 @@ exports.bookStandaloneService = async (req, res) => {
 
         // Lấy thông tin partner_id và đơn giá thực tế từ bảng services (chống sửa giá từ client)
         const [serviceData] = await sequelize.query(
-            'SELECT partner_id, selling_price, base_cost FROM travel_management.services WHERE service_id = ?',
+            'SELECT partner_id, selling_price, base_cost FROM services WHERE service_id = ?',
             { replacements: [service_id] }
         );
         if (serviceData.length === 0) {
@@ -2196,7 +2196,7 @@ exports.getMyServiceBookings = async (req, res) => {
                    CASE WHEN sb.status IN ('Paid', 'Completed') THEN 'Paid' ELSE 'Unpaid' END AS payment_status,
                    s.service_name, s.service_type, s.image_url, s.unit
             FROM service_bookings sb
-            JOIN travel_management.services s ON sb.service_id = s.service_id
+            JOIN services s ON sb.service_id = s.service_id
             WHERE sb.customer_id = ?
             ORDER BY sb.created_at DESC
         `, {
@@ -2218,7 +2218,7 @@ exports.getAllServiceBookingsAdmin = async (req, res) => {
                    s.service_name, s.service_type, s.image_url, s.unit,
                    (SELECT status FROM service_requests sr WHERE sr.service_booking_id = sb.booking_id ORDER BY created_at DESC LIMIT 1) as partner_status
             FROM service_bookings sb
-            JOIN travel_management.services s ON sb.service_id = s.service_id
+            JOIN services s ON sb.service_id = s.service_id
             ORDER BY sb.created_at DESC
         `);
 
@@ -2281,7 +2281,7 @@ exports.forwardToPartner = async (req, res) => {
         if (!booking) return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu đặt dịch vụ' });
 
         // Lấy thông tin partner_id từ bảng services
-        const [serviceData] = await sequelize.query('SELECT partner_id FROM travel_management.services WHERE service_id = ?', {
+        const [serviceData] = await sequelize.query('SELECT partner_id FROM services WHERE service_id = ?', {
             replacements: [booking.service_id]
         });
         
@@ -2321,7 +2321,7 @@ exports.getPartnerRequests = async (req, res) => {
         const user_id = req.user.user_id || req.user.id; // Tài khoản đang đăng nhập
         
         // Lấy email của user
-        const [userData] = await sequelize.query('SELECT email FROM travel_management.users WHERE user_id = ?', {
+        const [userData] = await sequelize.query('SELECT email FROM users WHERE user_id = ?', {
             replacements: [user_id]
         });
         
@@ -2330,7 +2330,7 @@ exports.getPartnerRequests = async (req, res) => {
         }
         
         // Tìm partner_id từ bảng partners thông qua email
-        const [partnerData] = await sequelize.query('SELECT partner_id FROM travel_management.partners WHERE email = ?', {
+        const [partnerData] = await sequelize.query('SELECT partner_id FROM partners WHERE email = ?', {
             replacements: [userData[0].email]
         });
 
@@ -2345,7 +2345,7 @@ exports.getPartnerRequests = async (req, res) => {
                    s.service_name, s.service_type, s.image_url
             FROM service_requests sr
             JOIN service_bookings sb ON sr.service_booking_id = sb.booking_id
-            JOIN travel_management.services s ON sb.service_id = s.service_id
+            JOIN services s ON sb.service_id = s.service_id
             WHERE sr.partner_id = ?
             ORDER BY sr.created_at DESC
         `, {
@@ -2417,8 +2417,8 @@ exports.getSepayPaymentInfo = async (req, res) => {
                 SELECT sb.booking_id, sb.customer_id, sb.total_amount, sb.status, sb.voucher_code, sb.created_at,
                        s.service_name, u.full_name AS customer_name
                 FROM service_bookings sb
-                LEFT JOIN travel_management.services s ON sb.service_id = s.service_id
-                LEFT JOIN travel_management.users u ON sb.customer_id = u.user_id
+                LEFT JOIN services s ON sb.service_id = s.service_id
+                LEFT JOIN users u ON sb.customer_id = u.user_id
                 WHERE sb.booking_id = ?
             `, { replacements: [bookingId] });
 

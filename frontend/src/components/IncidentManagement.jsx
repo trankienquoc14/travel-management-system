@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import '../styles/partner.css';
+import { resolveAssetUrl } from '../utils/apiConfig';
 
 const IncidentManagement = () => {
   const [incidents, setIncidents] = useState([]);
@@ -222,7 +223,7 @@ const IncidentManagement = () => {
                     {inc.image_url ? (
                       <div style={{ marginTop: '4px' }}>
                         <a 
-                          href={`http://localhost:5000${inc.image_url}`} 
+                          href={resolveAssetUrl(inc.image_url)} 
                           target="_blank" 
                           rel="noreferrer"
                           style={{

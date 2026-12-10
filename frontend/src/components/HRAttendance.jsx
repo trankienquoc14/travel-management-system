@@ -42,6 +42,22 @@ const HRAttendance = () => {
 
   const [newShift, setNewShift] = useState({ name: '', checkIn: '08:00', checkOut: '17:00', gracePeriod: 15, activeDays: 'T2 - T6' });
 
+  const handleAddShift = (e) => {
+    e.preventDefault();
+    if (!newShift.name.trim()) return;
+    const nextShift = { ...newShift, name: newShift.name.trim(), id: Date.now() };
+    const updated = [...shifts, nextShift];
+    setShifts(updated);
+    localStorage.setItem('company_shifts', JSON.stringify(updated));
+    setNewShift({ name: '', checkIn: '08:00', checkOut: '17:00', gracePeriod: 15, activeDays: 'T2 - T6' });
+  };
+
+  const handleDeleteShift = (id) => {
+    const updated = shifts.filter(s => s.id !== id);
+    setShifts(updated);
+    localStorage.setItem('company_shifts', JSON.stringify(updated));
+  };
+
   // Mẫu Đơn nghỉ phép
   const [leaveRequests, setLeaveRequests] = useState([]);
 

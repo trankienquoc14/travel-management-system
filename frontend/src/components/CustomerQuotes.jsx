@@ -4,6 +4,7 @@ import axios from 'axios';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import { useRealtime } from '../services/realtimeService';
 import { clearChatSessionOnLogout } from '../utils/authSession';
 import '../index.css';
@@ -70,7 +71,7 @@ const DayItem = ({ day, isOldFormat, index, parsedDesign, destinations }) => {
         let path = img;
         if (path.startsWith('/uploads/')) path = path.replace('/uploads/', '');
         if (!path.startsWith('uploads/')) path = 'uploads/' + path;
-        img = 'http://localhost:5000/' + path;
+        img = resolveAssetUrl(path);
     }
     img = img || 'https://images.unsplash.com/photo-1542314831-c6a4d14d8373?q=80&w=2000';
 

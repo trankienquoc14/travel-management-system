@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { getOperationStatusInfo, getDepartureDisplayStatus } from '../utils/operationGuard';
+import { resolveAssetUrl } from '../utils/apiConfig';
 import '../styles/partner.css';
 
 const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, setActiveTab }) => {
@@ -1129,7 +1130,7 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                                 {e.receipt_image ? (
                                   <button
                                     type="button"
-                                    onClick={() => setPreviewReceiptModalUrl(`http://localhost:5000${e.receipt_image}`)}
+                                    onClick={() => setPreviewReceiptModalUrl(resolveAssetUrl(e.receipt_image))}
                                     style={{
                                       background: '#eff6ff',
                                       color: '#0284c7',
@@ -1223,7 +1224,7 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                         {inc.location && <div style={{ fontSize: '12px', color: '#0284c7', fontWeight: '600' }}>📍 Vị trí: {inc.location}</div>}
                         {inc.image_url && (
                           <div style={{ marginTop: '10px' }}>
-                            <a href={`http://localhost:5000${inc.image_url}`} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: '600', fontSize: '12px' }}>📷 Xem ảnh hiện trường sự cố</a>
+                            <a href={resolveAssetUrl(inc.image_url)} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: '600', fontSize: '12px' }}>📷 Xem ảnh hiện trường sự cố</a>
                           </div>
                         )}
                       </div>

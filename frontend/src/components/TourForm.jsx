@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../index.css';
+import { resolveAssetUrl } from '../utils/apiConfig';
 
 const TourForm = ({ tourId, onBack }) => {
     const [activeTab, setActiveTab] = useState('basic');
@@ -57,7 +58,7 @@ const TourForm = ({ tourId, onBack }) => {
                 if (t.image_url) {
                     let imgPath = t.image_url.startsWith('/') ? t.image_url.substring(1) : t.image_url;
                     if (!imgPath.startsWith('uploads/') && !imgPath.startsWith('http')) imgPath = `uploads/${imgPath}`;
-                    setPreviewImage(t.image_url.startsWith('http') ? t.image_url : `http://localhost:5000/${imgPath}`);
+                    setPreviewImage(resolveAssetUrl(imgPath));
                 }
                 if (t.itineraryDays?.length > 0) setItineraryDays(t.itineraryDays);
                 if (t.departures?.length > 0) setDepartures(t.departures);
