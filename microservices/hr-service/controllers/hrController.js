@@ -843,7 +843,17 @@ exports.getPayroll = async (req, res) => {
         const [timekeepingDays] = await sequelize.query(`
           SELECT 
             employee_id,
-            SUM(CASE WHEN status = 'Present' THEN 1.0 WHEN status = 'Late' THEN 1.0 WHEN status = 'Leave' THEN 0.5 ELSE 0.0 END) as calculated_days
+            SUM(
+              CASE 
+                WHEN status IN ('Present', 'Late')
+                  AND face_verified = 1
+                  AND check_in IS NOT NULL AND check_in != ''
+                  AND check_out IS NOT NULL AND check_out != ''
+                THEN 1.0
+                WHEN status = 'Leave' THEN 0.5
+                ELSE 0.0
+              END
+            ) as calculated_days
           FROM timekeeping
           WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
           GROUP BY employee_id
@@ -873,7 +883,17 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 5 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
+            AND (d.operational_status IN ('Confirmed', 'Completed') OR d.status = 'Completed')
+            AND (d.operational_status IS NULL OR d.operational_status != 'Cancelled')
             AND (d.status IS NULL OR d.status != 'Cancelled')
+            AND EXISTS (
+              SELECT 1 FROM timekeeping tk
+              WHERE tk.employee_id = u.user_id
+                AND tk.status IN ('Present', 'Late')
+                AND tk.face_verified = 1
+                AND tk.check_in IS NOT NULL AND tk.check_in != ''
+                AND DATE(tk.work_date) BETWEEN DATE(d.departure_date) AND DATE(COALESCE(d.return_date, d.departure_date))
+            )
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 
@@ -883,7 +903,16 @@ exports.getPayroll = async (req, res) => {
             try { design = JSON.parse(design); } catch(e) {}
           }
           const guideRate = Number(design?.costConfig?.fixed?.guidePerDay) || 500000;
-          const days = Number(gt.duration_days) || 1;
+          let days = Number(gt.duration_days);
+          if (!days || days <= 0) {
+            if (gt.departure_date && gt.return_date) {
+              const d1 = new Date(String(gt.departure_date).split('T')[0] + 'T00:00:00');
+              const d2 = new Date(String(gt.return_date).split('T')[0] + 'T00:00:00');
+              const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+              if (!Number.isNaN(diff) && diff > 0) days = diff;
+            }
+          }
+          days = days > 0 ? days : 1;
           const tourPay = days * guideRate;
 
           if (!guideToursMap[gt.user_id]) guideToursMap[gt.user_id] = [];
@@ -917,12 +946,31 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 8 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
+            AND (d.operational_status IN ('Confirmed', 'Completed') OR d.status = 'Completed')
+            AND (d.operational_status IS NULL OR d.operational_status != 'Cancelled')
             AND (d.status IS NULL OR d.status != 'Cancelled')
+            AND EXISTS (
+              SELECT 1 FROM timekeeping tk
+              WHERE tk.employee_id = u.user_id
+                AND tk.status IN ('Present', 'Late')
+                AND tk.face_verified = 1
+                AND tk.check_in IS NOT NULL AND tk.check_in != ''
+                AND DATE(tk.work_date) BETWEEN DATE(d.departure_date) AND DATE(COALESCE(d.return_date, d.departure_date))
+            )
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 
         driverTrips.forEach(dt => {
-          const days = Number(dt.duration_days) || 1;
+          let days = Number(dt.duration_days);
+          if (!days || days <= 0) {
+            if (dt.departure_date && dt.return_date) {
+              const d1 = new Date(String(dt.departure_date).split('T')[0] + 'T00:00:00');
+              const d2 = new Date(String(dt.return_date).split('T')[0] + 'T00:00:00');
+              const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+              if (!Number.isNaN(diff) && diff > 0) days = diff;
+            }
+          }
+          days = days > 0 ? days : 1;
           const dailyRate = 400000; // Đề xuất chuẩn ERP: 400.000 ₫/ngày chạy tour
           const tripPay = days * dailyRate;
 
