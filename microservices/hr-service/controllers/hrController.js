@@ -883,21 +883,7 @@ exports.getPayroll = async (req, res) => {
           )
           WHERE u.role_id = 5 
             AND DATE_FORMAT(d.departure_date, '%Y-%m') = ?
-<<<<<<< HEAD
             AND d.status = 'Completed'
-=======
-            AND (d.operational_status IN ('Confirmed', 'Completed') OR d.status = 'Completed')
-            AND (d.operational_status IS NULL OR d.operational_status != 'Cancelled')
-            AND (d.status IS NULL OR d.status != 'Cancelled')
-            AND EXISTS (
-              SELECT 1 FROM timekeeping tk
-              WHERE tk.employee_id = u.user_id
-                AND tk.status IN ('Present', 'Late')
-                AND tk.face_verified = 1
-                AND tk.check_in IS NOT NULL AND tk.check_in != ''
-                AND DATE(tk.work_date) BETWEEN DATE(d.departure_date) AND DATE(COALESCE(d.return_date, d.departure_date))
-            )
->>>>>>> 2117a44083f19b23c1c26b84c6facb7b8f55d084
           ORDER BY d.departure_date ASC
         `, { replacements: [month] });
 

@@ -214,11 +214,7 @@ const HRPayroll = () => {
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
             <strong style={{ color: '#15803d' }}>🚩 Hướng dẫn viên (Tour Guide):</strong>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
-<<<<<<< HEAD
               Cộng tổng <strong>tiền định phí HDV</strong> (Đơn giá HDV/ngày × Số ngày) của tất cả tour <strong>đã hoàn thành</strong> + <strong>Phụ cấp</strong> (150.000 ₫/đêm lưu trú + 50.000 ₫/tour liên lạc).
-=======
-              Lấy từ <strong>đơn giá HDV thiết kế tour</strong> (mặc định 500.000 ₫/ngày) × số ngày tour đã xác nhận vận hành / hoàn thành và có chấm công FaceID.
->>>>>>> 2117a44083f19b23c1c26b84c6facb7b8f55d084
             </div>
           </div>
           <div style={{ background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #fed7aa' }}>
@@ -517,7 +513,7 @@ const HRPayroll = () => {
                 {isGuide && (
                   <div style={{ marginBottom: '16px' }}>
                     <div style={{ fontSize: '12px', fontWeight: '700', color: '#166534', textTransform: 'uppercase', marginBottom: '6px', letterSpacing: '0.4px' }}>
-                      Bảng kê chi tiết các tour dẫn trong tháng (Theo thiết kế tour)
+                      Bảng kê chi tiết các tour đã hoàn thành trong tháng (Theo định phí tour)
                     </div>
                     {hasTours ? (
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', border: '1px solid #bbf7d0', borderRadius: '6px', overflow: 'hidden' }}>
@@ -528,6 +524,7 @@ const HRPayroll = () => {
                             <th style={{ padding: '8px 10px', textAlign: 'center' }}>Số ngày</th>
                             <th style={{ padding: '8px 10px', textAlign: 'right' }}>Giá thiết kế</th>
                             <th style={{ padding: '8px 10px', textAlign: 'right' }}>Thù lao tour</th>
+                            <th style={{ padding: '8px 10px', textAlign: 'right' }}>Phụ cấp</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -538,13 +535,14 @@ const HRPayroll = () => {
                               <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: '600' }}>{t.duration_days} ngày</td>
                               <td style={{ padding: '8px 10px', textAlign: 'right', color: '#64748b' }}>{formatCurrency(t.guide_rate)}/ngày</td>
                               <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: '700', color: '#15803d' }}>{formatCurrency(t.tour_pay)}</td>
+                              <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: '600', color: '#0284c7' }}>{formatCurrency(t.guide_allowance)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     ) : (
                       <div style={{ padding: '10px 12px', background: '#f8fafc', borderRadius: '6px', fontSize: '12.5px', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                        * Chưa có tour được phân công trong tháng {month}.
+                        * Chưa có tour nào hoàn thành trong tháng {month}.
                       </div>
                     )}
                   </div>
