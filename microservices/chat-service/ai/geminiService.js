@@ -191,8 +191,36 @@ function getUpcomingValidWeekendDates(minDaysAhead = 10) {
   return [sat || 'Cuối tuần sau nữa', sun || 'Khởi hành sau 15 ngày'];
 }
 
-function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHistory = []) {
+function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHistory = [], currentCustomTourDraft = null) {
   const nextArgs = { ...(args || {}) };
+  const prev = currentCustomTourDraft && typeof currentCustomTourDraft === 'object' ? currentCustomTourDraft : null;
+
+  if (prev) {
+    if (!nextArgs.destination && prev.destination) nextArgs.destination = prev.destination;
+    if (!nextArgs.pickup_location && prev.pickup_location) nextArgs.pickup_location = prev.pickup_location;
+    if (!nextArgs.departure_date && prev.departure_date) nextArgs.departure_date = prev.departure_date;
+    if (!nextArgs.departure_time && prev.departure_time) nextArgs.departure_time = prev.departure_time;
+    if ((nextArgs.duration_days === undefined || nextArgs.duration_days === null) && prev.duration_days) {
+      nextArgs.duration_days = prev.duration_days;
+    }
+    if ((!nextArgs.budget_estimate || Number(nextArgs.budget_estimate) <= 0) && prev.budget_estimate) {
+      nextArgs.budget_estimate = Number(prev.budget_estimate);
+    }
+    if (prev.participants) {
+      if (nextArgs.adults === undefined && prev.participants.adults !== undefined) nextArgs.adults = prev.participants.adults;
+      if (nextArgs.children === undefined && prev.participants.children !== undefined) nextArgs.children = prev.participants.children;
+      if (nextArgs.toddlers === undefined && prev.participants.toddlers !== undefined) nextArgs.toddlers = prev.participants.toddlers;
+      if (nextArgs.infants === undefined && prev.participants.infants !== undefined) nextArgs.infants = prev.participants.infants;
+    }
+    if (!nextArgs.hotelMode && prev.hotelMode) nextArgs.hotelMode = prev.hotelMode;
+    if (!nextArgs.hotelCategory && prev.hotelCategory) nextArgs.hotelCategory = prev.hotelCategory;
+    if (!nextArgs.transportMode && prev.transportMode) nextArgs.transportMode = prev.transportMode;
+    if (!nextArgs.transportCategory && prev.transportCategory) nextArgs.transportCategory = prev.transportCategory;
+    if (!nextArgs.guideMode && prev.guideMode) nextArgs.guideMode = prev.guideMode;
+    if (!nextArgs.mealMode && prev.mealMode) nextArgs.mealMode = prev.mealMode;
+    if (!nextArgs.note && prev.note) nextArgs.note = prev.note;
+  }
+
   if (!nextArgs.pickup_location || !String(nextArgs.pickup_location).trim()) {
     const userTexts = [
       ...(Array.isArray(conversationHistory) ? conversationHistory : [])
@@ -217,11 +245,108 @@ function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHisto
   return nextArgs;
 }
 
+async function tryFastPathCustomTourChip(pool, question, conversationHistory = [], currentCustomTourDraft = null) {
+  if (!currentCustomTourDraft || typeof currentCustomTourDraft !== 'object') return null;
+  const q = String(question || '').trim();
+  if (!q) return null;
+  const normQ = normalizeVi(q);
+
+  let patchArgs = null;
+  let confirmText = '';
+
+  const pickupMatch = q.match(/^(?:đón tại|xuất phát từ)\s+(.+)$/i);
+  if (pickupMatch && pickupMatch[1]) {
+    const loc = pickupMatch[1].trim();
+    patchArgs = { pickup_location: loc };
+    confirmText = `TravelVN đã ghi nhận điểm đón tại **${loc}** rồi ạ.`;
+  } else if (/^(thu bay|chu nhat)\s+\d{1,2}\/\d{1,2}\/\d{4}$/.test(normQ)) {
+    const m = q.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) {
+      const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      patchArgs = { departure_date: iso };
+      confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${q}** rồi ạ.`;
+    }
+  } else if (normQ === 'khoi hanh sau 15 ngay nua' || normQ === 'dau thang sau') {
+    const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    todayVN.setHours(0, 0, 0, 0);
+    let targetDate;
+    if (normQ === 'khoi hanh sau 15 ngay nua') {
+      targetDate = new Date(todayVN.getTime() + 15 * 86400000);
+    } else {
+      targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 1, 1);
+      const diffDays = Math.ceil((targetDate.getTime() - todayVN.getTime()) / 86400000);
+      if (diffDays < 10) {
+        targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 2, 1);
+      }
+    }
+    const iso = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+    const vnLabel = `${String(targetDate.getDate()).padStart(2, '0')}/${String(targetDate.getMonth() + 1).padStart(2, '0')}/${targetDate.getFullYear()}`;
+    patchArgs = { departure_date: iso };
+    confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${vnLabel}** rồi ạ.`;
+  } else if (/^ngan sach\s+\d+(?:[.,]\d+)?\s*(trieu|tr)?(\s*\/\s*khach)?$/.test(normQ)) {
+    const bm = normQ.match(/^ngan sach\s+(\d+(?:[.,]\d+)?)/);
+    if (bm) {
+      const millions = parseFloat(bm[1].replace(',', '.'));
+      const vnd = Math.round(millions * 1000000);
+      if (vnd > 0) {
+        patchArgs = { budget_estimate: vnd };
+        confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
+      }
+    }
+  } else if (normQ === 'khach san 4 sao') {
+    patchArgs = { hotelMode: 'select', hotelCategory: 'luxury' };
+    confirmText = 'TravelVN đã cập nhật tùy chọn **Khách sạn 4-5 sao (cao cấp)** vào bản nháp cho bạn rồi ạ.';
+  } else if (normQ === 'xe limousine rieng') {
+    patchArgs = { transportMode: 'select', transportCategory: 'limousine' };
+    confirmText = 'TravelVN đã cập nhật phương tiện **Xe Limousine riêng** vào bản nháp cho bạn rồi ạ.';
+  } else if (normQ === 'them huong dan vien rieng') {
+    patchArgs = { guideMode: 'company' };
+    confirmText = 'TravelVN đã bổ sung **Hướng dẫn viên riêng theo đoàn** vào bản nháp cho bạn rồi ạ.';
+  }
+
+  if (!patchArgs) return null;
+
+  const mergedArgs = enrichPrepareCustomTourArgs(patchArgs, question, conversationHistory, currentCustomTourDraft);
+  const draftResult = await prepareCustomTourDraft(pool, mergedArgs);
+  const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
+
+  let followUp = '';
+  if (missing.length > 0) {
+    const nextField = missing[0];
+    if (nextField.includes('Điểm đến')) {
+      followUp = '\n\nBạn dự định đi tham quan **điểm đến** nào ạ?';
+    } else if (nextField.includes('Điểm đón')) {
+      followUp = '\n\nĐoàn mình sẽ **khởi hành / đón khách** tại tỉnh/thành phố nào vậy ạ?';
+    } else if (nextField.includes('Ngày khởi hành')) {
+      followUp = '\n\nBạn dự kiến **ngày nào** sẽ khởi hành ạ? *(Lưu ý ngày khởi hành cần cách hôm nay tối thiểu 10 ngày để TravelVN chuẩn bị dịch vụ chu đáo nhất).*';
+    } else if (nextField.includes('Ngân sách')) {
+      followUp = '\n\nBạn dự định **ngân sách ước tính** khoảng bao nhiêu cho mỗi khách ạ?';
+    }
+  } else {
+    followUp = '\n\nToàn bộ thông tin cần thiết đã đầy đủ. Bạn bấm nút **Mở form Thiết kế Tour đã điền sẵn** bên dưới để xem và gửi yêu cầu nhé!';
+  }
+
+  const replyText = `${confirmText}${followUp}`;
+  return {
+    reply: replyText,
+    suggestions: buildSuggestions(question, ['prepareCustomTourDraft'], false, draftResult, replyText),
+    toolsUsed: ['prepareCustomTourDraft'],
+    mode: 'custom_draft_fastpath',
+    handoffSuggested: false,
+    customTourDraft: draftResult
+  };
+}
+
 function buildCustomTourQuickReplies(draftResult, replyText = '') {
   if (!draftResult || !draftResult.isCustomTourDraft) return null;
   const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
   if (missing.length === 0) {
-    return ['Khách sạn 4 sao', 'Xe Limousine riêng', 'Thêm hướng dẫn viên riêng'];
+    const d = draftResult.draft || {};
+    const options = [];
+    if (d.hotelCategory !== 'luxury') options.push('Khách sạn 4 sao');
+    if (d.transportCategory !== 'limousine') options.push('Xe Limousine riêng');
+    if (d.guideMode !== 'company') options.push('Thêm hướng dẫn viên riêng');
+    return options;
   }
 
   const needDestination = missing.some((f) => f.includes('Điểm đến'));
@@ -1198,6 +1323,14 @@ async function callGeminiWithRetry(ai, params, maxRetries = 1) {
         if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
+        if (params?.config?.thinkingConfig && msg.toLowerCase().includes('thinking')) {
+          try {
+            const { thinkingConfig, ...restConfig } = params.config;
+            return await ai.models.generateContent({ ...params, model: modelName, config: restConfig });
+          } catch (retryNoThinkErr) {
+            lastErr = retryNoThinkErr;
+          }
+        }
         console.warn(`[AI_MODEL_ERR] ${modelName} (attempt ${attempt + 1}):`, msg);
         if (msg.includes('not found') || msg.includes('404')) {
           break;
@@ -1231,6 +1364,14 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
         if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
+        if (params?.config?.thinkingConfig && msg.toLowerCase().includes('thinking')) {
+          try {
+            const { thinkingConfig, ...restConfig } = params.config;
+            return await ai.models.generateContentStream({ ...params, model: modelName, config: restConfig });
+          } catch (retryNoThinkErr) {
+            lastErr = retryNoThinkErr;
+          }
+        }
         console.warn(`[AI_MODEL_STREAM_ERR] ${modelName} (attempt ${attempt + 1}):`, msg);
         if (msg.includes('not found') || msg.includes('404')) {
           break;
@@ -1255,12 +1396,17 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
 /**
  * Non-streaming AI response with Gemini Function Calling + RAG + Fallback.
  */
-async function askAI({ pool, question, conversationHistory = [], authUser = null }) {
+async function askAI({ pool, question, conversationHistory = [], currentCustomTourDraft = null, authUser = null }) {
   const normQ = normalizeVi(question);
 
   // Fast-path deterministic security/scope guardrails
   if (detectSensitiveOtherUserQuery(normQ) || detectOutOfScopeQuery(normQ)) {
     return runDeterministicFallback(pool, question, conversationHistory, authUser);
+  }
+
+  const fastDraftReply = await tryFastPathCustomTourChip(pool, question, conversationHistory, currentCustomTourDraft);
+  if (fastDraftReply) {
+    return fastDraftReply;
   }
 
   const ai = createGeminiClient();
@@ -1286,6 +1432,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           config: {
             systemInstruction: buildRuntimeSystemInstruction(),
             temperature: 0.55,
+            thinkingConfig: { thinkingBudget: 0 },
             tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }]
           }
         });
@@ -1302,7 +1449,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
           for (const call of fnCalls) {
             toolsUsed.push(call.name);
             const toolArgs = call.name === 'prepareCustomTourDraft'
-              ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory)
+              ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory, currentCustomTourDraft)
               : (call.args || {});
             const result = await executeErpTool(pool, call.name, toolArgs, { authUser });
             toolResults.push(result);
@@ -1350,7 +1497,7 @@ async function askAI({ pool, question, conversationHistory = [], authUser = null
  * Streaming AI response via callback onChunk(textDelta).
  * Runs Function Calling rounds first if needed, then streams final text chunks in real-time.
  */
-async function askAIStream({ pool, question, conversationHistory = [], authUser = null, onChunk }) {
+async function askAIStream({ pool, question, conversationHistory = [], currentCustomTourDraft = null, authUser = null, onChunk }) {
   const normQ = normalizeVi(question);
 
   const streamTextInChunks = async (fullText) => {
@@ -1365,6 +1512,12 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
     const guardRes = await runDeterministicFallback(pool, question, conversationHistory, authUser);
     await streamTextInChunks(guardRes.reply);
     return guardRes;
+  }
+
+  const fastDraftReply = await tryFastPathCustomTourChip(pool, question, conversationHistory, currentCustomTourDraft);
+  if (fastDraftReply) {
+    await streamTextInChunks(fastDraftReply.reply);
+    return fastDraftReply;
   }
 
   const ai = createGeminiClient();
@@ -1387,6 +1540,7 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
         config: {
           systemInstruction: buildRuntimeSystemInstruction(),
           temperature: 0.3,
+          thinkingConfig: { thinkingBudget: 0 },
           tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }]
         }
       });
@@ -1419,7 +1573,7 @@ async function askAIStream({ pool, question, conversationHistory = [], authUser 
         for (const call of roundFunctionCalls) {
           toolsUsed.push(call.name);
           const toolArgs = call.name === 'prepareCustomTourDraft'
-            ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory)
+            ? enrichPrepareCustomTourArgs(call.args || {}, question, conversationHistory, currentCustomTourDraft)
             : (call.args || {});
           const result = await executeErpTool(pool, call.name, toolArgs, { authUser });
           toolResults.push(result);

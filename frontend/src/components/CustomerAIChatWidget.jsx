@@ -110,6 +110,7 @@ const CustomerAIChatWidget = () => {
     };
 
     const historySnapshot = messages.slice(-8);
+    const latestCustomTourDraft = [...messages].reverse().find(m => m.customTourDraft?.draft)?.customTourDraft?.draft || null;
     setMessages(prev => [...prev, userMsg]);
     setInputQuestion('');
     setIsTyping(true);
@@ -151,7 +152,8 @@ const CustomerAIChatWidget = () => {
           headers,
           body: JSON.stringify({
             question: q,
-            conversationHistory: historySnapshot
+            conversationHistory: historySnapshot,
+            currentCustomTourDraft: latestCustomTourDraft
           })
         });
 
@@ -205,7 +207,8 @@ const CustomerAIChatWidget = () => {
           headers,
           body: JSON.stringify({
             question: q,
-            conversationHistory: historySnapshot
+            conversationHistory: historySnapshot,
+            currentCustomTourDraft: latestCustomTourDraft
           })
         });
         const fallbackData = await fallbackRes.json();

@@ -614,7 +614,7 @@ app.post('/api/chat/ai/parse-tour-draft', async (req, res) => {
 app.post('/api/chat/ai/ask', async (req, res) => {
   const startedAt = Date.now();
   const authUser = extractAuthUser(req);
-  const { question: rawQuestion, conversationHistory } = req.body || {};
+  const { question: rawQuestion, conversationHistory, currentCustomTourDraft } = req.body || {};
 
   const validation = validateQuestion(rawQuestion);
   if (!validation.valid) {
@@ -631,7 +631,7 @@ app.post('/api/chat/ai/ask', async (req, res) => {
 
   try {
     const question = validation.question;
-    const canUseCache = !authUser && (!Array.isArray(conversationHistory) || conversationHistory.length <= 1);
+    const canUseCache = !authUser && !currentCustomTourDraft && (!Array.isArray(conversationHistory) || conversationHistory.length <= 1);
     const cacheKey = question.toLowerCase();
 
     if (canUseCache) {
@@ -653,6 +653,7 @@ app.post('/api/chat/ai/ask', async (req, res) => {
       pool,
       question,
       conversationHistory,
+      currentCustomTourDraft,
       authUser
     });
 
@@ -693,7 +694,7 @@ app.post('/api/chat/ai/ask', async (req, res) => {
 app.post('/api/chat/ai/stream', async (req, res) => {
   const startedAt = Date.now();
   const authUser = extractAuthUser(req);
-  const { question: rawQuestion, conversationHistory } = req.body || {};
+  const { question: rawQuestion, conversationHistory, currentCustomTourDraft } = req.body || {};
 
   const validation = validateQuestion(rawQuestion);
   if (!validation.valid) {
@@ -726,6 +727,7 @@ app.post('/api/chat/ai/stream', async (req, res) => {
       pool,
       question: validation.question,
       conversationHistory,
+      currentCustomTourDraft,
       authUser,
       onChunk: (textDelta) => {
         sendEvent('delta', { text: textDelta });
