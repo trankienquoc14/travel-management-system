@@ -246,16 +246,43 @@ function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHisto
 }
 
 async function tryFastPathCustomTourChip(pool, question, conversationHistory = [], currentCustomTourDraft = null) {
-  if (!currentCustomTourDraft || typeof currentCustomTourDraft !== 'object') return null;
   const q = String(question || '').trim();
   if (!q) return null;
   const normQ = normalizeVi(q);
 
+  // 1. Khởi đầu luồng thiết kế tour riêng khi khách nhắn ý định chung (VD: "tôi muốn thiết kế tour")
+  if (
+    !currentCustomTourDraft &&
+    /^(?:toi muon|minh muon|em muon|anh muon|chi muon|muon|cho toi|giup toi|tu van|can)?\s*(?:thiet ke tour|thiet ke tour rieng|tao tour rieng|dat tour rieng|len lich trinh tour rieng|len lich trinh rieng)(?:\s+theo yeu cau)?[?.!]*$/.test(normQ)
+  ) {
+    const draftResult = await prepareCustomTourDraft(pool, {});
+    const replyText = 'Dạ, TravelVN rất sẵn lòng hỗ trợ bạn thiết kế lịch trình tour riêng theo yêu cầu ạ!\n\nĐể bắt đầu, bạn dự định đi tham quan **điểm đến (tỉnh/thành phố)** nào vậy ạ?';
+    return {
+      reply: replyText,
+      suggestions: buildSuggestions(question, ['prepareCustomTourDraft'], false, draftResult, replyText),
+      toolsUsed: ['prepareCustomTourDraft'],
+      mode: 'custom_draft_fastpath',
+      handoffSuggested: false,
+      customTourDraft: draftResult
+    };
+  }
+
+  if (!currentCustomTourDraft || typeof currentCustomTourDraft !== 'object') return null;
+
   let patchArgs = null;
   let confirmText = '';
 
+  const destChipMatch = q.match(/^đi\s+(.+?)(?:\s+(\d+)\s*n\s*(\d+)\s*đ)?$/i);
   const pickupMatch = q.match(/^(?:đón tại|xuất phát từ)\s+(.+)$/i);
-  if (pickupMatch && pickupMatch[1]) {
+  if (destChipMatch && destChipMatch[1]) {
+    const destName = destChipMatch[1].trim();
+    const daysNum = destChipMatch[2] ? Number(destChipMatch[2]) : undefined;
+    patchArgs = { destination: destName };
+    if (daysNum && daysNum > 0) patchArgs.duration_days = daysNum;
+    confirmText = daysNum
+      ? `TravelVN đã ghi nhận điểm đến **${destName}** (${daysNum} ngày) rồi ạ.`
+      : `TravelVN đã ghi nhận điểm đến **${destName}** rồi ạ.`;
+  } else if (pickupMatch && pickupMatch[1]) {
     const loc = pickupMatch[1].trim();
     patchArgs = { pickup_location: loc };
     confirmText = `TravelVN đã ghi nhận điểm đón tại **${loc}** rồi ạ.`;
@@ -671,6 +698,29 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
       toolsUsed: ['scope_guard'],
       mode: 'guardrail',
       handoffSuggested: false
+    };
+  }
+
+  // 0. Nếu fallback rơi vào ý định thiết kế tour riêng -> mở luồng thu thập bản nháp thay vì trả văn bản tĩnh cũ
+  if (/(thiet ke tour|tour rieng|tao tour rieng|len lich trinh rieng)/.test(normQ)) {
+    const destMatch = DEST_MAP.find((d) => d.regex.test(normQ));
+    const draftResult = await prepareCustomTourDraft(pool, destMatch ? { destination: destMatch.name } : {});
+    const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
+    const firstMissing = missing[0] || '';
+    let askLine = 'Bạn dự định đi tham quan **điểm đến (tỉnh/thành phố)** nào vậy ạ?';
+    if (firstMissing.includes('Điểm đón')) askLine = 'Đoàn mình sẽ **khởi hành / đón khách** tại đâu vậy ạ?';
+    else if (firstMissing.includes('Ngày khởi hành')) askLine = 'Bạn dự kiến **ngày nào** sẽ khởi hành ạ *(cách hôm nay tối thiểu 10 ngày)*?';
+    else if (firstMissing.includes('Ngân sách')) askLine = 'Bạn dự định **ngân sách ước tính** khoảng bao nhiêu cho mỗi khách ạ?';
+    const replyText = destMatch
+      ? `Dạ, TravelVN đã ghi nhận điểm đến **${destMatch.name}** cho tour thiết kế riêng.\n\n${askLine}`
+      : `Dạ, TravelVN rất sẵn lòng hỗ trợ bạn thiết kế lịch trình tour riêng theo yêu cầu ạ!\n\n${askLine}`;
+    return {
+      reply: replyText,
+      suggestions: buildSuggestions(question, ['prepareCustomTourDraft'], false, draftResult, replyText),
+      toolsUsed: ['prepareCustomTourDraft'],
+      mode: 'fallback',
+      handoffSuggested: false,
+      customTourDraft: draftResult
     };
   }
 
