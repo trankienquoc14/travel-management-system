@@ -76,6 +76,19 @@ const CustomerChatWidget = () => {
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const chatWindowRef = useRef(null);
+
+  // Tự động thu nhỏ cửa sổ chat khi click ra ngoài (bỏ qua nếu đang mở xem ảnh lightbox)
+  useEffect(() => {
+    if (!isOpen || previewImage) return;
+    const handleClickOutside = (event) => {
+      if (chatWindowRef.current && !chatWindowRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen, previewImage]);
 
   useEffect(() => {
     conversationRef.current = conversation;
@@ -586,7 +599,9 @@ const CustomerChatWidget = () => {
 
       {/* 2. CỬA SỔ CHAT TRỰC TUYẾN */}
       {isOpen && (
-        <div style={{
+        <div
+          ref={chatWindowRef}
+          style={{
           position: 'fixed',
           bottom: '24px',
           right: '24px',
