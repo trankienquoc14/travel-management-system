@@ -33,7 +33,20 @@ const CustomerAIChatWidget = () => {
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const chatWindowRef = useRef(null);
   const navigate = useNavigate();
+
+  // Tự động thu nhỏ cửa sổ chat khi click ra ngoài
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (event) => {
+      if (chatWindowRef.current && !chatWindowRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
 
   // Lưu lịch sử chat tạm vào sessionStorage
   useEffect(() => {
@@ -475,7 +488,9 @@ const CustomerAIChatWidget = () => {
 
       {/* 2. CỬA SỔ CHAT ROBOT AI */}
       {isOpen && (
-        <div style={{
+        <div
+          ref={chatWindowRef}
+          style={{
           position: 'fixed',
           bottom: '24px',
           right: '24px',
