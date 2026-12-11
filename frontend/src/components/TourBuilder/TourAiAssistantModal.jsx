@@ -99,11 +99,17 @@ const TourAiAssistantModal = ({
       destination_id: p.destination_id || null
     })).filter(p => p.name.trim().length > 0);
 
-    // 2. Khách sạn đã chốt
-    const hotel = propServ.hotel || prefs.hotel || (prefs.hotelName ? { name: prefs.hotelName } : null);
+    // 2. Khách sạn đã chốt (ưu tiên trạng thái khách tự túc nếu nhân viên đã bỏ chọn khi báo giá)
+    const rawHotel = propServ.hotel || prefs.hotel || (prefs.hotelName ? { name: prefs.hotelName } : null);
+    const hotel = rawHotel?.isSelfArranged
+      ? { ...rawHotel, name: 'Khách tự túc lưu trú / khách sạn' }
+      : rawHotel;
 
-    // 3. Phương tiện đã chốt
-    const transport = propServ.transport || prefs.transport || (prefs.transportName ? { name: prefs.transportName } : null);
+    // 3. Phương tiện đã chốt (ưu tiên trạng thái khách tự túc nếu nhân viên đã bỏ chọn khi báo giá)
+    const rawTransport = propServ.transport || prefs.transport || (prefs.transportName ? { name: prefs.transportName } : null);
+    const transport = rawTransport?.isSelfArranged
+      ? { ...rawTransport, name: 'Khách tự túc phương tiện di chuyển' }
+      : rawTransport;
 
     return {
       customerName: requestData.customer_name || 'Khách hàng',
