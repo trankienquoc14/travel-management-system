@@ -1,6 +1,44 @@
 const sequelize = require('../config/database');
 const { doesCustomTourNeedDriver, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
 
+/**
+ * Derive group status from child request counts so list/detail views and DB stay consistent.
+ */
+function deriveGroupStatusFromCounts({ request_count = 0, accepted_count = 0, rejected_count = 0, status = 'PROCESSING' } = {}) {
+    const total = Number(request_count || 0);
+    const accepted = Number(accepted_count || 0);
+    const rejected = Number(rejected_count || 0);
+    if (total > 0) {
+        if (accepted === total) return 'COMPLETED';
+        if (rejected === total) return 'REJECTED';
+        return 'PROCESSING';
+    }
+    return status || 'PROCESSING';
+}
+
+/**
+ * Recalculate and persist service_request_groups.status based on its child service_requests.
+ */
+async function syncGroupStatus(groupId) {
+    if (!groupId) return null;
+    const [stats] = await sequelize.query(
+        `SELECT
+            COUNT(*) as request_count,
+            SUM(CASE WHEN status = 'Accepted' THEN 1 ELSE 0 END) as accepted_count,
+            SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) as rejected_count
+         FROM service_requests
+         WHERE group_id = ?`,
+        { replacements: [groupId] }
+    );
+    const row = stats[0] || {};
+    const nextStatus = deriveGroupStatusFromCounts(row);
+    await sequelize.query(
+        'UPDATE service_request_groups SET status = ? WHERE id = ?',
+        { replacements: [nextStatus, groupId] }
+    );
+    return nextStatus;
+}
+
 exports.getGroups = async (req, res) => {
     try {
         const query = `
@@ -19,7 +57,11 @@ exports.getGroups = async (req, res) => {
             ORDER BY g.created_at DESC
         `;
         const [rows] = await sequelize.query(query);
-        res.status(200).json({ success: true, data: rows });
+        const normalizedRows = rows.map(row => ({
+            ...row,
+            status: deriveGroupStatusFromCounts(row)
+        }));
+        res.status(200).json({ success: true, data: normalizedRows });
     } catch (error) {
         console.error(error);
         res.status(500).json({ success: false, message: 'Server error', error: error.message });
@@ -57,6 +99,12 @@ exports.getGroupById = async (req, res) => {
             ...r,
             request_content: typeof r.request_content === 'string' ? JSON.parse(r.request_content) : r.request_content
         }));
+        group.status = deriveGroupStatusFromCounts({
+            request_count: reqRows.length,
+            accepted_count: reqRows.filter(r => r.status === 'Accepted').length,
+            rejected_count: reqRows.filter(r => r.status === 'Rejected').length,
+            status: group.status
+        });
         
         res.status(200).json({ success: true, data: group });
     } catch (error) {
@@ -352,7 +400,7 @@ exports.acceptRequest = async (req, res) => {
         const partnerType = u[0]?.partner_group;
         const linkedPartnerId = u[0]?.partner_id || null;
         
-        const [sr] = await sequelize.query('SELECT service_type, partner_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
+        const [sr] = await sequelize.query('SELECT service_type, partner_id, group_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
         if (sr.length === 0) return res.status(404).json({ success: false, message: 'Request not found' });
         
         if (linkedPartnerId ? Number(sr[0].partner_id) !== Number(linkedPartnerId) : sr[0].service_type !== partnerType) {
@@ -363,6 +411,7 @@ exports.acceptRequest = async (req, res) => {
             'UPDATE service_requests SET status = "Accepted", responded_by = ?, responded_at = NOW(), response_note = "" WHERE request_id = ?',
             { replacements: [userId, id] }
         );
+        await syncGroupStatus(sr[0].group_id);
 
         // Bắn thông báo Realtime cho Nhân viên điều hành (STAFF)
         try {
@@ -423,7 +472,7 @@ exports.rejectRequest = async (req, res) => {
         const partnerType = u[0]?.partner_group;
         const linkedPartnerId = u[0]?.partner_id || null;
         
-        const [sr] = await sequelize.query('SELECT service_type, partner_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
+        const [sr] = await sequelize.query('SELECT service_type, partner_id, group_id FROM service_requests WHERE request_id = ?', { replacements: [id] });
         if (sr.length === 0) return res.status(404).json({ success: false, message: 'Request not found' });
         
         if (linkedPartnerId ? Number(sr[0].partner_id) !== Number(linkedPartnerId) : sr[0].service_type !== partnerType) {
@@ -434,6 +483,7 @@ exports.rejectRequest = async (req, res) => {
             'UPDATE service_requests SET status = "Rejected", responded_by = ?, responded_at = NOW(), response_note = ? WHERE request_id = ?',
             { replacements: [userId, reason, id] }
         );
+        await syncGroupStatus(sr[0].group_id);
 
         // Bắn thông báo Realtime cho Nhân viên điều hành (STAFF)
         try {
