@@ -12,7 +12,6 @@ const ServiceManagement = lazy(() => import('./ServiceManagement'));
 const ServiceForm = lazy(() => import('./ServiceForm'));
 const PartnerManagement = lazy(() => import('./PartnerManagement'));
 const PartnerForm = lazy(() => import('./PartnerForm'));
-const PartnerInventory = lazy(() => import('./PartnerInventory'));
 const ServiceRequestList = lazy(() => import('./ServiceRequestList'));
 const ServiceRequestCreate = lazy(() => import('./ServiceRequestCreate'));
 const ServiceRequestSupplement = lazy(() => import('./ServiceRequestSupplement'));
@@ -72,7 +71,7 @@ const KeepAliveTab = ({ tabKey, currentTab, visitedTabs, children, style = {} })
 const getDefaultDashboardTab = (parsedUser) => {
   if (!parsedUser) return 'overview';
   if (parsedUser.role === 7 || parsedUser.role === 'Partner' || parsedUser.role_id === 7) {
-    return 'partner_inventory';
+    return 'partner_requests';
   }
   if (parsedUser.role === 6 || parsedUser.role === 'Customer' || parsedUser.role_id === 6) {
     return 'my_bookings';
@@ -903,7 +902,6 @@ const Dashboard = () => {
               {/* ========================================================= */}
               {isPartner && (
                 <>
-                  <li className={activeTab === 'partner_inventory' ? 'active' : ''} onClick={() => setActiveTab('partner_inventory')}>🏪 Kho Dịch vụ của tôi</li>
                   <li className={activeTab === 'partner_requests' ? 'active' : ''} onClick={() => setActiveTab('partner_requests')}>📩 Xử lý Yêu cầu dịch vụ</li>
                   <li className={activeTab === 'partner_summary' ? 'active' : ''} onClick={() => setActiveTab('partner_summary')}>📊 Tổng hợp cung cấp dịch vụ</li>
                 </>
@@ -1173,9 +1171,6 @@ const Dashboard = () => {
           </KeepAliveTab>
 
           {/* Vùng đối tác */}
-          <KeepAliveTab tabKey="partner_inventory" currentTab={activeTab} visitedTabs={visitedTabs}>
-            {isPartner && <PartnerInventory />}
-          </KeepAliveTab>
           <KeepAliveTab tabKey="partner_requests" currentTab={activeTab} visitedTabs={visitedTabs}>
             {isPartner && <PartnerServiceRequests />}
           </KeepAliveTab>
