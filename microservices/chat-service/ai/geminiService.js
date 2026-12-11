@@ -1763,6 +1763,166 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
 }
 
 /**
+ * Resolve transport mode, guide inclusion, and intercity distance for itinerary wording & timing.
+ */
+function resolveTravelContext({ depDestName = '', destName = '', customerTransport = null, clientPrefs = null } = {}) {
+  const transportText = [
+    customerTransport?.name,
+    customerTransport?.service_name,
+    customerTransport?.service_type,
+    clientPrefs?.transportMode,
+    clientPrefs?.transportType,
+    clientPrefs?.transportName
+  ].filter(Boolean).join(' ');
+
+  const isSelfArranged = Boolean(customerTransport?.isSelfArranged) ||
+    /(tự túc|tu tuc|self-arranged|self arranged)/i.test(transportText);
+
+  const isFlight = !isSelfArranged &&
+    /(máy bay|may bay|chuyến bay|flight|hàng không|hang khong|vé bay|ve bay|sân bay|san bay)/i.test(transportText);
+
+  const guideRaw = [
+    clientPrefs?.guideMode,
+    clientPrefs?.guide,
+    clientPrefs?.guideLabel
+  ].filter(Boolean).join(' ');
+  const hasGuide = !(
+    clientPrefs?.guideMode === 'self' ||
+    clientPrefs?.need_guide === false ||
+    clientPrefs?.needGuide === false ||
+    clientPrefs?.hasGuide === false ||
+    /(tự túc|tu tuc|không cần|khong can|không có|khong co)/i.test(guideRaw)
+  );
+
+  let intercityKm = 0;
+  if (depDestName && destName && normalizeVi(depDestName) !== normalizeVi(destName)) {
+    const depCoord = getPlaceCoordinates(depDestName, depDestName);
+    const destCoord = getPlaceCoordinates(destName, destName);
+    if (depCoord && destCoord) {
+      intercityKm = calculateRouteDistance(depCoord, destCoord, 'intercity')?.distanceKm || 0;
+    }
+  }
+
+  return {
+    isSelfArranged,
+    isFlight,
+    hasGuide,
+    intercityKm,
+    isLongDistance: intercityKm >= 350,
+    transportSummary: isSelfArranged
+      ? 'Khách tự túc phương tiện di chuyển'
+      : (isFlight ? 'Di chuyển bằng máy bay' : (customerTransport?.name || customerTransport?.service_name || 'Xe du lịch của công ty'))
+  };
+}
+
+/**
+ * Build realistic Day 1 arrival and Last Day departure activities based on transport, guide, and distance.
+ */
+function buildArrivalDepartureActs({ phase, depDestName = '', destName = '', travelCtx }) {
+  const { isSelfArranged, isFlight, hasGuide, intercityKm, isLongDistance } = travelCtx;
+  const guideSuffix = hasGuide ? ' & HDV' : '';
+  const vehicleActor = hasGuide ? 'Xe & HDV' : 'Xe du lịch';
+
+  if (phase === 'first_day') {
+    if (isSelfArranged) {
+      if (depDestName) {
+        return [
+          { type: 'Di chuyển', name: `Quý khách tự túc phương tiện di chuyển từ ${depDestName} đến ${destName} (chủ động sắp xếp giờ khởi hành)` },
+          { type: 'Ăn trưa', name: `Tập trung tại ${destName}, dùng bữa trưa tại nhà hàng địa phương` },
+          { type: 'Nghỉ ngơi', name: `Nhận phòng khách sạn tại ${destName} và nghỉ ngơi thư giãn` }
+        ];
+      }
+      return [
+        { type: 'Di chuyển', name: `Quý khách tự túc phương tiện di chuyển đến ${destName}` },
+        { type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${destName}` },
+        { type: 'Nghỉ ngơi', name: `Nhận phòng khách sạn tại ${destName} và nghỉ ngơi` }
+      ];
+    }
+
+    if (isFlight) {
+      if (depDestName) {
+        return [
+          { type: 'Di chuyển', name: `${hasGuide ? 'HDV hỗ trợ đón ' : 'Đón '}Quý khách tại ${depDestName} / sân bay, làm thủ tục đáp chuyến bay đi ${destName}` },
+          { type: 'Di chuyển', name: `Đến sân bay ${destName}, ${hasGuide ? 'xe & HDV đón' : 'xe du lịch đón'} Quý khách về khu vực trung tâm` },
+          { type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${destName}` },
+          { type: 'Nghỉ ngơi', name: `Về khách sạn tại ${destName} nhận phòng và nghỉ ngơi thư giãn` }
+        ];
+      }
+      return [
+        { type: 'Di chuyển', name: `${vehicleActor} đón Quý khách tại sân bay ${destName}` },
+        { type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${destName}` },
+        { type: 'Nghỉ ngơi', name: `Về khách sạn tại ${destName} nhận phòng và nghỉ ngơi` }
+      ];
+    }
+
+    if (depDestName) {
+      if (isLongDistance) {
+        return [
+          { type: 'Di chuyển', name: `Xe${guideSuffix} đón Quý khách tại ${depDestName}, khởi hành đi ${destName} (cung đường dài ~${Math.round(intercityKm)} km — khuyến nghị khởi hành từ tối hôm trước hoặc kết hợp chặng bay để kịp lịch trình)` },
+          { type: 'Ăn sáng', name: 'Dừng chân dùng điểm tâm sáng trên cung đường di chuyển' },
+          { type: 'Ăn trưa', name: `Dùng bữa trưa tại trạm dừng / nhà hàng địa phương theo lộ trình` },
+          { type: 'Nghỉ ngơi', name: `Đến ${destName}, về khách sạn nhận phòng và nghỉ ngơi hồi phục sức khỏe` }
+        ];
+      }
+      return [
+        { type: 'Di chuyển', name: `Xe${guideSuffix} đón Quý khách tại ${depDestName}, khởi hành đi ${destName}` },
+        { type: 'Ăn sáng', name: 'Dừng chân dùng điểm tâm sáng trên cung đường di chuyển' },
+        { type: 'Ăn trưa', name: `Đến ${destName}, dùng bữa trưa tại nhà hàng địa phương` },
+        { type: 'Nghỉ ngơi', name: `Về khách sạn tại ${destName} nhận phòng và nghỉ ngơi thư giãn` }
+      ];
+    }
+
+    return [
+      { type: 'Di chuyển', name: `${vehicleActor} đón khách và khởi hành đến ${destName}` },
+      { type: 'Ăn sáng', name: 'Dùng bữa sáng tại điểm hẹn' },
+      { type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${destName}` },
+      { type: 'Nghỉ ngơi', name: `Về khách sạn tại ${destName} nhận phòng và nghỉ ngơi` }
+    ];
+  }
+
+  // phase === 'last_day'
+  if (isSelfArranged) {
+    if (depDestName) {
+      return [
+        { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng địa phương trước khi kết thúc chương trình' },
+        { type: 'Di chuyển', name: `Quý khách tự túc phương tiện di chuyển về lại ${depDestName}, kết thúc chuyến đi tốt đẹp` }
+      ];
+    }
+    return [
+      { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng' },
+      { type: 'Di chuyển', name: `Kết thúc chương trình tham quan tại ${destName}, Quý khách tự túc di chuyển về lại điểm xuất phát` }
+    ];
+  }
+
+  if (isFlight) {
+    if (depDestName) {
+      return [
+        { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng địa phương trước khi ra sân bay' },
+        { type: 'Di chuyển', name: `${vehicleActor} đưa Quý khách ra sân bay ${destName} làm thủ tục bay về ${depDestName}, kết thúc chuyến đi tốt đẹp` }
+      ];
+    }
+    return [
+      { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng' },
+      { type: 'Di chuyển', name: `${vehicleActor} đưa Quý khách ra sân bay ${destName}, chia tay và hẹn gặp lại Quý khách` }
+    ];
+  }
+
+  if (depDestName) {
+    const distNote = isLongDistance ? ` (chặng đường dài ~${Math.round(intercityKm)} km)` : '';
+    return [
+      { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng địa phương trước khi khởi hành' },
+      { type: 'Di chuyển', name: `${hasGuide ? 'HDV cùng Quý khách lên xe' : 'Lên xe'} khởi hành về lại ${depDestName}${distNote}` },
+      { type: 'Di chuyển', name: `Về đến ${depDestName}, xe đưa Quý khách về điểm đón ban đầu, kết thúc chuyến đi tốt đẹp` }
+    ];
+  }
+
+  return [
+    { type: 'Ăn trưa', name: 'Dùng bữa trưa tại nhà hàng' },
+    { type: 'Di chuyển', name: `${vehicleActor} đưa Quý khách ra sân bay/bến xe, chia tay và hẹn gặp lại Quý khách` }
+  ];
+}
+
+/**
  * AI Copilot for Tour Itinerary Design & Audit (Support Office Staff)
  * Supports Departure/Pickup origin, Single Destination tours and Multi-Destination routes.
  */
@@ -2248,20 +2408,21 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       daysPlan.forEach((dp, dayIdx) => {
         const dayActs = [];
         const isOvernight = !dp.isLastDayOfTour;
+        const travelCtx = resolveTravelContext({
+          depDestName: dp.depDest?.destination_name || '',
+          destName: dp.destName,
+          customerTransport,
+          clientPrefs
+        });
 
         if (dp.isFirstDayOfTour) {
-          // Ngày 1: Đón khách, di chuyển, ăn trưa, nhận phòng
-          if (dp.depDest) {
-            dayActs.push({ type: 'Di chuyển', name: `Xe & HDV đón Quý khách tại ${dp.depDest.destination_name}, khởi hành đi ${dp.destName}` });
-            dayActs.push({ type: 'Ăn sáng', name: 'Dừng chân dùng điểm tâm sáng trên cung đường di chuyển' });
-            dayActs.push({ type: 'Ăn trưa', name: `Đến ${dp.destName}, dùng bữa trưa tại nhà hàng địa phương` });
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Về khách sạn tại ${dp.destName} nhận phòng và nghỉ ngơi thư giãn` });
-          } else {
-            dayActs.push({ type: 'Di chuyển', name: `Đón khách và khởi hành đến ${dp.destName}` });
-            dayActs.push({ type: 'Ăn sáng', name: 'Dùng bữa sáng tại điểm hẹn' });
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${dp.destName}` });
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Về khách sạn tại ${dp.destName} nhận phòng và nghỉ ngơi` });
-          }
+          // Ngày 1: Đón khách / tự túc / bay, di chuyển, ăn trưa, nhận phòng
+          dayActs.push(...buildArrivalDepartureActs({
+            phase: 'first_day',
+            depDestName: dp.depDest?.destination_name || '',
+            destName: dp.destName,
+            travelCtx
+          }));
 
           const dayPlaces = daySightseeingBuckets[dayIdx] || [];
           dayPlaces.forEach(p => {
@@ -2303,14 +2464,12 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
           dayActs.push({ type: 'Tham quan', name: `Ghé trung tâm đặc sản hoặc chợ địa phương tham quan và mua sắm quà lưu niệm ${dp.destName}` });
 
-          if (dp.depDest) {
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương trước khi khởi hành` });
-            dayActs.push({ type: 'Di chuyển', name: `Lên xe khởi hành về lại ${dp.depDest.destination_name}` });
-            dayActs.push({ type: 'Di chuyển', name: `Về đến ${dp.depDest.destination_name}, xe đưa Quý khách về điểm đón ban đầu, kết thúc chuyến đi tốt đẹp` });
-          } else {
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng` });
-            dayActs.push({ type: 'Di chuyển', name: `Xe đưa Quý khách ra sân bay/bến xe, chia tay và hẹn gặp lại Quý khách` });
-          }
+          dayActs.push(...buildArrivalDepartureActs({
+            phase: 'last_day',
+            depDestName: dp.depDest?.destination_name || '',
+            destName: dp.destName,
+            travelCtx
+          }));
 
         } else if (dp.isTransferDay && dp.prevDest) {
           // Ngày chuyển tỉnh
@@ -2447,12 +2606,22 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
       let customHighlights = cleanCustomerPlaces.slice(0, 4).map(p => p.name);
       let finalCustomDays = suggestedDays;
 
+      const customTravelCtx = resolveTravelContext({
+        depDestName: depDest?.destination_name || '',
+        destName: activeDestList[0]?.destination_name || destinationName,
+        customerTransport,
+        clientPrefs
+      });
       const aiCustom = createGeminiClient();
       if (aiCustom) {
         try {
           const customPromptText = `Bạn là Chuyên gia Thiết kế Lịch trình Tour Riêng cao cấp tại TravelVN.
 Hãy hoàn thiện lời văn, gắn khung giờ cụ thể (HH:mm - ...) cho lịch trình khung dưới đây mà TUYỆT ĐỐI GIỮ NGUYÊN toàn bộ place_id, price và accommodation của từng ngày.
-QUY TẮC BẮT BUỘC: Các hoạt động trong từng ngày PHẢI xếp theo thứ tự thời gian tăng dần từ sáng → trưa → chiều → tối (VD: 06:00 → 08:30 → 12:00 → 14:30 → 18:30 → 20:00), tuyệt đối không xếp giờ buổi chiều đứng trước buổi sáng.
+QUY TẮC BẮT BUỘC:
+1. Các hoạt động trong từng ngày PHẢI xếp theo thứ tự thời gian tăng dần từ sáng → trưa → chiều → tối (VD: 06:00 → 08:30 → 12:00 → 14:30 → 18:30 → 20:00), tuyệt đối không xếp giờ buổi chiều đứng trước buổi sáng.
+2. TUYỆT ĐỐI TÔN TRỌNG TRẠNG THÁI PHƯƠNG TIỆN & HDV:
+   - Phương tiện khách chốt: ${customTravelCtx.transportSummary}${customTravelCtx.isSelfArranged ? ' (TUYỆT ĐỐI KHÔNG viết "Xe & HDV đón khách" hay "lên xe khởi hành về", phải giữ đúng tinh thần khách tự túc phương tiện)' : ''}
+   - Hướng dẫn viên: ${customTravelCtx.hasGuide ? 'Có HDV đồng hành' : 'Khách tự túc / Không có HDV riêng (TUYỆT ĐỐI KHÔNG ghi "HDV" hay "& HDV" vào lịch trình)'}${customTravelCtx.isLongDistance && !customTravelCtx.isFlight && !customTravelCtx.isSelfArranged ? `\n   - Lưu ý chặng đường dài (~${Math.round(customTravelCtx.intercityKm)} km): Không gượng ép giờ đi xe 6 tiếng tới nơi ngay buổi trưa nếu không hợp lý, giữ nguyên ghi chú khuyến nghị khởi hành sớm hoặc bay.` : ''}
 - Tuyến tour: ${routeLabel} (${daysCount} ngày)
 - Điểm đón & Giờ đón khách thật: ${pickupLocationText} lúc ${depTimeText}
 - Cơ cấu đoàn khách: ${paxInfo || 'Theo hồ sơ'}${custNoteText ? `\n- Ghi chú đặc biệt của khách: ${custNoteText}` : ''}${tourStyle ? `\n- Nhịp độ ưu tiên: ${tourStyle}` : ''}${customPrompt ? `\n- Yêu cầu tinh chỉnh từ nhân viên: ${customPrompt}` : ''}
@@ -2845,19 +3014,20 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
 
         const dayActs = [];
 
+        const travelCtx = resolveTravelContext({
+          depDestName: dp.depDest?.destination_name || '',
+          destName: dp.destName,
+          customerTransport,
+          clientPrefs
+        });
         if (dp.isFirstDayOfTour) {
           // NGÀY 1: ĐÓN KHÁCH, DI CHUYỂN, NHẬN PHÒNG & THAM QUAN BUỔI CHIỀU + CHỢ ĐÊM
-          if (dp.depDest) {
-            dayActs.push({ type: 'Di chuyển', name: `Xe & HDV đón Quý khách tại ${dp.depDest.destination_name}, khởi hành đi ${dp.destName}` });
-            dayActs.push({ type: 'Ăn sáng', name: 'Dừng chân dùng điểm tâm sáng trên cung đường di chuyển' });
-            dayActs.push({ type: 'Ăn trưa', name: `Đến ${dp.destName}, dùng bữa trưa tại nhà hàng địa phương` });
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Về khách sạn tại ${dp.destName} nhận phòng và nghỉ ngơi thư giãn` });
-          } else {
-            dayActs.push({ type: 'Di chuyển', name: `Đón khách và khởi hành đến ${dp.destName}` });
-            dayActs.push({ type: 'Ăn sáng', name: 'Dùng bữa sáng tại khách sạn hoặc điểm hẹn' });
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương ở ${dp.destName}` });
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Về khách sạn tại ${dp.destName} nhận phòng và nghỉ ngơi` });
-          }
+          dayActs.push(...buildArrivalDepartureActs({
+            phase: 'first_day',
+            depDestName: dp.depDest?.destination_name || '',
+            destName: dp.destName,
+            travelCtx
+          }));
 
           // Buổi chiều: Lấy 1 - 2 điểm tham quan nhẹ nhàng trong đất liền (preferEasy = true)
           const day1Places = getUniquePlacesForDay(dp.destId, 2, true);
@@ -2895,14 +3065,12 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
 
           dayActs.push({ type: 'Tham quan', name: `Ghé trung tâm đặc sản hoặc chợ địa phương tham quan và mua sắm quà lưu niệm ${dp.destName}` });
 
-          if (dp.depDest) {
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương trước khi khởi hành` });
-            dayActs.push({ type: 'Di chuyển', name: `Lên xe khởi hành về lại ${dp.depDest.destination_name}` });
-            dayActs.push({ type: 'Di chuyển', name: `Về đến ${dp.depDest.destination_name}, xe đưa Quý khách về điểm đón ban đầu, kết thúc chuyến đi tốt đẹp` });
-          } else {
-            dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng` });
-            dayActs.push({ type: 'Di chuyển', name: `Xe đưa Quý khách ra sân bay/bến xe, chia tay và hẹn gặp lại Quý khách` });
-          }
+          dayActs.push(...buildArrivalDepartureActs({
+            phase: 'last_day',
+            depDestName: dp.depDest?.destination_name || '',
+            destName: dp.destName,
+            travelCtx
+          }));
 
         } else if (dp.isTransferDay && dp.prevDest) {
           // NGÀY CHUYỂN TUYẾN SANG TỈNH THÀNH MỚI
