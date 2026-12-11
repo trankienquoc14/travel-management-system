@@ -557,12 +557,211 @@ function sortPlacesByProximity(places = [], destinationName = '', reverseDirecti
   return [...ordered.map(item => item.raw), ...unlocated.map(item => item.raw)];
 }
 
+const ROUTE_CACHE = new Map();
+const OSRM_BASE_URL = (process.env.OSRM_BASE_URL || 'https://router.project-osrm.org').replace(/\/+$/, '');
+const OSRM_TIMEOUT_MS = 3500;
+
+function formatDurationMinutes(durationMinutes) {
+  const mins = Math.max(0, Math.round(Number(durationMinutes) || 0));
+  if (mins >= 60) {
+    const hours = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return rem > 0 ? `${hours}h${rem}p` : `${hours} tiếng`;
+  }
+  return `${mins} phút`;
+}
+
+function inferRegionType(name1 = '', name2 = '', destHint = '') {
+  const combined = normalizeVi(`${name1} ${name2} ${destHint}`);
+  if (/(da lat|sapa|fansipan|ha giang|ba na|cau vang|tay nguyen|mang den|buon ma thuot|langbiang)/.test(combined)) {
+    return 'mountain';
+  }
+  return 'urban';
+}
+
+/**
+ * Tính khoảng cách & thời gian di chuyển thực tế qua OSRM Driving API (có cache + fallback Haversine an toàn).
+ */
+async function calculateRoadRouteDistanceAsync(coord1, coord2, region = 'urban') {
+  if (!coord1 || !coord2 || typeof coord1.lat !== 'number' || typeof coord2.lat !== 'number') {
+    return { distanceKm: 0, durationMinutes: 0, formattedDuration: '0 phút', source: 'none' };
+  }
+  if (coord1.lat === coord2.lat && coord1.lng === coord2.lng) {
+    return { distanceKm: 0, durationMinutes: 0, formattedDuration: '0 phút', source: 'same_point' };
+  }
+
+  const cacheKey = `${coord1.lat.toFixed(4)},${coord1.lng.toFixed(4)}->${coord2.lat.toFixed(4)},${coord2.lng.toFixed(4)}`;
+  if (ROUTE_CACHE.has(cacheKey)) {
+    return ROUTE_CACHE.get(cacheKey);
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS) : null;
+
+  try {
+    const url = `${OSRM_BASE_URL}/route/v1/driving/${coord1.lng},${coord1.lat};${coord2.lng},${coord2.lat}?overview=false`;
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (res.ok) {
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (data?.code === 'Ok' && route && typeof route.distance === 'number') {
+        const roadKm = Math.round((route.distance / 1000) * 10) / 10;
+        const durationMinutes = Math.max(1, Math.round((route.duration || 0) / 60));
+        const result = {
+          distanceKm: roadKm,
+          durationMinutes,
+          formattedDuration: formatDurationMinutes(durationMinutes),
+          source: 'osrm'
+        };
+        ROUTE_CACHE.set(cacheKey, result);
+        return result;
+      }
+    }
+  } catch (err) {
+    // Im lặng fallback sang Haversine nếu OSRM timeout hoặc mất mạng
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+
+  const fallback = { ...calculateRouteDistance(coord1, coord2, region), source: 'haversine' };
+  ROUTE_CACHE.set(cacheKey, fallback);
+  return fallback;
+}
+
+/**
+ * Phiên bản async của analyzeDayLegs dùng API chỉ đường thực tế OSRM (fallback Haversine).
+ */
+async function analyzeDayLegsAsync(activities, destinationName = '', departureName = '') {
+  const acts = Array.isArray(activities) ? activities : [];
+  const legs = [];
+  const warnings = [];
+  let totalKm = 0;
+  let totalMinutes = 0;
+  let intercityTransfer = null;
+
+  const destCoords = getPlaceCoordinates(destinationName, destinationName);
+
+  // 1. Kiểm tra chặng trung chuyển liên tỉnh
+  const transferCandidates = [];
+  acts.forEach((act, idx) => {
+    if (act.type === 'Di chuyển' && act.name) {
+      const actCoords = getPlaceCoordinates(act.name, departureName || destinationName);
+      if (actCoords && destCoords) {
+        transferCandidates.push({ act, idx, actCoords });
+      }
+    }
+  });
+
+  if (transferCandidates.length > 0) {
+    const first = transferCandidates[0];
+    const region = inferRegionType(first.act.name, destinationName, departureName);
+    const transferRoute = await calculateRoadRouteDistanceAsync(first.actCoords, destCoords, region);
+    if (transferRoute.distanceKm >= 50) {
+      const normAct = normalizeVi(first.act.name);
+      const isReturn = /(ve lai|tro ve|khoi hanh ve|ve den)/i.test(normAct);
+      intercityTransfer = {
+        activityIndex: first.idx,
+        name: first.act.name,
+        fromCity: isReturn ? destinationName : (departureName || first.actCoords.matchedName || 'Nơi đón'),
+        toCity: isReturn ? (departureName || first.actCoords.matchedName || 'Nơi đón') : destinationName,
+        isReturn,
+        distanceKm: transferRoute.distanceKm,
+        durationMinutes: transferRoute.durationMinutes,
+        formattedDuration: transferRoute.formattedDuration,
+        source: transferRoute.source
+      };
+    }
+  }
+
+  // 2. Lọc các điểm tham quan thực tế trong ngày
+  const sightseeingStops = [];
+  acts.forEach((act, idx) => {
+    if (act.type === 'Tham quan') {
+      const coords = getPlaceCoordinates(act.name, destinationName);
+      sightseeingStops.push({
+        activityIndex: idx,
+        name: act.name,
+        type: act.type,
+        coords
+      });
+    }
+  });
+
+  // 3. Tính khoảng cách song song giữa các điểm tham quan liên tiếp qua OSRM
+  const legPairs = [];
+  for (let i = 0; i < sightseeingStops.length - 1; i++) {
+    const fromStop = sightseeingStops[i];
+    const toStop = sightseeingStops[i + 1];
+    if (fromStop.coords && toStop.coords) {
+      legPairs.push({ fromStop, toStop });
+    }
+  }
+
+  const legRoutes = await Promise.all(
+    legPairs.map(({ fromStop, toStop }) =>
+      calculateRoadRouteDistanceAsync(
+        fromStop.coords,
+        toStop.coords,
+        inferRegionType(fromStop.name, toStop.name, destinationName)
+      )
+    )
+  );
+
+  legPairs.forEach(({ fromStop, toStop }, i) => {
+    const route = legRoutes[i];
+    legs.push({
+      fromIndex: fromStop.activityIndex,
+      fromName: fromStop.name,
+      toIndex: toStop.activityIndex,
+      toName: toStop.name,
+      distanceKm: route.distanceKm,
+      durationMinutes: route.durationMinutes,
+      formattedDuration: route.formattedDuration,
+      source: route.source,
+      isConsecutiveSightseeing: true
+    });
+
+    totalKm += route.distanceKm;
+    totalMinutes += route.durationMinutes;
+
+    if (route.distanceKm >= 35) {
+      warnings.push({
+        type: 'leg_too_far',
+        from: fromStop.name,
+        to: toStop.name,
+        distanceKm: route.distanceKm,
+        durationMinutes: route.durationMinutes,
+        message: `Chặng từ "${fromStop.name}" đến "${toStop.name}" cách nhau tới ${route.distanceKm} km (~${route.formattedDuration}). Khoảng cách khá xa có thể làm giảm thời gian tham quan.`
+      });
+    }
+  });
+
+  if (totalKm >= 90) {
+    warnings.push({
+      type: 'day_travel_overload',
+      totalKm: Math.round(totalKm * 10) / 10,
+      totalMinutes,
+      message: `Tổng quãng đường di chuyển tham quan trong ngày lên tới ${Math.round(totalKm * 10) / 10} km (~${Math.round(totalMinutes / 60 * 10) / 10} tiếng ngồi xe). Nên gom các điểm tham quan gần nhau để du khách đỡ mệt mỏi.`
+    });
+  }
+
+  return {
+    totalKm: Math.round(totalKm * 10) / 10,
+    totalMinutes,
+    intercityTransfer,
+    legs,
+    warnings
+  };
+}
+
 module.exports = {
   CITY_COORDINATES,
   PLACE_COORDINATES,
   getPlaceCoordinates,
   haversineStraightDistanceKm,
   calculateRouteDistance,
+  calculateRoadRouteDistanceAsync,
   analyzeDayLegs,
+  analyzeDayLegsAsync,
   sortPlacesByProximity
 };

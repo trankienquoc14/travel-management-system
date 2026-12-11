@@ -12,7 +12,7 @@ try {
 const { KNOWLEDGE_CHUNKS, retrieveKnowledge, normalizeVi } = require('./knowledgeBase');
 const { GEMINI_TOOL_DECLARATIONS, executeErpTool, prepareCustomTourDraft } = require('./erpTools');
 const { processAIQuery: legacyBotQuery } = require('../aiBotEngine');
-const { analyzeDayLegs, getPlaceCoordinates, calculateRouteDistance, sortPlacesByProximity } = require('./placesCoordinates');
+const { analyzeDayLegs, analyzeDayLegsAsync, getPlaceCoordinates, calculateRouteDistance, sortPlacesByProximity } = require('./placesCoordinates');
 
 const envModel = (process.env.GEMINI_MODEL || '').trim();
 const isDeprecatedEnvModel = /^gemini-(1\.5|2\.0)-/i.test(envModel);
@@ -1833,7 +1833,8 @@ async function copilotTourDesign({
       { city: 'Quy Nhơn', regex: /(ky co|eo gio|hon kho|thap doi quy nhon)/i }
     ];
 
-    days.forEach((day, index) => {
+    for (let index = 0; index < days.length; index++) {
+      const day = days[index];
       const dNum = day.dayIndex || (index + 1);
       const acts = Array.isArray(day.activities) ? day.activities : [];
       let tourDayStartDest = day.start_destination_id;
@@ -1848,7 +1849,7 @@ async function copilotTourDesign({
       const legFromName = (!isReturnToDep && startDestObj && endDestObj && String(startDestObj.destination_id) !== String(endDestObj.destination_id))
         ? startDestObj.destination_name
         : (depDest?.destination_name || '');
-      const legAnalysis = analyzeDayLegs(acts, dayDestObj?.destination_name || routeLabel, legFromName);
+      const legAnalysis = await analyzeDayLegsAsync(acts, dayDestObj?.destination_name || routeLabel, legFromName);
       dayDistanceMetrics.push({
         dayIndex: dNum,
         totalKm: legAnalysis.totalKm,
@@ -1973,7 +1974,7 @@ async function copilotTourDesign({
           message: `Ngày ${dNum} là ngày qua đêm nhưng chưa chọn khách sạn đối tác lưu trú.`
         });
       }
-    });
+    }
 
     // Kiểm tra tính đầy đủ cho Tour Riêng (Custom Tour): Đảm bảo không bỏ sót điểm khách đã chọn và chốt báo giá
     if (isCustomTour && Array.isArray(customerPlaces) && customerPlaces.length > 0) {
@@ -2012,7 +2013,8 @@ async function copilotTourDesign({
     );
     if (isSpecificLockedHotel) {
       const cleanLockedHotel = normLockedHotel.replace(/\s*\(hoac tuong duong\)\s*/g, '').trim();
-      days.forEach((day, index) => {
+      for (let index = 0; index < days.length; index++) {
+      const day = days[index];
         if (index < days.length - 1 && day.accommodation?.name) {
           const dayHotelNorm = normalizeVi(day.accommodation.name).replace(/\s*\(hoac tuong duong\)\s*/g, '').trim();
           const sameId = customerHotel?.service_id && day.accommodation?.service_id && String(customerHotel.service_id) === String(day.accommodation.service_id);
@@ -2027,7 +2029,7 @@ async function copilotTourDesign({
             });
           }
         }
-      });
+      }
     }
 
     let aiReviewText = '';
@@ -2416,13 +2418,13 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
         });
       });
 
-      // Tính toán cự ly & thời gian di chuyển ước tính cho các ngày gợi ý
-      const dayDistances = suggestedDays.map(d => {
+      // Tính toán cự ly & thời gian di chuyển thực tế (OSRM) cho các ngày gợi ý
+      const dayDistances = await Promise.all(suggestedDays.map(async d => {
         const isRet = depDest && d.end_destination_id && String(d.end_destination_id) === String(depDest.destination_id);
         const dest = (isRet
           ? activeDestList.find(x => String(x.destination_id) === String(d.start_destination_id))
           : activeDestList.find(x => String(x.destination_id) === String(d.end_destination_id))) || activeDestList[0];
-        const legAnalysis = analyzeDayLegs(d.activities, dest?.destination_name || routeLabel, depDest?.destination_name || '');
+        const legAnalysis = await analyzeDayLegsAsync(d.activities, dest?.destination_name || routeLabel, depDest?.destination_name || '');
         return {
           dayIndex: d.dayIndex,
           totalKm: legAnalysis.totalKm,
@@ -2430,7 +2432,7 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
           intercityTransfer: legAnalysis.intercityTransfer,
           legs: legAnalysis.legs
         };
-      });
+      }));
 
       // Nâng cấp văn phong, khung giờ thực tế theo giờ đón & lưu ý đoàn bằng Gemini AI (giữ nguyên 100% địa điểm & khách sạn đã khóa)
       const pickupLocationText = clientPrefs?.pickup_location || (depDest ? depDest.destination_name : 'Điểm hẹn');
@@ -2991,10 +2993,10 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
       };
     }
 
-    // Tính toán cự ly & thời gian di chuyển ước tính cho các ngày gợi ý
-    const dayDistances = (suggestedResult.suggestedDays || []).map(d => {
+    // Tính toán cự ly & thời gian di chuyển thực tế (OSRM) cho các ngày gợi ý
+    const dayDistances = await Promise.all((suggestedResult.suggestedDays || []).map(async d => {
       const dest = activeDestList.find(x => String(x.destination_id) === String(d.end_destination_id)) || activeDestList[0];
-      const legAnalysis = analyzeDayLegs(d.activities, dest?.destination_name || routeLabel, depDest?.destination_name || '');
+      const legAnalysis = await analyzeDayLegsAsync(d.activities, dest?.destination_name || routeLabel, depDest?.destination_name || '');
       return {
         dayIndex: d.dayIndex,
         totalKm: legAnalysis.totalKm,
@@ -3002,7 +3004,7 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         intercityTransfer: legAnalysis.intercityTransfer,
         legs: legAnalysis.legs
       };
-    });
+    }));
 
     if (customLockedHotelOverride && Array.isArray(suggestedResult?.suggestedDays)) {
       suggestedResult.suggestedDays = suggestedResult.suggestedDays.map((d, idx) => ({

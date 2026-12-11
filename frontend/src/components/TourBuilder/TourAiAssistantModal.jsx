@@ -1411,7 +1411,13 @@ const TourAiAssistantModal = ({
                                     fontWeight: '600'
                                   }}>
                                     <span style={{ borderLeft: '2px dashed #cbd5e1', height: '14px', marginLeft: '6px' }} />
-                                    <span>🚗 Di chuyển ~{matchedLeg.distanceKm} km ({matchedLeg.formattedDuration}) đến {matchedLeg.toName}</span>
+                                    <span>
+                                      {matchedLeg.distanceKm === 0
+                                        ? `📍 Cùng khu vực: ${matchedLeg.toName}`
+                                        : matchedLeg.distanceKm < 1
+                                          ? `🚶 Di chuyển nội khu ~${Math.round(matchedLeg.distanceKm * 1000)} m (${matchedLeg.formattedDuration}) đến ${matchedLeg.toName}`
+                                          : `🚗 Di chuyển ~${matchedLeg.distanceKm} km (${matchedLeg.formattedDuration}) đến ${matchedLeg.toName}`}
+                                    </span>
                                   </div>
                                 )}
                               </React.Fragment>
