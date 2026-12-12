@@ -382,7 +382,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         }
     };
 
-    const fetchDestinationCatalog = async (destName) => {
+    const fetchDestinationCatalog = async (destName, reqObj = null) => {
         if (!destName) return;
         setIsCatalogLoading(true);
         try {
@@ -399,13 +399,24 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 places = res.data.data.sightseeing || res.data.data.places || [];
             }
 
-            // Tải thêm danh sách đội xe từ fleet để đảm bảo nhân viên có đầy đủ dòng xe lựa chọn
+            // Tải thêm danh sách đội xe từ fleet kèm kiểm tra trùng lịch theo ngày khởi hành của yêu cầu
             try {
-                const fleetRes = await axios.get('http://localhost:5000/api/tours/fleet/public-vehicles');
+                const startIso = reqObj?.departure_date ? String(reqObj.departure_date).split('T')[0] : '';
+                const endIso = reqObj?.return_date ? String(reqObj.return_date).split('T')[0] : startIso;
+                const fleetParams = new URLSearchParams();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(startIso)) {
+                    fleetParams.set('start_date', startIso);
+                    fleetParams.set('end_date', /^\d{4}-\d{2}-\d{2}$/.test(endIso) ? endIso : startIso);
+                }
+                if (reqObj?.request_id) fleetParams.set('exclude_request_id', String(reqObj.request_id));
+                const fleetUrl = `http://localhost:5000/api/tours/fleet/public-vehicles${fleetParams.toString() ? `?${fleetParams.toString()}` : ''}`;
+
+                const fleetRes = await axios.get(fleetUrl);
                 if (fleetRes.data?.success && Array.isArray(fleetRes.data.data)) {
                     const fleetList = fleetRes.data.data.map(fv => ({
                         service_id: `fleet_${fv.vehicle_id}`,
                         id: `fleet_${fv.vehicle_id}`,
+                        vehicle_id: fv.vehicle_id,
                         service_name: `${fv.vehicle_name || fv.service_name || 'Xe du lịch'} (${fv.seat_capacity || 4} chỗ - ${fv.license_plate || 'Đội xe TravelVN'})`,
                         name: `${fv.vehicle_name || fv.service_name || 'Xe du lịch'} (${fv.seat_capacity || 4} chỗ)`,
                         capacity: fv.seat_capacity || 4,
@@ -413,7 +424,8 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                         price: fv.price || fv.selling_price || fv.base_cost || 0,
                         selling_price: fv.selling_price || fv.price || 0,
                         description: `Biển số: ${fv.license_plate || 'Đang cập nhật'} • Đội xe TravelVN`,
-                        isFleet: true
+                        isFleet: true,
+                        date_conflict: fv.date_conflict || null
                     }));
                     const existingNames = new Set(transports.map(t => (t.service_name || t.name || '').toLowerCase()));
                     const newFleet = fleetList.filter(f => !existingNames.has((f.service_name || f.name).toLowerCase()));
@@ -760,7 +772,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
 
         // Tải danh mục dịch vụ theo điểm đến
         if (req.destination) {
-            fetchDestinationCatalog(req.destination);
+            fetchDestinationCatalog(req.destination, req);
         }
     };
 
@@ -991,7 +1003,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 const capMatch = sName.match(/(\d+)\s*chỗ/i);
                 const cap = v.capacity || (capMatch ? parseInt(capMatch[1], 10) : 4);
                 const price = Number(v.base_cost) || Number(v.price) || Number(v.selling_price) || 0;
-                return cap >= pax && price < currentDaily && sName !== proposedPlan.transport.name;
+                return !v.date_conflict && cap >= pax && price < currentDaily && sName !== proposedPlan.transport.name;
             }).sort((a, b) => (Number(a.base_cost) || Number(a.price) || 0) - (Number(b.base_cost) || Number(b.price) || 0));
 
             if (cheaperVehicles.length > 0) {
@@ -4265,6 +4277,9 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                                     {catalog.vehicles && [...catalog.vehicles]
                                         .filter(v => ((v.service_name || v.name || '')).toLowerCase().includes(modalSearch.toLowerCase()))
                                         .sort((a, b) => {
+                                            const aBusy = a.date_conflict ? 1 : 0;
+                                            const bBusy = b.date_conflict ? 1 : 0;
+                                            if (aBusy !== bBusy) return aBusy - bBusy;
                                             const aMatch = isVehicleMatchingCategory(a, originalPreferences, totalPax) ? 1 : 0;
                                             const bMatch = isVehicleMatchingCategory(b, originalPreferences, totalPax) ? 1 : 0;
                                             if (bMatch !== aMatch) return bMatch - aMatch;
@@ -4279,13 +4294,19 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                                             const isCurrent = proposedPlan?.transport?.name === vName && proposedPlan?.transport?.isAssigned && !isTransportSelfArranged;
                                             const isMatchingSegment = isVehicleMatchingCategory(v, originalPreferences, totalPax);
                                             const perPaxDayCost = totalPax > 0 ? Math.round(price / totalPax) : price;
+                                            const hasConflict = Boolean(v.date_conflict);
 
                                             return (
-                                                <div key={v.service_id || v.id} style={{ padding: '14px 16px', borderRadius: '10px', border: isCurrent ? '2px solid #2563eb' : (isMatchingSegment ? '1.5px solid #93c5fd' : '1px solid #e2e8f0'), background: isCurrent ? '#eff6ff' : (isMatchingSegment ? '#f8faff' : '#fff'), display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div key={v.service_id || v.id} style={{ padding: '14px 16px', borderRadius: '10px', border: hasConflict ? '1px solid #fecaca' : (isCurrent ? '2px solid #2563eb' : (isMatchingSegment ? '1.5px solid #93c5fd' : '1px solid #e2e8f0')), background: hasConflict ? '#fef2f2' : (isCurrent ? '#eff6ff' : (isMatchingSegment ? '#f8faff' : '#fff')), opacity: hasConflict ? 0.85 : 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                     <div style={{ flex: 1, paddingRight: '16px' }}>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                                             <strong style={{ fontSize: '15px', color: '#0f172a' }}>{vName}</strong>
-                                                            {isMatchingSegment && (
+                                                            {hasConflict && (
+                                                                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '12px', fontWeight: '700', background: '#fee2e2', color: '#b91c1c' }}>
+                                                                    ⚠️ Trùng lịch: {v.date_conflict.label}
+                                                                </span>
+                                                            )}
+                                                            {!hasConflict && isMatchingSegment && (
                                                                 <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '12px', fontWeight: '700', background: '#dcfce7', color: '#15803d' }}>
                                                                     ⭐ Đúng phân khúc khách chọn
                                                                 </span>
@@ -4309,10 +4330,11 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                                                             {formatMoney(price)} <span style={{ fontSize: '12px', fontWeight: 'normal', color: '#64748b' }}>đ/ngày</span>
                                                         </div>
                                                         <button
-                                                            onClick={() => handleSelectVehicle(v)}
-                                                            style={{ marginTop: '6px', padding: '7px 14px', background: isCurrent ? '#2563eb' : (isMatchingSegment ? '#1d4ed8' : '#f8fafc'), color: (isCurrent || isMatchingSegment) ? '#fff' : '#1e293b', border: (isCurrent || isMatchingSegment) ? 'none' : '1px solid #cbd5e1', borderRadius: '6px', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}
+                                                            disabled={hasConflict}
+                                                            onClick={() => !hasConflict && handleSelectVehicle(v)}
+                                                            style={{ marginTop: '6px', padding: '7px 14px', background: hasConflict ? '#e2e8f0' : (isCurrent ? '#2563eb' : (isMatchingSegment ? '#1d4ed8' : '#f8fafc')), color: hasConflict ? '#64748b' : ((isCurrent || isMatchingSegment) ? '#fff' : '#1e293b'), border: (hasConflict || isCurrent || isMatchingSegment) ? 'none' : '1px solid #cbd5e1', borderRadius: '6px', fontWeight: '700', fontSize: '13px', cursor: hasConflict ? 'not-allowed' : 'pointer' }}
                                                         >
-                                                            {isCurrent ? 'Đang áp dụng' : (isMatchingSegment ? 'Bố trí xe này' : 'Chọn xe này')}
+                                                            {hasConflict ? 'Đã có lịch' : (isCurrent ? 'Đang áp dụng' : (isMatchingSegment ? 'Bố trí xe này' : 'Chọn xe này'))}
                                                         </button>
                                                     </div>
                                                 </div>

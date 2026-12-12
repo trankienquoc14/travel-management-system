@@ -6,6 +6,10 @@ exports.getAllVehicles = async (req, res) => {
   try {
     const isPublic = req.path.includes('public-vehicles') || req.query.is_public === 'true';
     const whereClause = isPublic ? "WHERE v.status != 'MAINTENANCE'" : "";
+    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.start_date || '')) ? String(req.query.start_date) : null;
+    const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.end_date || '')) ? String(req.query.end_date) : startDate;
+    const excludeRequestId = req.query.exclude_request_id ? Number(req.query.exclude_request_id) : null;
+
     const [vehicles] = await sequelize.query(`
       SELECT 
         v.*,
@@ -39,11 +43,93 @@ exports.getAllVehicles = async (req, res) => {
       ORDER BY v.seat_capacity ASC, v.vehicle_id DESC
     `);
 
+    // Nếu truyền start_date / end_date, kiểm tra trùng lịch xe theo khoảng ngày (điều hành, bảo trì & báo giá tour riêng)
+    const conflictByVehicleId = new Map();
+    if (startDate && endDate) {
+      const [tourConflicts] = await sequelize.query(`
+        SELECT tva.vehicle_id, t.tour_name, tva.start_date, tva.end_date
+        FROM tour_vehicle_assignments tva
+        JOIN departures d ON tva.departure_id = d.departure_id
+        JOIN tours t ON d.tour_id = t.tour_id
+        WHERE tva.status IN ('ASSIGNED', 'IN_PROGRESS')
+          AND NOT (tva.end_date < ? OR tva.start_date > ?)
+      `, { replacements: [startDate, endDate] });
+      for (const c of tourConflicts) {
+        if (!conflictByVehicleId.has(Number(c.vehicle_id))) {
+          conflictByVehicleId.set(Number(c.vehicle_id), {
+            source: 'tour',
+            label: `Đã gán cho tour "${c.tour_name}"`,
+            start_date: c.start_date,
+            end_date: c.end_date
+          });
+        }
+      }
+
+      const [maintConflicts] = await sequelize.query(`
+        SELECT vehicle_id, reason, start_date, end_date
+        FROM vehicle_maintenances
+        WHERE status != 'COMPLETED'
+          AND NOT (end_date < ? OR start_date > ?)
+      `, { replacements: [startDate, endDate] });
+      for (const m of maintConflicts) {
+        if (!conflictByVehicleId.has(Number(m.vehicle_id))) {
+          conflictByVehicleId.set(Number(m.vehicle_id), {
+            source: 'maintenance',
+            label: `Đang bảo trì${m.reason ? `: ${m.reason}` : ''}`,
+            start_date: m.start_date,
+            end_date: m.end_date
+          });
+        }
+      }
+
+      try {
+        const [quoteRows] = await sequelize.query(`
+          SELECT q.request_id, q.itinerary, r.destination, r.departure_date, r.return_date
+          FROM custom_tour_quotes q
+          INNER JOIN custom_tour_requests r ON q.request_id = r.request_id
+          WHERE r.status NOT IN ('Rejected', 'Cancelled')
+            AND q.approval_status NOT IN ('Rejected', 'Customer_Rejected')
+            AND r.departure_date IS NOT NULL
+            AND NOT (COALESCE(r.return_date, r.departure_date) < ? OR r.departure_date > ?)
+            ${excludeRequestId ? 'AND r.request_id != ?' : ''}
+          ORDER BY q.quote_id DESC
+        `, { replacements: excludeRequestId ? [startDate, endDate, excludeRequestId] : [startDate, endDate] });
+
+        const seenReqIds = new Set();
+        for (const qr of quoteRows) {
+          if (seenReqIds.has(qr.request_id)) continue;
+          seenReqIds.add(qr.request_id);
+          let parsed = null;
+          try {
+            parsed = typeof qr.itinerary === 'string' ? JSON.parse(qr.itinerary) : qr.itinerary;
+          } catch (_) { parsed = null; }
+          const transport = parsed?.proposedServices?.transport || parsed?.transport || null;
+          if (!transport || transport.isSelfArranged) continue;
+          const rawId = transport.assignedVehicle?.vehicle_id || transport.assignedVehicle?.id || transport.assignedVehicle?.service_id || '';
+          const matchFleet = String(rawId).match(/^(?:fleet_)?(\d+)$/);
+          if (matchFleet && (transport.assignedVehicle?.isFleet || String(rawId).startsWith('fleet_') || transport.assignedVehicle?.vehicle_id)) {
+            const vid = Number(matchFleet[1]);
+            if (!conflictByVehicleId.has(vid)) {
+              conflictByVehicleId.set(vid, {
+                source: 'custom_quote',
+                label: `Đã chọn ở yêu cầu tour riêng #${qr.request_id} (${qr.destination || 'Tour riêng'})`,
+                start_date: qr.departure_date,
+                end_date: qr.return_date || qr.departure_date
+              });
+            }
+          }
+        }
+      } catch (qErr) {
+        console.warn('Không thể kiểm tra trùng xe từ custom_tour_quotes:', qErr.message);
+      }
+    }
+
     // Parse JSON string fields if returned as string by MySQL
     const formatted = vehicles.map(v => ({
       ...v,
       current_maintenance: typeof v.current_maintenance === 'string' ? JSON.parse(v.current_maintenance) : v.current_maintenance,
-      current_tour: typeof v.current_tour === 'string' ? JSON.parse(v.current_tour) : v.current_tour
+      current_tour: typeof v.current_tour === 'string' ? JSON.parse(v.current_tour) : v.current_tour,
+      date_conflict: conflictByVehicleId.get(Number(v.vehicle_id)) || null
     }));
 
     res.json({ success: true, data: formatted });
