@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const TourOperations = () => {
     const [departures, setDepartures] = useState([]);
@@ -20,8 +21,12 @@ const TourOperations = () => {
         fetchDepartures();
     }, []);
 
-    const fetchDepartures = async () => {
-        setLoading(true);
+    useRealtime(['realtime:tour', 'realtime:booking', 'realtime:fleet'], () => {
+        fetchDepartures(true);
+    });
+
+    const fetchDepartures = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const token = localStorage.getItem('token');
             const res = await axios.get('http://localhost:5000/api/tours/operations/departures', {

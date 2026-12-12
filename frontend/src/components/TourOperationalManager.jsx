@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import '../index.css';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { FormattedDateInput } from './FormattedDateInput';
@@ -575,6 +576,13 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
         fetchDriverSchedules();
         fetchFleetVehicles();
     }, []);
+
+    useRealtime(['realtime:tour', 'realtime:booking', 'realtime:fleet', 'realtime:request'], () => {
+        fetchInitialData();
+        fetchGuideSchedules();
+        fetchDriverSchedules();
+        fetchFleetVehicles();
+    });
 
     const fetchInitialData = async () => {
         try {

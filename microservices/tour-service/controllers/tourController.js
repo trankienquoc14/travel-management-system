@@ -303,6 +303,7 @@ exports.updateIncidentStatus = async (req, res) => {
       replacements: [status, resolution_notes || null, id]
     });
 
+    notifyTourEvent('incident_updated', { incidentId: id, status });
     res.status(200).json({
       success: true,
       message: 'CĂ¡ÂºÂ­p nhĂ¡ÂºÂ­t trĂ¡ÂºÂ¡ng thÄ‚Â¡i sĂ¡Â»Â± cĂ¡Â»â€˜ vÄ‚Â  ghi chÄ‚Âº giĂ¡ÂºÂ£i quyĂ¡ÂºÂ¿t thÄ‚Â nh cÄ‚Â´ng!'
@@ -714,6 +715,7 @@ exports.saveTourOperationalSchedule = async (req, res) => {
     }
 
     await transaction.commit();
+    notifyTourEvent('operational_schedule_saved', { tourId: targetTourId });
     res.status(200).json({ success: true, message: 'Ä‘Å¸Ââ€° ThiĂ¡ÂºÂ¿t lĂ¡ÂºÂ­p lĂ¡Â»â€¹ch trÄ‚Â¬nh & Ă„â€˜Ă¡Â»â€¹nh giÄ‚Â¡ Tour thÄ‚Â nh cÄ‚Â´ng!', tour_id: targetTourId });
   } catch (error) {
     await transaction.rollback();
@@ -731,6 +733,8 @@ exports.updateTourStatus = async (req, res) => {
       UPDATE tours SET status = ?, rejection_reason = ? WHERE tour_id = ?
     `, { replacements: [finalStatus, rejection_reason || null, id] });
 
+    notifyTourEvent('tour_status_updated', { tourId: id, status: finalStatus });
+    broadcastRealtime('realtime:request', { type: 'tour_status_updated', tourId: id, status: finalStatus });
     res.status(200).json({ success: true, message: `Đã cập nhật trạng thái thành ${finalStatus}` });
   } catch (error) {
     console.error("LĂ¡Â»â€”i cĂ¡ÂºÂ­p nhĂ¡ÂºÂ­t trĂ¡ÂºÂ¡ng thÄ‚Â¡i tour:", error);
@@ -904,6 +908,8 @@ exports.saveFixedTourDesign = async (req, res) => {
         }
 
         await transaction.commit();
+        notifyTourEvent('fixed_tour_saved', { tourId: targetTourId });
+        broadcastRealtime('realtime:request', { type: 'fixed_tour_saved', tourId: targetTourId });
         res.status(200).json({ success: true, message: 'Ä‘Å¸Ââ€° LĂ†Â°u bĂ¡ÂºÂ£n thiĂ¡ÂºÂ¿t kĂ¡ÂºÂ¿ Tour thÄ‚Â nh cÄ‚Â´ng!', tour_id: targetTourId });
     } catch (error) {
         await transaction.rollback();
@@ -1102,6 +1108,7 @@ exports.updateTourPrice = async (req, res) => {
         replacements.push(id);
 
         await sequelize.query(query, { replacements });
+        notifyTourEvent('tour_price_updated', { tourId: id });
         res.status(200).json({ success: true, message: "Cập nhật giá và chi phí tour thành công!" });
     } catch (error) {
         console.error("Lỗi cập nhật giá:", error);

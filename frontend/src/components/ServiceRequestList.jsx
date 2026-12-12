@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const ServiceRequestList = () => {
     const [groups, setGroups] = useState([]);
@@ -37,8 +38,12 @@ const ServiceRequestList = () => {
         });
     }, []);
 
-    const fetchGroups = async () => {
-        setLoading(true);
+    useRealtime(['realtime:request', 'realtime:tour'], () => {
+        fetchGroups(true);
+    });
+
+    const fetchGroups = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const token = localStorage.getItem('token');
             const res = await axios.get('http://localhost:5000/api/service-requests/groups', {

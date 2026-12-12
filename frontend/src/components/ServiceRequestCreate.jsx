@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { FormattedDateInput } from './FormattedDateInput';
+import { useRealtime } from '../services/realtimeService';
 
 const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
     const [departures, setDepartures] = useState([]);
@@ -34,30 +35,35 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
     const [services, setServices] = useState([]);
     const [loading, setLoading] = useState(false);
 
+    const fetchData = async () => {
+        const token = localStorage.getItem('token');
+        const headers = { Authorization: `Bearer ${token}` };
+        try {
+            const depRes = await axios.get('http://localhost:5000/api/tours/operations/departures', { headers });
+            if (depRes.data.success) setDepartures(depRes.data.data);
+            
+            const partRes = await axios.get('http://localhost:5000/api/partners', { headers });
+            const groupRes = await axios.get('http://localhost:5000/api/service-requests/groups', { headers }).catch(e => ({ data: { success: true, data: [] } }));
+            if (groupRes?.data?.success) setServiceGroups(groupRes.data.data);
+            if (partRes.data.success) setPartners(partRes.data.data);
+
+            const destRes = await axios.get('http://localhost:5000/api/destinations', { headers });
+            if (destRes.data.success) setDestinations(destRes.data.data);
+
+            const srvRes = await axios.get('http://localhost:5000/api/services', { headers });
+            if (srvRes.data.success) setAllServices(srvRes.data.data);
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
     useEffect(() => {
-        const fetchData = async () => {
-            const token = localStorage.getItem('token');
-            const headers = { Authorization: `Bearer ${token}` };
-            try {
-                const depRes = await axios.get('http://localhost:5000/api/tours/operations/departures', { headers });
-                if (depRes.data.success) setDepartures(depRes.data.data);
-                
-                const partRes = await axios.get('http://localhost:5000/api/partners', { headers });
-                const groupRes = await axios.get('http://localhost:5000/api/service-requests/groups', { headers }).catch(e => ({ data: { success: true, data: [] } }));
-                if (groupRes?.data?.success) setServiceGroups(groupRes.data.data);
-                if (partRes.data.success) setPartners(partRes.data.data);
-
-                const destRes = await axios.get('http://localhost:5000/api/destinations', { headers });
-                if (destRes.data.success) setDestinations(destRes.data.data);
-
-                const srvRes = await axios.get('http://localhost:5000/api/services', { headers });
-                if (srvRes.data.success) setAllServices(srvRes.data.data);
-            } catch (err) {
-                console.error(err);
-            }
-        };
         fetchData();
     }, []);
+
+    useRealtime(['realtime:tour', 'realtime:request', 'realtime:booking'], () => {
+        fetchData();
+    });
 
     const getCustomStaffStatus = (d) => {
         if (!d || !d.is_custom) return { ready: true, missingText: '' };

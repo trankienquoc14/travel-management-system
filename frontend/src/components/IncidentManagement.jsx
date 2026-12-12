@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import '../styles/partner.css';
 import { resolveAssetUrl } from '../utils/apiConfig';
+import { useRealtime } from '../services/realtimeService';
 
 const IncidentManagement = () => {
   const [incidents, setIncidents] = useState([]);
@@ -19,9 +20,13 @@ const IncidentManagement = () => {
     fetchIncidents();
   }, []);
 
-  const fetchIncidents = async () => {
+  useRealtime(['realtime:tour', 'realtime:fleet', 'realtime:notification'], () => {
+    fetchIncidents(true);
+  });
+
+  const fetchIncidents = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const token = localStorage.getItem('token');
       const res = await axios.get('http://localhost:5000/api/tours/incidents/all', {
         headers: { Authorization: `Bearer ${token}` }

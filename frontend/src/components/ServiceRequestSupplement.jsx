@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const ServiceRequestSupplement = () => {
     const [departures, setDepartures] = useState([]);
@@ -16,8 +17,12 @@ const ServiceRequestSupplement = () => {
         fetchInitialData();
     }, []);
 
-    const fetchInitialData = async () => {
-        setLoading(true);
+    useRealtime(['realtime:request', 'realtime:tour', 'realtime:booking'], () => {
+        fetchInitialData(true);
+    });
+
+    const fetchInitialData = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const token = localStorage.getItem('token');
             const headers = { Authorization: `Bearer ${token}` };

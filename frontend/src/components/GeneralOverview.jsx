@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import {
   BarChart3,
   TrendingUp,
@@ -566,8 +567,8 @@ const GeneralOverview = ({ onNavigateToOrders, onNavigateToChangeRequests }) => 
     recentBookings: []
   });
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     const token = localStorage.getItem('token');
     const headers = { Authorization: `Bearer ${token}` };
 
@@ -632,6 +633,10 @@ const GeneralOverview = ({ onNavigateToOrders, onNavigateToChangeRequests }) => 
   useEffect(() => {
     fetchData();
   }, []);
+
+  useRealtime(['realtime:dashboard', 'realtime:tour', 'realtime:booking', 'realtime:request', 'realtime:fleet'], () => {
+    fetchData(true);
+  });
 
   const formatVND = (amount) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(amount || 0));

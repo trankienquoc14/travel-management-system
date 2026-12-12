@@ -1,5 +1,12 @@
 const sequelize = require('../config/database');
 const { doesCustomTourNeedDriver, doesCustomTourNeedGuide } = require('../utils/customTourMeta');
+const { broadcastRealtime } = require('../../shared/realtimeNotifier');
+
+const notifyServiceRequestEvent = (type, data = {}) => {
+    broadcastRealtime('realtime:request', { type, ...data });
+    broadcastRealtime('realtime:notification', { type, ...data });
+    broadcastRealtime('realtime:dashboard', { type, ...data });
+};
 
 /**
  * Derive group status from child request counts so list/detail views and DB stay consistent.
@@ -251,6 +258,7 @@ exports.createGroup = async (req, res) => {
             }
         }
         
+        notifyServiceRequestEvent('service_request_created', { groupId, departure_id });
         res.status(201).json({ success: true, message: 'Tạo yêu cầu thành công', data: { id: groupId } });
     } catch (error) {
         console.error(error);
@@ -325,6 +333,7 @@ exports.createSupplement = async (req, res) => {
             }
         }
         
+        notifyServiceRequestEvent('service_request_supplement_created', { groupId, parentId: id });
         res.status(201).json({ success: true, message: 'Tạo yêu cầu bổ sung thành công', data: { id: groupId } });
     } catch (error) {
         console.error(error);
@@ -445,6 +454,7 @@ exports.acceptRequest = async (req, res) => {
             console.error('Lỗi bắn notification acceptRequest:', notifErr);
         }
         
+        notifyServiceRequestEvent('service_request_accepted', { requestId: id, groupId: sr[0].group_id });
         res.status(200).json({ success: true, message: 'Accepted successfully' });
     } catch(err) {
         console.error(err);
@@ -517,6 +527,7 @@ exports.rejectRequest = async (req, res) => {
             console.error('Lỗi bắn notification rejectRequest:', notifErr);
         }
         
+        notifyServiceRequestEvent('service_request_rejected', { requestId: id, groupId: sr[0].group_id });
         res.status(200).json({ success: true, message: 'Rejected successfully' });
     } catch(err) {
         console.error(err);

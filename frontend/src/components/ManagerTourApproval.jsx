@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
 import {
@@ -82,15 +83,19 @@ const ManagerApproveTours = () => {
         fetchData();
     }, []);
 
+    useRealtime(['realtime:request', 'realtime:tour'], () => {
+        fetchData(true);
+    });
+
     // Reset trang khi đổi tab hoặc bộ lọc
     useEffect(() => {
         setCurrentPage(1);
     }, [activeTab, statusFilter, searchTerm, sortBy]);
 
     // FETCH DỮ LIỆU TỪ SERVER
-    const fetchData = async () => {
+    const fetchData = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const token = localStorage.getItem('token');
             const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -112,7 +117,7 @@ const ManagerApproveTours = () => {
         } catch (error) {
             console.error('Lỗi tải danh sách tour chờ duyệt:', error);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 

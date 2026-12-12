@@ -1,5 +1,12 @@
 const sequelize = require('../config/database');
 const { resolveUploadedFileUrl } = require('../../shared-cloudinary');
+const { broadcastRealtime } = require('../../shared/realtimeNotifier');
+
+const notifyFleetEvent = (type, data = {}) => {
+  broadcastRealtime('realtime:fleet', { type, ...data });
+  broadcastRealtime('realtime:tour', { type, ...data });
+  broadcastRealtime('realtime:dashboard', { type, ...data });
+};
 
 // 1. LẤY DANH SÁCH TẤT CẢ XE & TRẠNG THÁI HIỆN TẠI (LIÊN KẾT VỚI SERVICES & VEHICLE_SERVICE_DETAILS)
 exports.getAllVehicles = async (req, res) => {
@@ -241,6 +248,7 @@ exports.createVehicle = async (req, res) => {
       `, { replacements: [finalBaseCost, finalBaseCost, finalSellingPrice, finalSellingPrice, resolved.service_id] });
     }
 
+    notifyFleetEvent('vehicle_created');
     res.json({ success: true, message: 'Đã thêm xe mới vào Đội xe thành công!' });
   } catch (error) {
     console.error("Lỗi createVehicle:", error);
@@ -298,6 +306,7 @@ exports.updateVehicle = async (req, res) => {
       `, { replacements: [finalBaseCost, finalBaseCost, finalSellingPrice, finalSellingPrice, resolved.service_id] });
     }
 
+    notifyFleetEvent('vehicle_updated');
     res.json({ success: true, message: 'Đã cập nhật thông tin xe thành công!' });
   } catch (error) {
     console.error("Lỗi updateVehicle:", error);
@@ -328,6 +337,7 @@ exports.deleteVehicle = async (req, res) => {
     }
 
     await sequelize.query(`DELETE FROM vehicles WHERE vehicle_id = ?`, { replacements: [id] });
+    notifyFleetEvent('vehicle_deleted');
     res.json({ success: true, message: 'Đã xóa xe khỏi hệ thống!' });
   } catch (error) {
     console.error("Lỗi deleteVehicle:", error);
@@ -428,6 +438,7 @@ exports.dispatchVehicle = async (req, res) => {
       VALUES (?, ?, ?, ?, ?, 'ASSIGNED')
     `, { replacements: [departure_id, vehicle_id, driver_id, start_date, end_date] });
 
+    notifyFleetEvent('vehicle_dispatched');
     res.json({ success: true, message: '✅ Đã phân công Xe & Tài xế cho chuyến đi thành công!' });
   } catch (error) {
     console.error("Lỗi dispatchVehicle:", error);
@@ -577,6 +588,7 @@ exports.createMaintenance = async (req, res) => {
       VALUES (?, ?, 'MAINTENANCE', ?, ?)
     `, { replacements: [vehicle_id, oldStatus, finalReason, userId] });
 
+    notifyFleetEvent('vehicle_maintenance_created');
     res.json({ success: true, message: 'Đã lên lịch bảo dưỡng xe thành công!' });
   } catch (error) {
     console.error("Lỗi createMaintenance:", error);
@@ -722,6 +734,7 @@ exports.updateVehicleStatusStaff = async (req, res) => {
     }
 
     await t.commit();
+    notifyFleetEvent('vehicle_status_updated');
     res.json({ success: true, message: 'Cập nhật tình trạng xe thành công' });
   } catch (error) {
     await t.rollback();
@@ -952,6 +965,7 @@ exports.updateDriverIncidentStaff = async (req, res) => {
       }
     }
 
+    notifyFleetEvent('driver_incident_updated');
     res.json({ success: true, message: 'Đã cập nhật xử lý sự cố thành công' });
   } catch (error) {
     console.error('Lỗi updateDriverIncidentStaff:', error);
