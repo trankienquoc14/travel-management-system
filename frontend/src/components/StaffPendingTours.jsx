@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { resolveAssetUrl } from '../utils/apiConfig';
 import { 
@@ -176,9 +177,13 @@ const StaffPendingTours = ({ onEditDesign, onEditFixedDesign }) => {
         fetchData();
     }, []);
 
-    const fetchData = async () => {
+    useRealtime(['realtime:request', 'realtime:tour'], () => {
+        fetchData(true);
+    });
+
+    const fetchData = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const token = localStorage.getItem('token');
 
             // Gọi song song 3 API lấy dữ liệu

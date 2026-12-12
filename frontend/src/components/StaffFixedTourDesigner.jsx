@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import TimelineBuilder from './TourBuilder/TimelineBuilder';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 import { getImageUrl } from '../utils/imageUrl';
@@ -96,8 +97,8 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
     const [transportServices, setTransportServices] = useState([]);
 
 
-    const fetchTours = async () => {
-        setLoading(true);
+    const fetchTours = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const token = localStorage.getItem('token');
             const res = await axios.get('http://localhost:5000/api/tours/staff/tours', { headers: { Authorization: `Bearer ${token}` } });
@@ -108,6 +109,10 @@ const StaffFixedTourDesigner = ({ editTourData }) => {
             setLoading(false);
         }
     };
+
+    useRealtime(['realtime:tour', 'realtime:request'], () => {
+        fetchTours(true);
+    });
 
     const fetchDestinations = async () => {
         try {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import { 
   DollarSign, 
   ShoppingCart, 
@@ -43,8 +44,12 @@ const OfficeStaffDashboard = ({ onNavigateToOrders, onNavigateToChangeRequests }
     fetchDashboardData();
   }, [period]);
 
-  const fetchDashboardData = async () => {
-    setLoading(true);
+  useRealtime(['realtime:dashboard', 'realtime:booking', 'realtime:request', 'realtime:payment', 'realtime:tour'], () => {
+    fetchDashboardData(true);
+  });
+
+  const fetchDashboardData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const token = localStorage.getItem('token');
       let url = `http://localhost:5000/api/bookings/admin/staff-dashboard-stats?period=${period}`;

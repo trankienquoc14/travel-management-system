@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const GATEWAY_URL = 'http://localhost:5000';
 
@@ -42,8 +43,12 @@ const StaffVehicleManagement = ({ onViewHistory }) => {
     fetchVehicles();
   }, []);
 
-  const fetchVehicles = async () => {
-    setLoading(true);
+  useRealtime(['realtime:fleet', 'realtime:tour'], () => {
+    fetchVehicles(true);
+  });
+
+  const fetchVehicles = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const token = localStorage.getItem('token');
       const headers = { Authorization: `Bearer ${token}` };

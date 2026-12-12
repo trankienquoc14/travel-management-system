@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import { Search, UserPlus, Filter, Shield, Edit, Lock, Unlock, Users, UserCheck, UserX, UserPlus2, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../styles/partner.css';
 
@@ -53,9 +54,13 @@ const HRCustomerManagement = () => {
     fetchCustomers();
   }, []);
 
-  const fetchCustomers = async () => {
+  useRealtime(['realtime:booking', 'realtime:request', 'realtime:dashboard'], () => {
+    fetchCustomers(true);
+  });
+
+  const fetchCustomers = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const token = localStorage.getItem('token');
       const res = await axios.get('http://localhost:5000/api/hr/customers', {
         headers: { Authorization: `Bearer ${token}` }

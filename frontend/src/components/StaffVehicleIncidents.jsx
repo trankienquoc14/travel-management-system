@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import {
   RotateCcw,
   Search,
@@ -55,13 +56,17 @@ const StaffVehicleIncidents = ({ onViewHistory }) => {
     fetchData();
   }, []);
 
+  useRealtime(['realtime:fleet', 'realtime:tour', 'realtime:notification'], () => {
+    fetchData(true);
+  });
+
   // Đặt lại trang về 1 khi thay đổi điều kiện tìm kiếm hoặc lọc
   useEffect(() => {
     setCurrentPage(1);
   }, [searchKeyword, filterStatus, filterTime, pageSize]);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     setLoadError('');
     try {
       const token = localStorage.getItem('token');

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import { BookOpen, Plus, Search, Pencil, Trash2, X, Star, Eye, EyeOff, Upload } from 'lucide-react';
 import { getImageUrl } from '../utils/imageUrl';
 
@@ -48,9 +49,9 @@ const StaffArticleManagement = () => {
   const [imagePreview, setImagePreview] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const fetchArticles = async () => {
+  const fetchArticles = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await axios.get(`${API_BASE_URL}/api/articles?includeUnpublished=1`);
       if (res.data?.success && Array.isArray(res.data.data)) {
         setArticles(res.data.data);
@@ -65,6 +66,10 @@ const StaffArticleManagement = () => {
   useEffect(() => {
     fetchArticles();
   }, []);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchArticles(true);
+  });
 
   const openCreateModal = () => {
     setEditingArticle(null);
