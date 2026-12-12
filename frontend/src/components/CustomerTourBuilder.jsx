@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import '../styles/CustomerTourBuilder.css';
@@ -729,6 +730,16 @@ const CustomerTourBuilder = () => {
         fetchDestinations();
         loadTransportsData(); // Luôn tải danh sách phương tiện hệ thống ngay khi mở trang
     }, []);
+
+    useRealtime('realtime:tour', () => {
+        axios.get('http://localhost:5000/api/tours')
+            .then(res => { if (res.data?.success) setToursRef(res.data.data); })
+            .catch(() => {});
+        axios.get('http://localhost:5000/api/destinations')
+            .then(res => { if (res.data?.success) setDestinationList(res.data.data); })
+            .catch(() => {});
+        loadTransportsData(formData?.destination || '');
+    });
 
     // Áp dụng bản nháp từ AI vào toàn bộ form (merge thông minh, không ghi đè rỗng)
     const applyAiDraftToForm = async (draft, missingFields = []) => {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 import CustomerFooter from './CustomerFooter';
 import CustomerNavbar from './CustomerNavbar';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
@@ -280,6 +281,13 @@ const TourDetail = () => {
             checkReviewEligibility();
         }
     }, [tourId]);
+
+    useRealtime(['realtime:tour', 'realtime:booking'], () => {
+        if (tourId) {
+            fetchTourDetail();
+            fetchReviews();
+        }
+    });
 
     const getDestString = (tourObj, design) => {
         try {

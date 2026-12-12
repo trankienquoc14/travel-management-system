@@ -7,6 +7,7 @@ import { ShoppingCart, CheckCircle, ChevronRight, User, Phone, Mail, MapPin, Tag
 
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
+import { useRealtime } from '../services/realtimeService';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
 
 const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
@@ -255,7 +256,23 @@ const BookingFormInner = () => {
 
     const isCustom = Boolean(bookingData?.isCustomTour);
     const quote = bookingData?.quoteData;
-    const tour = bookingData?.tour;
+    const [liveTour, setLiveTour] = useState(null);
+    const tour = liveTour || bookingData?.tour;
+
+    useRealtime(['realtime:booking', 'realtime:tour'], () => {
+        const tid = tour?.tour_id;
+        if (!isCustom && tid) {
+            axios.get(`${GATEWAY_URL}/api/tours/${tid}`)
+                .then(res => {
+                    if (res.data?.success && res.data.data) {
+                        let data = res.data.data;
+                        while (Array.isArray(data)) data = data[0];
+                        if (data) setLiveTour(data);
+                    }
+                })
+                .catch(() => {});
+        }
+    });
 
     let depDateObj = null;
     if (tour?.departures && bookingData?.departureId) {
