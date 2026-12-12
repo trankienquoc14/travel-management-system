@@ -979,8 +979,7 @@ exports.getAllFixedTours = async (req, res) => {
             };
         });
 
-        toursListCache = { data: tours, expiresAt: Date.now() + 30 * 1000 };
-    res.status(200).json({ success: true, data: tours });
+        res.status(200).json({ success: true, data: tours });
     } catch (error) {
         console.error("LĂ¡Â»â€”i lĂ¡ÂºÂ¥y danh sÄ‚Â¡ch tour:", error);
         res.status(500).json({ success: false, message: error.message });

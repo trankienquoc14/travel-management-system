@@ -18,7 +18,8 @@ const HomePage = () => {
     const [tours, setTours] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_tours_data');
-            return cached ? JSON.parse(cached) : [];
+            const parsed = cached ? JSON.parse(cached) : [];
+            return Array.isArray(parsed) ? parsed.filter(t => !t.is_custom && (!t.status || t.status === 'Active')) : [];
         } catch (e) {
             return [];
         }
@@ -26,7 +27,9 @@ const HomePage = () => {
     const [loadingTours, setLoadingTours] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_tours_data');
-            return !cached || JSON.parse(cached).length === 0;
+            const parsed = cached ? JSON.parse(cached) : [];
+            const publicCached = Array.isArray(parsed) ? parsed.filter(t => !t.is_custom && (!t.status || t.status === 'Active')) : [];
+            return publicCached.length === 0;
         } catch (e) {
             return true;
         }
@@ -136,9 +139,10 @@ const HomePage = () => {
                 timeout: 7000
             });
             if (response.data && response.data.success && Array.isArray(response.data.data)) {
-                setTours(response.data.data);
+                const publicTours = response.data.data.filter(t => !t.is_custom && (!t.status || t.status === 'Active'));
+                setTours(publicTours);
                 try {
-                    localStorage.setItem('cached_tours_data', JSON.stringify(response.data.data));
+                    localStorage.setItem('cached_tours_data', JSON.stringify(publicTours));
                 } catch (e) {}
             }
         } catch (error) {
@@ -147,7 +151,8 @@ const HomePage = () => {
                 const cached = localStorage.getItem('cached_tours_data');
                 if (cached) {
                     const parsed = JSON.parse(cached);
-                    if (parsed.length > 0) setTours(parsed);
+                    const publicCached = Array.isArray(parsed) ? parsed.filter(t => !t.is_custom && (!t.status || t.status === 'Active')) : [];
+                    if (publicCached.length > 0) setTours(publicCached);
                 }
             } catch (e) {}
         } finally {
