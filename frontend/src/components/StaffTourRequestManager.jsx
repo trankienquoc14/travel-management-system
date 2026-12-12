@@ -778,7 +778,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
 
     const formatMoney = (amount) => {
         if (isNaN(amount) || amount === null || amount === undefined) return '0';
-        return Number(amount).toLocaleString('vi-VN');
+        return Math.round(Number(amount)).toLocaleString('vi-VN');
     };
 
     const durationDays = selectedReq ? Math.round((new Date(selectedReq.return_date) - new Date(selectedReq.departure_date)) / (1000 * 60 * 60 * 24)) + 1 : 0;
@@ -804,12 +804,12 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         (Number(mealPrices.dinner || 0) * autoDinnerQty)
     ) : 0;
     
-    const guideCostPerPerson = (isGuideEnabled && totalPax > 0) ? (Number(guidePricePerDay || 0) * durationDays) / totalPax : 0;
+    const guideCostPerPerson = (isGuideEnabled && totalPax > 0) ? Math.round((Number(guidePricePerDay || 0) * durationDays) / totalPax) : 0;
 
-    const totalHotelPerPerson = (!isHotelSelfArranged && totalPax > 0) ? ((adjHotelCost || 0) * durationNights) / totalPax : 0;
-    const totalTransportPerPerson = (!isTransportSelfArranged && totalPax > 0) ? ((adjTransportCost || 0) * durationDays) / totalPax : 0;
+    const totalHotelPerPerson = (!isHotelSelfArranged && totalPax > 0) ? Math.round(((adjHotelCost || 0) * durationNights) / totalPax) : 0;
+    const totalTransportPerPerson = (!isTransportSelfArranged && totalPax > 0) ? Math.round(((adjTransportCost || 0) * durationDays) / totalPax) : 0;
 
-    const totalCost = totalHotelPerPerson + totalTransportPerPerson + totalPlacesCost + mealCostPerPerson + guideCostPerPerson;
+    const totalCost = Math.round(totalHotelPerPerson + totalTransportPerPerson + totalPlacesCost + mealCostPerPerson + guideCostPerPerson);
 
     const suggestedPrice = customPrice !== null ? customPrice : Math.round(totalCost * (1 + Number(tempMarkup) / 100));
 
