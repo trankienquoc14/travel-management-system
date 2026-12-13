@@ -3643,6 +3643,7 @@ body {
     flex: none !important;
     width: 100% !important;
     height: auto !important;
+    max-height: none !important;
     position: static !important;
   }
   .customer-quotes-detail {

@@ -431,9 +431,9 @@ const CustomerQuotes = () => {
 
             {/* MAIN CONTENT */}
             <div className="customer-quotes-wrapper" style={{ flex: 1, padding: '40px 20px', backgroundColor: '#f4f7f6', boxSizing: 'border-box' }}>
-                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', gap: '32px', alignItems: 'stretch' }}>
+                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', gap: '28px', alignItems: 'flex-start' }}>
                     {/* CỘT TRÁI: DANH SÁCH YÊU CẦU */}
-                    <div className="customer-quotes-sidebar" style={{ flex: '0 0 clamp(320px, 30%, 400px)', minWidth: 0, boxSizing: 'border-box', backgroundColor: '#ffffff', padding: '26px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'auto' }}>
+                    <div className="customer-quotes-sidebar" style={{ flex: '0 0 clamp(310px, 28%, 380px)', minWidth: 0, boxSizing: 'border-box', backgroundColor: '#ffffff', padding: '22px', borderRadius: '20px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'auto', maxHeight: 'calc(100vh - 116px)', position: 'sticky', top: '92px' }}>
                         <style>
                             {`
                                 @keyframes slideRight {
@@ -446,21 +446,21 @@ const CustomerQuotes = () => {
                                 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
                             `}
                         </style>
-                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '30px', gap: '15px' }}>
-                            <button onClick={() => navigate('/home')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', borderRadius: '14px', border: '1px solid #e2e8f0', background: '#ffffff', cursor: 'pointer', color: '#475569', transition: 'all 0.3s ease', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }} onMouseOver={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.transform = 'translateY(-2px)' }} onMouseOut={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.transform = 'translateY(0)' }}>
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '18px', gap: '12px', flexShrink: 0 }}>
+                            <button onClick={() => navigate('/home')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '40px', height: '40px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#ffffff', cursor: 'pointer', color: '#475569', transition: 'all 0.3s ease', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }} onMouseOver={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.transform = 'translateY(-2px)' }} onMouseOut={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.transform = 'translateY(0)' }}>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                             </button>
-                            <h3 style={{ margin: 0, fontSize: '24px', color: '#0f172a', fontWeight: '800', letterSpacing: '-0.5px' }}>Đơn thiết kế của tôi</h3>
+                            <h3 style={{ margin: 0, fontSize: '21px', color: '#0f172a', fontWeight: '800', letterSpacing: '-0.5px' }}>Đơn thiết kế của tôi</h3>
                         </div>
 
                         {quotes.length === 0 ? (
-                            <div style={{ padding: '60px 20px', borderRadius: '20px', textAlign: 'center', backgroundColor: '#f8fafc', color: '#64748b', border: '2px dashed #cbd5e1' }}>
-                                <div style={{ fontSize: '50px', marginBottom: '15px', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.1))' }}>🧳</div>
-                                <div style={{ fontSize: '18px', fontWeight: '700', color: '#334155' }}>Chưa có chuyến đi nào</div>
-                                <div style={{ fontSize: '14px', marginTop: '8px', lineHeight: '1.5' }}>Bạn chưa có yêu cầu thiết kế tour nào. Hãy bắt đầu trải nghiệm mới!</div>
+                            <div style={{ padding: '48px 20px', borderRadius: '20px', textAlign: 'center', backgroundColor: '#f8fafc', color: '#64748b', border: '2px dashed #cbd5e1' }}>
+                                <div style={{ fontSize: '44px', marginBottom: '12px', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.1))' }}>🧳</div>
+                                <div style={{ fontSize: '17px', fontWeight: '700', color: '#334155' }}>Chưa có chuyến đi nào</div>
+                                <div style={{ fontSize: '14px', marginTop: '6px', lineHeight: '1.5' }}>Bạn chưa có yêu cầu thiết kế tour nào. Hãy bắt đầu trải nghiệm mới!</div>
                             </div>
                         ) : (
-                            <div className="custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            <div className="custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto', paddingRight: '6px', paddingBottom: '4px', flex: 1, minHeight: 0 }}>
                                 {quotes.map((quote) => {
                                     const statusUI = renderStatusForCustomer(quote);
                                     const isSelected = selectedQuote?.request_id === quote.request_id;
@@ -469,7 +469,7 @@ const CustomerQuotes = () => {
                                             onMouseOver={(e) => { if (!isSelected) { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 10px 20px -5px rgba(0,0,0,0.06)'; e.currentTarget.style.borderColor = '#cbd5e1'; } }}
                                             onMouseOut={(e) => { if (!isSelected) { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#f1f5f9'; } }}
                                             style={{
-                                                padding: '24px', border: '2px solid', borderRadius: '20px', cursor: 'pointer', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                                padding: '16px 18px', border: '2px solid', borderRadius: '16px', cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                                                 backgroundColor: isSelected ? '#ffffff' : '#f8fafc',
                                                 borderColor: isSelected ? '#0ea5e9' : '#f1f5f9',
                                                 boxShadow: isSelected ? '0 12px 24px -8px rgba(14, 165, 233, 0.25)' : 'none',
@@ -517,7 +517,7 @@ const CustomerQuotes = () => {
                     </div>
 
                     {/* CỘT PHẢI: CHI TIẾT BÁO GIÁ */}
-                    <div className="customer-quotes-detail" style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', backgroundColor: 'white', borderRadius: '20px', padding: '36px', boxShadow: '0 4px 20px -4px rgba(0,0,0,0.06)', minHeight: '600px' }}>
+                    <div className="customer-quotes-detail" style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', backgroundColor: 'white', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px -4px rgba(0,0,0,0.06)', height: 'auto' }}>
                         {selectedQuote ? (
                             <div style={{ width: '100%', animation: 'fadeIn 0.3s ease' }}>
 
