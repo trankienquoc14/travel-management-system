@@ -111,6 +111,24 @@ const TourAiAssistantModal = ({
       ? { ...rawTransport, name: 'Khách tự túc phương tiện di chuyển' }
       : rawTransport;
 
+    // 4. Trạng thái ăn uống (tự túc hay công ty sắp xếp)
+    const mealText = (prefs.meal || requestData.meal || propServ.meal?.name || '').toLowerCase();
+    const isMealSelf = Boolean(
+      mealText.includes('tự túc') ||
+      mealText.includes('không') ||
+      mealText.includes('ko cần') ||
+      prefs.mealMode === 'self' ||
+      (propServ.meal !== undefined && propServ.meal !== null && !propServ.meal.enabled)
+    );
+
+    const quotedHotelRate = Number(
+      propItin?.adjHotelCost ??
+      requestData.adjHotelCost ??
+      rawHotel?.pricePerNight ??
+      rawHotel?.price ??
+      0
+    );
+
     return {
       customerName: requestData.customer_name || 'Khách hàng',
       destination: requestData.destination || '',
@@ -118,6 +136,8 @@ const TourAiAssistantModal = ({
       places,
       hotel,
       transport,
+      isMealSelf,
+      quotedHotelRate,
       prefs
     };
   }, [requestData, allPlaces, isCustomTourMode]);
@@ -362,25 +382,80 @@ const TourAiAssistantModal = ({
     if (!confirmApply) return;
 
     // Chuẩn hóa days để khớp với TimelineBuilder / DayCard
-    const formattedDays = suggestResult.suggestedDays.map((d, idx) => ({
-      dayIndex: idx + 1,
-      start_destination_id: d.start_destination_id || (idx === 0 ? departureDestId : selectedDestIds[0]),
-      end_destination_id: d.end_destination_id || (idx === suggestResult.suggestedDays.length - 1 ? (departureDestId || selectedDestIds[selectedDestIds.length - 1]) : selectedDestIds[0]),
-      route_title: d.route_title || `${routeLabel} - Ngày ${idx + 1}`,
-      isTitleEdited: true,
-      activities: (d.activities || []).map(a => ({
-        type: a.type || 'Tham quan',
-        name: a.name || '',
-        place_id: a.place_id || null,
-        price: Number(a.price || 0)
-      })),
-      accommodation: d.accommodation || null,
-      meals: {
+    const totalSuggestedDays = suggestResult.suggestedDays.length;
+    const isCustomHotelSelf = Boolean(
+      customTourInfo?.hotel?.isSelfArranged ||
+      (customTourInfo?.hotel?.name || '').toLowerCase().includes('tự túc')
+    );
+    const fallbackQuotedAcc = !isCustomHotelSelf
+      ? (days.find(oldD => oldD.accommodation && Number(oldD.accommodation.price || 0) > 0)?.accommodation ||
+         days.find(oldD => oldD.accommodation)?.accommodation ||
+         (customTourInfo?.hotel?.name ? {
+           service_id: customTourInfo.hotel.service_id || 'custom',
+           name: customTourInfo.hotel.name,
+           price: Number(customTourInfo.quotedHotelRate || 0)
+         } : null))
+      : null;
+
+    const formattedDays = suggestResult.suggestedDays.map((d, idx) => {
+      let resolvedAccommodation = d.accommodation || null;
+      let resolvedMeals = {
         breakfast: d.activities?.some(a => a.type === 'Ăn sáng') ? 'hotel' : '',
         lunch: d.activities?.some(a => a.type === 'Ăn trưa') ? 'external' : '',
         dinner: d.activities?.some(a => a.type === 'Ăn tối') ? 'external' : ''
+      };
+
+      if (isCustomTourMode) {
+        const needsNightStay = idx < totalSuggestedDays - 1 || totalSuggestedDays === 1;
+        if (isCustomHotelSelf || !needsNightStay) {
+          resolvedAccommodation = null;
+        } else {
+          const existingDayAcc = days[idx]?.accommodation || fallbackQuotedAcc;
+          if (existingDayAcc) {
+            const existingPrice = Number(existingDayAcc.price || 0);
+            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
+            const aiPrice = Number(d.accommodation?.price || 0);
+            resolvedAccommodation = {
+              ...existingDayAcc,
+              price: existingPrice > 0 ? existingPrice : (quotedPrice > 0 ? quotedPrice : aiPrice)
+            };
+          } else if (d.accommodation) {
+            const aiPrice = Number(d.accommodation.price || 0);
+            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
+            resolvedAccommodation = {
+              ...d.accommodation,
+              price: aiPrice > 0 ? aiPrice : quotedPrice
+            };
+          }
+        }
+
+        if (customTourInfo?.isMealSelf) {
+          resolvedMeals = { breakfast: '', lunch: '', dinner: '' };
+        } else {
+          resolvedMeals = {
+            breakfast: (idx > 0 || totalSuggestedDays === 1) ? 'external' : '',
+            lunch: 'external',
+            dinner: (idx < totalSuggestedDays - 1 || totalSuggestedDays === 1) ? 'external' : ''
+          };
+        }
       }
-    }));
+
+      return {
+        dayIndex: idx + 1,
+        start_destination_id: d.start_destination_id || (idx === 0 ? departureDestId : selectedDestIds[0]),
+        end_destination_id: d.end_destination_id || (idx === totalSuggestedDays - 1 ? (departureDestId || selectedDestIds[selectedDestIds.length - 1]) : selectedDestIds[0]),
+        route_title: d.route_title || `${routeLabel} - Ngày ${idx + 1}`,
+        isTitleEdited: true,
+        activities: (d.activities || []).map(a => ({
+          type: a.type || 'Tham quan',
+          name: a.name || '',
+          place_id: a.place_id || null,
+          price: Number(a.price || 0)
+        })),
+        accommodation: resolvedAccommodation,
+        meals: resolvedMeals
+      };
+    });
 
     setDays(formattedDays);
 

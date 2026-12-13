@@ -466,12 +466,14 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                 );
                 
                 if (match) {
+                    const quotedPrice = Number(d.accommodation.price || 0);
+                    const matchedPrice = Number(match.base_cost || 0);
                     return {
                         ...d,
                         accommodation: {
                             service_id: match.service_id,
                             name: `${match.service_name} (hoặc tương đương)`,
-                            price: match.base_cost || 0
+                            price: quotedPrice > 0 ? quotedPrice : matchedPrice
                         }
                     };
                 } else {
@@ -1001,8 +1003,8 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                                 <div style={{ fontSize: '15px', fontWeight: 'bold', color: '#0f172a' }}>{Number(costConfig.variable.tickets || 0).toLocaleString('vi-VN')} đ</div>
                             </div>
                             <div style={{ gridColumn: 'span 2', background: '#f8fafc', padding: '10px', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
-                                <label style={{ display: 'block', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Chi phí khách sạn (2 khách / phòng)</label>
-                                <div style={{ fontSize: '15px', fontWeight: 'bold', color: '#0f172a' }}>{(autoAccommodationCost / 2).toLocaleString('vi-VN')} đ</div>
+                                <label style={{ display: 'block', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>Chi phí khách sạn ({autoRoomsCount} phòng / {pax} khách)</label>
+                                <div style={{ fontSize: '15px', fontWeight: 'bold', color: '#0f172a' }}>{hotelPerPax.toLocaleString('vi-VN')} đ</div>
                             </div>
                             <div style={{ gridColumn: 'span 2' }}>
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
