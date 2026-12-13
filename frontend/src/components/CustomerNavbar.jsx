@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { User, Package, ClipboardList, Heart, Settings, LogOut, Crown, ChevronRight } from 'lucide-react';
+import { User, Package, ClipboardList, Heart, Settings, LogOut, Crown, ChevronRight, Bell, ChevronDown, Clock } from 'lucide-react';
 import UserProfile from './UserProfile';
 import soundService from '../utils/soundService';
 import { notifyBell } from '../context/NotificationContext';
@@ -363,41 +363,42 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                     onClick={() => { setShowNotifications(!showNotifications); setShowDropdown(false); }}
                                     style={{ 
                                         position: 'relative',
-                                        width: '42px',
-                                        height: '42px',
+                                        width: '44px',
+                                        height: '44px',
                                         borderRadius: '50%',
-                                        border: '1.5px solid #e2e8f0',
-                                        background: showNotifications ? '#f0f9ff' : '#ffffff',
+                                        border: showNotifications ? '1.5px solid #93c5fd' : '1.5px solid #e2e8f0',
+                                        background: showNotifications ? '#eff6ff' : '#f8fafc',
                                         cursor: 'pointer',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        fontSize: '18px',
-                                        color: '#334155',
+                                        color: showNotifications ? '#0194f3' : '#334155',
                                         transition: 'all 0.2s ease',
-                                        boxShadow: showNotifications ? '0 0 0 3px rgba(1, 148, 243, 0.15)' : '0 2px 6px rgba(0,0,0,0.03)'
+                                        boxShadow: showNotifications ? '0 0 0 3px rgba(1, 148, 243, 0.15)' : '0 1px 3px rgba(15, 23, 42, 0.04)'
                                     }}
                                     title="Thông báo"
                                 >
-                                    🔔
+                                    <Bell size={19} strokeWidth={2.1} />
                                     {unreadCount > 0 && (
                                         <span style={{ 
                                             position: 'absolute', 
-                                            top: '-2px', 
-                                            right: '-2px', 
-                                            background: '#ef4444', 
+                                            top: '-4px', 
+                                            right: '-4px', 
+                                            background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', 
                                             color: '#fff', 
-                                            fontSize: '11px', 
+                                            fontSize: '10.5px', 
                                             fontWeight: '800', 
-                                            width: '18px', 
-                                            height: '18px', 
-                                            borderRadius: '50%', 
+                                            minWidth: '20px', 
+                                            height: '20px', 
+                                            padding: '0 5px',
+                                            borderRadius: '999px', 
                                             display: 'flex', 
                                             alignItems: 'center', 
                                             justifyContent: 'center',
-                                            border: '2px solid #fff'
+                                            border: '2px solid #fff',
+                                            boxShadow: '0 2px 6px rgba(239, 68, 68, 0.35)'
                                         }}>
-                                            {unreadCount}
+                                            {unreadCount > 99 ? '99+' : unreadCount}
                                         </span>
                                     )}
                                 </button>
@@ -420,7 +421,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                     }}>
                                         <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <span style={{ fontSize: '16px' }}>🔔</span>
+                                                <Bell size={16} color="#93c5fd" />
                                                 <strong style={{ fontSize: '14.5px', color: '#ffffff', fontWeight: '700' }}>Thông báo của bạn</strong>
                                                 {unreadCount > 0 && (
                                                     <span style={{ background: '#ef4444', color: '#fff', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '10px' }}>
@@ -511,7 +512,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                                                 alignItems: 'center',
                                                                 gap: '4px'
                                                             }}>
-                                                                <span>🕒</span>
+                                                                <Clock size={12} />
                                                                 <span>{formatTimeAgo(n.created_at || n.time)}</span>
                                                             </div>
                                                         </div>
@@ -533,17 +534,18 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                         display: 'flex', 
                                         alignItems: 'center', 
                                         gap: '10px',
-                                        padding: '5px 14px 5px 6px',
-                                        borderRadius: '30px',
-                                        background: '#f8fafc',
-                                        border: '1.5px solid #e2e8f0',
+                                        height: '44px',
+                                        padding: '4px 12px 4px 5px',
+                                        borderRadius: '999px',
+                                        background: showDropdown ? '#eff6ff' : '#f8fafc',
+                                        border: showDropdown ? '1.5px solid #93c5fd' : '1.5px solid #e2e8f0',
                                         transition: 'all 0.2s ease',
-                                        boxShadow: showDropdown ? '0 0 0 3px rgba(1, 148, 243, 0.15)' : 'none'
+                                        boxShadow: showDropdown ? '0 0 0 3px rgba(1, 148, 243, 0.15)' : '0 1px 3px rgba(15, 23, 42, 0.04)'
                                     }}
                                 >
                                     <div style={{ 
-                                        width: '36px', 
-                                        height: '36px', 
+                                        width: '34px', 
+                                        height: '34px', 
                                         borderRadius: '50%', 
                                         background: 'linear-gradient(135deg, #0194f3 0%, #0066cc 100%)', 
                                         color: '#fff', 
@@ -551,8 +553,8 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                         alignItems: 'center', 
                                         justifyContent: 'center', 
                                         fontWeight: '800',
-                                        fontSize: '15px',
-                                        boxShadow: '0 2px 8px rgba(1, 148, 243, 0.3)',
+                                        fontSize: '14px',
+                                        boxShadow: '0 2px 6px rgba(1, 148, 243, 0.28)',
                                         flexShrink: 0
                                     }}>
                                         {user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
@@ -560,14 +562,16 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                     <span className="nav-user-text" style={{ fontWeight: '700', color: '#0f172a', fontSize: '14px' }}>
                                         {user.fullName}
                                     </span>
-                                    <span className="nav-user-text" style={{ 
-                                        fontSize: '10px', 
-                                        color: '#64748b', 
-                                        transition: 'transform 0.2s', 
-                                        transform: showDropdown ? 'rotate(180deg)' : 'rotate(0deg)' 
-                                    }}>
-                                        ▼
-                                    </span>
+                                    <ChevronDown
+                                        size={15}
+                                        strokeWidth={2.2}
+                                        className="nav-user-text"
+                                        style={{ 
+                                            color: showDropdown ? '#0194f3' : '#64748b', 
+                                            transition: 'transform 0.2s ease', 
+                                            transform: showDropdown ? 'rotate(180deg)' : 'rotate(0deg)' 
+                                        }}
+                                    />
                                 </div>
 
                                 {/* MENU TÀI KHOẢN DROPDOWN */}
