@@ -431,7 +431,7 @@ const CustomerQuotes = () => {
 
             {/* MAIN CONTENT */}
             <div className="customer-quotes-wrapper" style={{ flex: 1, padding: '40px 20px', backgroundColor: '#f4f7f6', boxSizing: 'border-box' }}>
-                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', gap: '32px', alignItems: 'stretch' }}>
                     {/* CỘT TRÁI: DANH SÁCH YÊU CẦU */}
                     <div className="customer-quotes-sidebar" style={{ flex: '0 0 clamp(320px, 30%, 400px)', minWidth: 0, boxSizing: 'border-box', backgroundColor: '#ffffff', padding: '26px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'auto' }}>
                         <style>
