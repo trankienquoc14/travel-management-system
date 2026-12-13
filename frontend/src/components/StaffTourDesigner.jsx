@@ -569,7 +569,13 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
     const countLunch = isMealSelf ? 0 : (costConfig.variable.countLunch !== undefined ? Number(costConfig.variable.countLunch) : includedLunch);
     const countDinner = isMealSelf ? 0 : (costConfig.variable.countDinner !== undefined ? Number(costConfig.variable.countDinner) : includedDinner);
 
-    const designerNumAdults = Number(prefs.participantBreakdown?.adults || requestData?.people_count || pax || 1);
+    let designerPrefs = {};
+    try {
+        designerPrefs = typeof requestData?.preferences === 'string'
+            ? JSON.parse(requestData.preferences)
+            : (requestData?.preferences || {});
+    } catch (_) {}
+    const designerNumAdults = Number(designerPrefs?.participantBreakdown?.adults || requestData?.people_count || pax || 1);
     const autoRoomsCount = Math.max(1, Math.ceil(designerNumAdults / 2));
     const hotelPerPax = pax > 0 ? Math.round((autoAccommodationCost * autoRoomsCount) / pax) : 0;
 
