@@ -1,19 +1,86 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  X,
+  Calendar,
+  Users,
+  ArrowRight,
+  Flag,
+  Bus,
+  ClipboardList,
+  FileText,
+  ShoppingCart,
+  CreditCard,
+  XCircle,
+  Wrench
+} from 'lucide-react';
 import soundService from '../utils/soundService';
 import { notifyBell } from '../context/NotificationContext';
 import { useRealtime } from '../services/realtimeService';
 
+const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const STAFF_NOTIF_CACHE_KEY = 'travelvn_staff_notifications_cache';
+
+const getCurrentStaffSnapshot = () => {
+  try {
+    const token = localStorage.getItem('token');
+    const raw = localStorage.getItem('user');
+    if (!token || !raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+const getCachedStaffNotifs = () => {
+  try {
+    const curUser = getCurrentStaffSnapshot();
+    if (!curUser) return { notifications: [], unreadCount: 0 };
+    const uid = String(curUser.id || curUser.user_id || curUser.email || '');
+    const raw = sessionStorage.getItem(STAFF_NOTIF_CACHE_KEY);
+    if (!raw) return { notifications: [], unreadCount: 0 };
+    const parsed = JSON.parse(raw);
+    if (parsed && String(parsed.userId || '') === uid && Array.isArray(parsed.notifications)) {
+      return {
+        notifications: parsed.notifications,
+        unreadCount: Number(parsed.unreadCount || 0)
+      };
+    }
+  } catch {}
+  return { notifications: [], unreadCount: 0 };
+};
+
+const saveCachedStaffNotifs = (notifications, unreadCount) => {
+  try {
+    const curUser = getCurrentStaffSnapshot();
+    if (!curUser) return;
+    const uid = String(curUser.id || curUser.user_id || curUser.email || '');
+    sessionStorage.setItem(STAFF_NOTIF_CACHE_KEY, JSON.stringify({
+      userId: uid,
+      notifications: Array.isArray(notifications) ? notifications : [],
+      unreadCount: Number(unreadCount || 0)
+    }));
+  } catch {}
+};
+
 const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const initialCache = useRef(getCachedStaffNotifs());
+  const [notifications, setNotifications] = useState(() => initialCache.current.notifications);
+  const [unreadCount, setUnreadCount] = useState(() => initialCache.current.unreadCount);
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'UNREAD'
   const [loading, setLoading] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
-  const prevUnreadCountRef = useRef(0);
-  const knownIdsRef = useRef(new Set());
-  const isInitialFetchRef = useRef(true);
+  const prevUnreadCountRef = useRef(initialCache.current.unreadCount);
+  const knownIdsRef = useRef(new Set(initialCache.current.notifications.map(n => n.notification_id)));
+  const isInitialFetchRef = useRef(initialCache.current.notifications.length === 0);
   const dropdownRef = useRef(null);
 
   // Fetch danh sách thông báo từ backend (theo đúng user_id và role)
@@ -21,9 +88,9 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
-    if (!isBackground) setLoading(true);
+    if (!isBackground && notifications.length === 0) setLoading(true);
     try {
-      const response = await axios.get('http://localhost:5000/api/bookings/staff-notifications', {
+      const response = await axios.get(`${GATEWAY_URL}/api/bookings/staff-notifications`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
@@ -62,6 +129,7 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
         prevUnreadCountRef.current = newUnread;
         setNotifications(newNotifs);
         setUnreadCount(newUnread);
+        saveCachedStaffNotifs(newNotifs, newUnread);
       }
     } catch (error) {
       console.error('Lỗi khi tải thông báo quản trị:', error);
@@ -101,14 +169,17 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
     if (e) e.stopPropagation();
     const token = localStorage.getItem('token');
     try {
-      await axios.put(`http://localhost:5000/api/bookings/staff-notifications/${notificationId}/read`, {}, {
+      await axios.put(`${GATEWAY_URL}/api/bookings/staff-notifications/${notificationId}/read`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setNotifications(prev =>
-        prev.map(n => n.notification_id === notificationId ? { ...n, is_read: 1 } : n)
-      );
-      setUnreadCount(prev => Math.max(0, prev - 1));
-      prevUnreadCountRef.current = Math.max(0, prevUnreadCountRef.current - 1);
+      setNotifications(prev => {
+        const next = prev.map(n => n.notification_id === notificationId ? { ...n, is_read: 1 } : n);
+        const nextUnread = next.filter(n => !n.is_read).length;
+        setUnreadCount(nextUnread);
+        prevUnreadCountRef.current = nextUnread;
+        saveCachedStaffNotifs(next, nextUnread);
+        return next;
+      });
     } catch (error) {
       console.error('Lỗi đánh dấu đã đọc:', error);
     }
@@ -118,10 +189,14 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
   const handleMarkAllAsRead = async () => {
     const token = localStorage.getItem('token');
     try {
-      await axios.put('http://localhost:5000/api/bookings/staff-notifications/read-all', {}, {
+      await axios.put(`${GATEWAY_URL}/api/bookings/staff-notifications/read-all`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setNotifications(prev => prev.map(n => ({ ...n, is_read: 1 })));
+      setNotifications(prev => {
+        const next = prev.map(n => ({ ...n, is_read: 1 }));
+        saveCachedStaffNotifs(next, 0);
+        return next;
+      });
       setUnreadCount(0);
       prevUnreadCountRef.current = 0;
     } catch (error) {
@@ -134,10 +209,17 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
     if (e) e.stopPropagation();
     const token = localStorage.getItem('token');
     try {
-      await axios.delete(`http://localhost:5000/api/bookings/staff-notifications/${notificationId}`, {
+      await axios.delete(`${GATEWAY_URL}/api/bookings/staff-notifications/${notificationId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setNotifications(prev => prev.filter(n => n.notification_id !== notificationId));
+      setNotifications(prev => {
+        const next = prev.filter(n => n.notification_id !== notificationId);
+        const nextUnread = next.filter(n => !n.is_read).length;
+        setUnreadCount(nextUnread);
+        prevUnreadCountRef.current = nextUnread;
+        saveCachedStaffNotifs(next, nextUnread);
+        return next;
+      });
       fetchNotifications(true);
     } catch (error) {
       console.error('Lỗi xóa thông báo:', error);
@@ -226,48 +308,48 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
     switch (type) {
       case 'TOUR_T30_REVIEW':
       case 'TOUR_CLOSED':
-        return { icon: '⚠️', badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: '⚙️ Xem xét vận hành' };
+        return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: 'Xem xét vận hành' };
       case 'GUIDE_ASSIGNED':
-        return { icon: '🚩', badgeColor: '#0284c7', badgeBg: '#f0f9ff', actionText: '🚩 Xem tour phân công' };
+        return { icon: <Flag size={16} strokeWidth={2.2} />, badgeColor: '#0284c7', badgeBg: '#eff6ff', actionText: 'Xem tour phân công' };
       case 'GUIDE_TOUR_UPCOMING':
-        return { icon: '⏰', badgeColor: '#d97706', badgeBg: '#fef3c7', actionText: '⏰ Xem lịch khởi hành' };
+        return { icon: <Clock size={16} strokeWidth={2.2} />, badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: 'Xem lịch khởi hành' };
       case 'DRIVER_ASSIGNED':
-        return { icon: '🚌', badgeColor: '#059669', badgeBg: '#ecfdf5', actionText: '🚌 Xem chuyến xe' };
+        return { icon: <Bus size={16} strokeWidth={2.2} />, badgeColor: '#059669', badgeBg: '#ecfdf5', actionText: 'Xem chuyến xe' };
       case 'DRIVER_TRIP_UPCOMING':
-        return { icon: '⏰', badgeColor: '#d97706', badgeBg: '#fef3c7', actionText: '⏰ Xem lịch trình xe' };
+        return { icon: <Clock size={16} strokeWidth={2.2} />, badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: 'Xem lịch trình xe' };
       case 'PARTNER_SERVICE_REQUEST':
-        return { icon: '🛎️', badgeColor: '#7c3aed', badgeBg: '#f5f3ff', actionText: '🛎️ Xử lý yêu cầu dịch vụ' };
+        return { icon: <Bell size={16} strokeWidth={2.2} />, badgeColor: '#7c3aed', badgeBg: '#f5f3ff', actionText: 'Xử lý yêu cầu dịch vụ' };
       case 'HR_LEAVE_REQUEST':
-        return { icon: '📝', badgeColor: '#2563eb', badgeBg: '#eff6ff', actionText: '📝 Xem xét phê duyệt' };
+        return { icon: <FileText size={16} strokeWidth={2.2} />, badgeColor: '#2563eb', badgeBg: '#eff6ff', actionText: 'Xem xét phê duyệt' };
       case 'TOUR_PENDING_APPROVAL':
-        return { icon: '📋', badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: '📋 Duyệt tour mở bán' };
+        return { icon: <ClipboardList size={16} strokeWidth={2.2} />, badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: 'Duyệt tour mở bán' };
       case 'TOUR_INCIDENT':
       case 'ADMIN_INCIDENT':
-        return { icon: '⚠️', badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: '⚠️ Xử lý sự cố' };
+        return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Xử lý sự cố' };
       case 'CHANGE_REQUEST_PENDING':
-        return { icon: '🔄', badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: '🔄 Xử lý đổi/hủy vé' };
+        return { icon: <RefreshCw size={16} strokeWidth={2.2} />, badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: 'Xử lý đổi/hủy vé' };
       case 'BOOKING_NEW':
-        return { icon: '🛒', badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: '🛒 Xem đơn hàng' };
+        return { icon: <ShoppingCart size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Xem đơn hàng' };
       case 'PAYMENT_SUCCESS':
-        return { icon: '💰', badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: '💳 Xem thanh toán' };
+        return { icon: <CreditCard size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Xem thanh toán' };
       case 'PARTNER_ACCEPTED':
-        return { icon: '✅', badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: '📋 Xem yêu cầu NCC' };
+        return { icon: <CheckCircle2 size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Xem yêu cầu NCC' };
       case 'PARTNER_REJECTED':
-        return { icon: '❌', badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: '🔄 Đổi nhà cung cấp' };
+        return { icon: <XCircle size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Đổi nhà cung cấp' };
       case 'DRIVER_INCIDENT_UPDATE':
-        return { icon: '🔧', badgeColor: '#0284c7', badgeBg: '#f0f9ff', actionText: '🚌 Xem trạng thái xe' };
+        return { icon: <Wrench size={16} strokeWidth={2.2} />, badgeColor: '#0284c7', badgeBg: '#eff6ff', actionText: 'Xem trạng thái xe' };
       case 'TOUR_CANCELLED_STAFF_REFUND':
-        return { icon: '💰', badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: '💵 Xử lý hoàn tiền 100%' };
+        return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Xử lý hoàn tiền 100%' };
       case 'TOUR_CANCELLED_GUIDE':
-        return { icon: '🚩', badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: '📅 Lịch đã giải phóng' };
+        return { icon: <Flag size={16} strokeWidth={2.2} />, badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: 'Lịch đã giải phóng' };
       case 'TOUR_CANCELLED_DRIVER':
-        return { icon: '🚌', badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: '🚌 Xe đã hoàn về bãi' };
+        return { icon: <Bus size={16} strokeWidth={2.2} />, badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: 'Xe đã hoàn về bãi' };
       case 'TOUR_CANCELLED_REFUND':
-        return { icon: '📢', badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: '📋 Xem đơn hủy' };
+        return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Xem đơn hủy' };
       case 'PAYMENT_REFUNDED':
-        return { icon: '✅', badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: '💰 Đã hoàn tiền' };
+        return { icon: <CheckCircle2 size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Đã hoàn tiền' };
       default:
-        return { icon: '📢', badgeColor: '#0284c7', badgeBg: '#f0f9ff', actionText: '➔ Xem chi tiết' };
+        return { icon: <Bell size={16} strokeWidth={2.2} />, badgeColor: '#0284c7', badgeBg: '#eff6ff', actionText: 'Xem chi tiết' };
     }
   };
 
@@ -286,45 +368,48 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
           if (!isOpen) fetchNotifications(true);
         }}
         title="Thông báo công việc & điều hành"
+        aria-label="Thông báo"
         style={{
           position: 'relative',
-          background: isOpen ? '#e0f2fe' : '#f8fafc',
-          border: isOpen ? '1.5px solid #0284c7' : '1px solid #e2e8f0',
-          borderRadius: '12px',
-          width: '42px',
-          height: '42px',
+          width: '44px',
+          height: '44px',
+          borderRadius: '50%',
+          border: isOpen ? '1.5px solid #93c5fd' : '1.5px solid #e2e8f0',
+          background: isOpen ? '#eff6ff' : '#f8fafc',
+          color: isOpen ? '#0194f3' : '#334155',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          transition: 'all 0.25s ease',
+          transition: 'all 0.2s ease',
           outline: 'none',
-          boxShadow: isOpen ? '0 0 0 3px rgba(2, 132, 199, 0.15)' : '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: isOpen ? '0 0 0 4px rgba(1, 148, 243, 0.12)' : '0 1px 2px rgba(15, 23, 42, 0.04)',
           animation: isShaking ? 'bellShake 0.6s ease infinite' : 'none'
         }}
       >
-        <span style={{ fontSize: '20px', lineHeight: 1 }}>🔔</span>
+        <Bell size={19} strokeWidth={2.1} />
 
         {/* HUY HIỆU SỐ THÔNG BÁO CHƯA ĐỌC */}
         {unreadCount > 0 && (
           <span
             style={{
               position: 'absolute',
-              top: '-6px',
-              right: '-6px',
-              background: '#ef4444',
+              top: '-4px',
+              right: '-4px',
+              minWidth: '20px',
+              height: '20px',
+              padding: '0 6px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
               color: '#ffffff',
               fontSize: '11px',
-              fontWeight: '800',
-              padding: '2px 6px',
-              borderRadius: '10px',
-              minWidth: '18px',
-              height: '18px',
+              fontWeight: '700',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 2px 5px rgba(239, 68, 68, 0.4)',
-              border: '2px solid #ffffff'
+              boxShadow: '0 2px 6px rgba(239, 68, 68, 0.4)',
+              border: '2px solid #ffffff',
+              lineHeight: 1
             }}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -337,45 +422,62 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
         <div
           style={{
             position: 'absolute',
-            top: '52px',
+            top: '54px',
             right: 0,
-            width: '430px',
-            maxWidth: '92vw',
+            width: 'min(400px, calc(100vw - 24px))',
             background: '#ffffff',
-            borderRadius: '16px',
-            boxShadow: '0 20px 40px -8px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(15, 23, 42, 0.08)',
+            borderRadius: '18px',
+            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06)',
             zIndex: 9999,
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            animation: 'dropdownFadeIn 0.2s ease-out'
+            animation: 'dropdownFadeIn 0.18s ease-out'
           }}
         >
           {/* HEADER DROPDOWN */}
           <div
             style={{
-              padding: '16px 20px',
-              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-              color: '#ffffff',
+              padding: '14px 18px',
+              background: 'linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 100%)',
+              borderBottom: '1px solid #e2e8f0',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between'
+              justifyContent: 'space-between',
+              gap: '10px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '18px' }}>🔔</span>
-              <strong style={{ fontSize: '15px', fontWeight: '700', letterSpacing: '-0.2px' }}>
-                Thông Báo Nhiệm Vụ & Điều Hành
-              </strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <span
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  background: '#ffffff',
+                  border: '1px solid #dbeafe',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#0194f3',
+                  flexShrink: 0,
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
+                }}
+              >
+                <Bell size={16} strokeWidth={2.2} />
+              </span>
+              <span style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                Thông báo
+              </span>
               {unreadCount > 0 && (
                 <span
                   style={{
-                    background: '#ef4444',
-                    color: '#fff',
-                    fontSize: '10px',
-                    fontWeight: '800',
+                    background: '#fee2e2',
+                    color: '#dc2626',
+                    fontSize: '11px',
+                    fontWeight: '700',
                     padding: '2px 8px',
-                    borderRadius: '12px'
+                    borderRadius: '999px',
+                    flexShrink: 0
                   }}
                 >
                   {unreadCount} mới
@@ -387,31 +489,36 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
               onClick={() => fetchNotifications(false)}
               title="Làm mới thông báo"
               style={{
-                background: 'rgba(255, 255, 255, 0.12)',
-                border: 'none',
-                color: '#e2e8f0',
-                borderRadius: '8px',
-                padding: '5px 8px',
+                background: '#ffffff',
+                border: '1px solid #dbeafe',
+                color: '#0194f3',
+                borderRadius: '999px',
+                padding: '6px 10px',
                 cursor: 'pointer',
                 fontSize: '12px',
-                display: 'flex',
+                fontWeight: '600',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px'
+                gap: '5px',
+                flexShrink: 0,
+                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
               }}
             >
-              🔄
+              <RefreshCw size={13} strokeWidth={2.2} />
             </button>
           </div>
 
           {/* BỘ LỌC TABS & NÚT ĐÁNH DẤU TẤT CẢ */}
           <div
             style={{
-              padding: '10px 16px',
-              background: '#f8fafc',
-              borderBottom: '1px solid #e2e8f0',
+              padding: '10px 18px',
+              background: '#ffffff',
+              borderBottom: '1px solid #f1f5f9',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between'
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap'
             }}
           >
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -419,13 +526,14 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
                 onClick={() => setFilter('ALL')}
                 style={{
                   padding: '5px 12px',
-                  borderRadius: '20px',
-                  border: 'none',
+                  borderRadius: '999px',
+                  border: filter === 'ALL' ? '1px solid #93c5fd' : '1px solid #e2e8f0',
                   fontSize: '12px',
                   fontWeight: '600',
                   cursor: 'pointer',
-                  background: filter === 'ALL' ? '#0284c7' : '#e2e8f0',
-                  color: filter === 'ALL' ? '#ffffff' : '#475569'
+                  background: filter === 'ALL' ? '#eff6ff' : '#f8fafc',
+                  color: filter === 'ALL' ? '#0194f3' : '#64748b',
+                  transition: 'all 0.15s ease'
                 }}
               >
                 Tất cả ({notifications.length})
@@ -434,13 +542,14 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
                 onClick={() => setFilter('UNREAD')}
                 style={{
                   padding: '5px 12px',
-                  borderRadius: '20px',
-                  border: 'none',
+                  borderRadius: '999px',
+                  border: filter === 'UNREAD' ? '1px solid #fecaca' : '1px solid #e2e8f0',
                   fontSize: '12px',
                   fontWeight: '600',
                   cursor: 'pointer',
-                  background: filter === 'UNREAD' ? '#ef4444' : '#e2e8f0',
-                  color: filter === 'UNREAD' ? '#ffffff' : '#475569'
+                  background: filter === 'UNREAD' ? '#fef2f2' : '#f8fafc',
+                  color: filter === 'UNREAD' ? '#dc2626' : '#64748b',
+                  transition: 'all 0.15s ease'
                 }}
               >
                 Chưa đọc ({unreadCount})
@@ -451,17 +560,23 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
               <button
                 onClick={handleMarkAllAsRead}
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#0284c7',
+                  background: '#ffffff',
+                  border: '1px solid #dbeafe',
+                  color: '#0194f3',
                   fontSize: '12px',
                   fontWeight: '600',
                   cursor: 'pointer',
-                  padding: '4px 6px'
+                  padding: '5px 10px',
+                  borderRadius: '999px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
                 }}
                 title="Đánh dấu tất cả thông báo là đã đọc"
               >
-                ✓ Đọc hết
+                <CheckCheck size={13} />
+                <span>Đọc tất cả</span>
               </button>
             )}
           </div>
@@ -469,180 +584,213 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
           {/* DANH SÁCH THÔNG BÁO (SCROLLABLE) */}
           <div
             style={{
-              maxHeight: '440px',
+              maxHeight: 'min(400px, 65vh)',
               overflowY: 'auto',
-              padding: '10px 14px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
+              scrollbarWidth: 'thin',
               background: '#ffffff'
             }}
           >
             {loading ? (
-              <div style={{ textAlign: 'center', padding: '30px', color: '#64748b', fontSize: '13px' }}>
+              <div style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b', fontSize: '13px' }}>
                 Đang tải thông báo...
               </div>
             ) : filteredNotifications.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px 20px', color: '#94a3b8' }}>
-                <div style={{ fontSize: '32px', marginBottom: '8px' }}>📭</div>
-                <div style={{ fontSize: '14px', fontWeight: '600', color: '#475569' }}>
-                  {filter === 'UNREAD' ? 'Không có thông báo chưa đọc nào' : 'Chưa có thông báo nào'}
+              <div style={{ padding: '40px 24px', textAlign: 'center', color: '#94a3b8' }}>
+                <div
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    margin: '0 auto 12px',
+                    borderRadius: '50%',
+                    background: '#f1f5f9',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#94a3b8'
+                  }}
+                >
+                  <BellOff size={22} />
                 </div>
-                <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                  Hệ thống sẽ tự động thông báo khi có phân công, nhiệm vụ hoặc sự kiện liên quan đến tài khoản của bạn.
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#475569' }}>
+                  {filter === 'UNREAD' ? 'Không có thông báo chưa đọc nào' : 'Bạn chưa có thông báo nào'}
+                </div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px', lineHeight: 1.5 }}>
+                  Hệ thống sẽ thông báo khi có phân công, nhiệm vụ hoặc cập nhật mới.
                 </div>
               </div>
             ) : (
               filteredNotifications.map((notif) => {
                 const meta = getNotificationMeta(notif.type);
                 const isRead = notif.is_read;
+                const cleanTitle = (notif.title || '').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim() || notif.title;
 
                 return (
                   <div
                     key={notif.notification_id}
                     onClick={() => handleActionClick(notif)}
                     style={{
-                      background: isRead ? '#ffffff' : '#f0f9ff',
-                      borderRadius: '12px',
-                      padding: '14px',
-                      border: isRead ? '1px solid #e2e8f0' : '1.5px solid #38bdf8',
-                      boxShadow: isRead ? '0 1px 3px rgba(0,0,0,0.03)' : '0 4px 12px rgba(56, 189, 248, 0.12)',
-                      position: 'relative',
-                      transition: 'all 0.2s ease',
-                      cursor: 'pointer'
+                      padding: '14px 18px',
+                      borderBottom: '1px solid #f1f5f9',
+                      background: isRead ? '#ffffff' : '#f8fbff',
+                      cursor: 'pointer',
+                      transition: 'background 0.15s ease',
+                      display: 'flex',
+                      gap: '12px',
+                      alignItems: 'flex-start'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = isRead ? '#f8fafc' : '#eff6ff';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = isRead ? '#ffffff' : '#f8fbff';
                     }}
                   >
-                    {/* DÒNG TIÊU ĐỀ & THỜI GIAN */}
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span
-                          style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '8px',
-                            background: meta.badgeBg,
-                            color: meta.badgeColor,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '15px'
-                          }}
-                        >
-                          {meta.icon}
+                    <div
+                      style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '10px',
+                        background: meta.badgeBg,
+                        color: meta.badgeColor,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        marginTop: '2px'
+                      }}
+                    >
+                      {meta.icon}
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: isRead ? '600' : '700', color: '#0f172a', lineHeight: 1.35 }}>
+                          {cleanTitle}
                         </span>
-                        <div>
-                          <strong style={{ fontSize: '14px', color: '#0f172a', display: 'block', lineHeight: '1.3' }}>
-                            {notif.title}
-                          </strong>
-                          <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-                            {formatTimeAgo(notif.created_at)}
-                          </span>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginTop: '2px' }}>
+                          {!isRead && (
+                            <span
+                              title="Chưa đọc"
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                background: '#0194f3',
+                                display: 'inline-block'
+                              }}
+                            />
+                          )}
+                          <button
+                            onClick={(e) => handleDelete(notif.notification_id, e)}
+                            title="Xóa thông báo"
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#cbd5e1',
+                              cursor: 'pointer',
+                              padding: '2px',
+                              borderRadius: '4px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                            onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
+                          >
+                            <X size={14} />
+                          </button>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        {!isRead && (
-                          <span
-                            title="Chưa đọc"
-                            style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              background: '#0284c7',
-                              display: 'inline-block'
-                            }}
-                          />
-                        )}
-                        <button
-                          onClick={(e) => handleDelete(notif.notification_id, e)}
-                          title="Xóa thông báo"
+                      <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.5, marginBottom: '8px', wordBreak: 'break-word' }}>
+                        {notif.content}
+                      </div>
+
+                      {/* HỘP TÓM TẮT THÔNG TIN (NẾU CÓ NGÀY ĐI HOẶC SỐ KHÁCH) */}
+                      {(notif.departure_date || notif.num_booked > 0) && (
+                        <div
                           style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#cbd5e1',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            padding: '2px 4px',
-                            borderRadius: '4px'
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            padding: '6px 10px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            flexWrap: 'wrap',
+                            marginBottom: '8px',
+                            fontSize: '12px'
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
-                          onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
                         >
-                          ✕
+                          {notif.departure_date ? (
+                            <span style={{ color: '#0284c7', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                              <Calendar size={12} />
+                              Khởi hành: {new Date(notif.departure_date).toLocaleDateString('vi-VN')}
+                            </span>
+                          ) : <span />}
+                          {notif.num_booked > 0 && (
+                            <span
+                              style={{
+                                background: '#e0f2fe',
+                                color: '#0369a1',
+                                fontWeight: '700',
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                fontSize: '11px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              <Users size={11} />
+                              {notif.num_booked} khách
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: '#94a3b8', fontWeight: '500' }}>
+                          <Clock size={11} />
+                          <span>{formatTimeAgo(notif.created_at)}</span>
+                        </div>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleActionClick(notif);
+                          }}
+                          style={{
+                            background: '#eff6ff',
+                            color: '#0194f3',
+                            border: '1px solid #dbeafe',
+                            borderRadius: '999px',
+                            padding: '4px 10px',
+                            fontSize: '11.5px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            transition: 'all 0.15s ease'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = '#0194f3';
+                            e.currentTarget.style.color = '#ffffff';
+                            e.currentTarget.style.borderColor = '#0194f3';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = '#eff6ff';
+                            e.currentTarget.style.color = '#0194f3';
+                            e.currentTarget.style.borderColor = '#dbeafe';
+                          }}
+                        >
+                          <span>{meta.actionText}</span>
+                          <ArrowRight size={11} />
                         </button>
                       </div>
-                    </div>
-
-                    {/* NỘI DUNG CHI TIẾT */}
-                    <p style={{ margin: '6px 0 10px 0', fontSize: '13px', color: '#334155', lineHeight: '1.45' }}>
-                      {notif.content}
-                    </p>
-
-                    {/* HỘP TÓM TẮT THÔNG TIN (NẾU CÓ NGÀY ĐI HOẶC SỐ KHÁCH) */}
-                    {(notif.departure_date || notif.num_booked > 0) && (
-                      <div
-                        style={{
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '8px',
-                          padding: '6px 10px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          marginBottom: '10px',
-                          fontSize: '12px'
-                        }}
-                      >
-                        {notif.departure_date ? (
-                          <span style={{ color: '#0284c7', fontWeight: '600' }}>
-                            📅 Khởi hành: {new Date(notif.departure_date).toLocaleDateString('vi-VN')}
-                          </span>
-                        ) : <span />}
-                        {notif.num_booked > 0 && (
-                          <span
-                            style={{
-                              background: '#e0f2fe',
-                              color: '#0369a1',
-                              fontWeight: '700',
-                              padding: '2px 8px',
-                              borderRadius: '12px',
-                              fontSize: '11px'
-                            }}
-                          >
-                            👥 {notif.num_booked} khách
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* NÚT HÀNH ĐỘNG NGỮ CẢNH */}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleActionClick(notif);
-                        }}
-                        style={{
-                          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '8px',
-                          padding: '6px 12px',
-                          fontSize: '12px',
-                          fontWeight: '700',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          boxShadow: '0 2px 6px rgba(2, 132, 199, 0.25)',
-                          transition: 'all 0.2s ease'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-1px)')}
-                        onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
-                      >
-                        <span>{meta.actionText}</span>
-                        <span style={{ fontSize: '10px' }}>➔</span>
-                      </button>
                     </div>
                   </div>
                 );
@@ -653,9 +801,9 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
           {/* FOOTER DROPDOWN */}
           <div
             style={{
-              padding: '10px 16px',
+              padding: '10px 18px',
               background: '#f8fafc',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid #f1f5f9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -663,11 +811,11 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
               color: '#64748b'
             }}
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-              Cập nhật tự động (15s)
+              Cập nhật tự động
             </span>
-            <span>Hệ thống VietTravel ERP</span>
+            <span>Hệ thống TravelVN ERP</span>
           </div>
         </div>
       )}
