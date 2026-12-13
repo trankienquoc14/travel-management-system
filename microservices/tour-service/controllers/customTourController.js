@@ -58,6 +58,21 @@ async function notifyCustomTourCustomer({ requestId = null, quoteId = null, kind
     }
 }
 
+/**
+ * Insert a staff/manager-facing notification for custom tour workflow events.
+ */
+async function notifyCustomTourRole({ userId = null, targetRole, type, title, content, actionUrl }) {
+    try {
+        await sequelize.query(
+            `INSERT INTO notifications (user_id, type, target_role, title, content, is_read, action_url, created_at)
+             VALUES (?, ?, ?, ?, ?, 0, ?, NOW())`,
+            { replacements: [userId, type, targetRole, title, content, actionUrl] }
+        );
+    } catch (err) {
+        console.error('Lỗi tạo thông báo tour riêng cho nhân viên/quản lý:', err.message);
+    }
+}
+
 exports.createCustomRequest = async (req, res) => {
     try {
         const customerId = req.user?.id || req.user?.userId || req.user?.user_id;
@@ -111,6 +126,13 @@ exports.createCustomRequest = async (req, res) => {
         });
 
         notifyRequestChange('create_request');
+        await notifyCustomTourRole({
+            targetRole: 'STAFF',
+            type: 'CUSTOM_TOUR_NEW_REQUEST',
+            title: '📩 Yêu cầu thiết kế Tour riêng mới',
+            content: `Khách hàng vừa gửi yêu cầu thiết kế tour đi ${destination || 'theo yêu cầu'} (${count} khách). Vui lòng kiểm tra và báo giá!`,
+            actionUrl: 'tour_requests_pending'
+        });
 
         res.status(201).json({
             success: true,
@@ -464,6 +486,31 @@ exports.updateCustomerAction = async (req, res) => {
 
         await transaction.commit();
         notifyRequestChange('update');
+
+        try {
+            const [reqInfoRows] = await sequelize.query(
+                `SELECT request_id, destination FROM custom_tour_requests WHERE request_id = ? LIMIT 1`,
+                { replacements: [id] }
+            );
+            const reqInfo = reqInfoRows[0] || {};
+            const reqIdDisplay = reqInfo.request_id || id;
+            const destDisplay = reqInfo.destination ? ` (${reqInfo.destination})` : '';
+            const isAccepted = finalStatus === 'Customer_Accepted';
+            await notifyCustomTourRole({
+                targetRole: 'STAFF',
+                type: isAccepted ? 'CUSTOM_TOUR_CUSTOMER_ACCEPTED' : 'CUSTOM_TOUR_CUSTOMER_REVISION',
+                title: isAccepted
+                    ? '✅ Khách hàng đã đồng ý phương án Tour riêng'
+                    : '📝 Khách hàng yêu cầu chỉnh sửa Tour riêng',
+                content: isAccepted
+                    ? `Khách hàng đã đồng ý phương án cho yêu cầu #${reqIdDisplay}${destDisplay}${customer_note ? ` — Ghi chú: ${customer_note}` : '.'}`
+                    : `Khách hàng yêu cầu điều chỉnh cho yêu cầu #${reqIdDisplay}${destDisplay}${customer_note ? `: "${customer_note}"` : '. Vui lòng kiểm tra!'}`,
+                actionUrl: isAccepted ? 'tour_requests' : 'tour_requests_revision'
+            });
+        } catch (notifErr) {
+            console.error('Lỗi gửi thông báo phản hồi khách hàng:', notifErr.message);
+        }
+
         res.status(200).json({ success: true, message: 'Cập nhật phản hồi thành công!' });
     } catch (error) {
         await transaction.rollback();
@@ -990,6 +1037,22 @@ exports.submitToManager = async (req, res) => {
         `, { replacements: [adultNum, id] });
 
         notifyRequestChange('update', { requestId: id });
+        try {
+            const [reqRows] = await sequelize.query(
+                `SELECT destination FROM custom_tour_requests WHERE request_id = ? LIMIT 1`,
+                { replacements: [id] }
+            );
+            const destName = reqRows[0]?.destination || 'theo yêu cầu';
+            await notifyCustomTourRole({
+                targetRole: 'MANAGER',
+                type: 'CUSTOM_TOUR_PENDING_APPROVAL',
+                title: '📋 Có bản thiết kế Tour riêng chờ phê duyệt',
+                content: `Nhân viên vừa gửi bản thiết kế tour #${id} (${destName}) lên chờ Quản lý tour thẩm định & phê duyệt.`,
+                actionUrl: 'approve_quotes'
+            });
+        } catch (notifErr) {
+            console.error('Lỗi gửi thông báo chờ duyệt cho Quản lý:', notifErr.message);
+        }
         res.json({ success: true, message: 'Đã gửi quản lý duyệt' });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
@@ -1023,6 +1086,33 @@ exports.managerReview = async (req, res) => {
             SET status = ? 
             WHERE request_id = (SELECT request_id FROM custom_tour_quotes WHERE quote_id = ?)
         `, { replacements: [newReqStatus, quoteId] });
+
+        try {
+            const [infoRows] = await sequelize.query(
+                `SELECT r.request_id, r.destination
+                 FROM custom_tour_quotes q
+                 JOIN custom_tour_requests r ON q.request_id = r.request_id
+                 WHERE q.quote_id = ? LIMIT 1`,
+                { replacements: [quoteId] }
+            );
+            const reqId = infoRows[0]?.request_id || quoteId;
+            const destName = infoRows[0]?.destination ? ` (${infoRows[0].destination})` : '';
+            notifyRequestChange('update', { requestId: reqId });
+            const isApproved = action === 'approve';
+            await notifyCustomTourRole({
+                targetRole: 'STAFF',
+                type: isApproved ? 'CUSTOM_TOUR_MANAGER_APPROVED' : 'CUSTOM_TOUR_MANAGER_REJECTED',
+                title: isApproved
+                    ? '✅ Quản lý đã phê duyệt bản thiết kế Tour riêng'
+                    : '🔄 Quản lý yêu cầu chỉnh sửa bản thiết kế Tour riêng',
+                content: isApproved
+                    ? `Bản thiết kế cho yêu cầu #${reqId}${destName} đã được Quản lý tour phê duyệt. Vui lòng gửi cho khách hàng!`
+                    : `Quản lý tour đã yêu cầu chỉnh sửa bản thiết kế #${reqId}${destName}${managerNoteValue ? `: "${managerNoteValue}"` : '.'}`,
+                actionUrl: isApproved ? 'tour_requests' : 'tour_requests_revision'
+            });
+        } catch (notifErr) {
+            console.error('Lỗi gửi thông báo kết quả duyệt:', notifErr.message);
+        }
 
         res.json({ success: true, message: `Đã ${action === 'approve' ? 'duyệt' : 'từ chối'} bản thiết kế` });
     } catch (err) {

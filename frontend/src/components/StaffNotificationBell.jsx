@@ -258,7 +258,19 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
           targetTab = 'hr_employees';
           break;
         case 'TOUR_PENDING_APPROVAL':
+        case 'CUSTOM_TOUR_PENDING_APPROVAL':
           targetTab = 'approve_quotes';
+          break;
+        case 'CUSTOM_TOUR_NEW_REQUEST':
+          targetTab = 'tour_requests_pending';
+          break;
+        case 'CUSTOM_TOUR_CUSTOMER_ACCEPTED':
+        case 'CUSTOM_TOUR_MANAGER_APPROVED':
+          targetTab = 'tour_requests';
+          break;
+        case 'CUSTOM_TOUR_CUSTOMER_REVISION':
+        case 'CUSTOM_TOUR_MANAGER_REJECTED':
+          targetTab = 'tour_requests_revision';
           break;
         case 'TOUR_INCIDENT':
         case 'ADMIN_INCIDENT':
@@ -323,6 +335,18 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
         return { icon: <FileText size={16} strokeWidth={2.2} />, badgeColor: '#2563eb', badgeBg: '#eff6ff', actionText: 'Xem xét phê duyệt' };
       case 'TOUR_PENDING_APPROVAL':
         return { icon: <ClipboardList size={16} strokeWidth={2.2} />, badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: 'Duyệt tour mở bán' };
+      case 'CUSTOM_TOUR_PENDING_APPROVAL':
+        return { icon: <ClipboardList size={16} strokeWidth={2.2} />, badgeColor: '#d97706', badgeBg: '#fffbeb', actionText: 'Phê duyệt thiết kế' };
+      case 'CUSTOM_TOUR_NEW_REQUEST':
+        return { icon: <FileText size={16} strokeWidth={2.2} />, badgeColor: '#2563eb', badgeBg: '#eff6ff', actionText: 'Xem yêu cầu mới' };
+      case 'CUSTOM_TOUR_CUSTOMER_ACCEPTED':
+        return { icon: <CheckCircle2 size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Xem đơn đã chốt' };
+      case 'CUSTOM_TOUR_CUSTOMER_REVISION':
+        return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#ea580c', badgeBg: '#fff7ed', actionText: 'Chỉnh sửa theo yêu cầu' };
+      case 'CUSTOM_TOUR_MANAGER_APPROVED':
+        return { icon: <CheckCircle2 size={16} strokeWidth={2.2} />, badgeColor: '#16a34a', badgeBg: '#f0fdf4', actionText: 'Gửi cho khách hàng' };
+      case 'CUSTOM_TOUR_MANAGER_REJECTED':
+        return { icon: <RefreshCw size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Chỉnh sửa bản thiết kế' };
       case 'TOUR_INCIDENT':
       case 'ADMIN_INCIDENT':
         return { icon: <AlertTriangle size={16} strokeWidth={2.2} />, badgeColor: '#dc2626', badgeBg: '#fef2f2', actionText: 'Xử lý sự cố' };
