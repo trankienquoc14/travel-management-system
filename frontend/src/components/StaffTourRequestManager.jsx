@@ -4905,10 +4905,15 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                                                                         <div style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '700', marginBottom: '2px' }}>🍽️ Bữa ăn:</div>
                                                                         <div style={{ fontSize: '13px', color: '#334155' }}>
                                                                             {[
-                                                                                day.meals.breakfast ? (day.meals.breakfast === 'external' ? 'Sáng (Tự túc)' : 'Sáng') : null,
-                                                                                day.meals.lunch ? (day.meals.lunch === 'external' ? 'Trưa (Tự túc)' : 'Trưa') : null,
-                                                                                day.meals.dinner ? (day.meals.dinner === 'external' ? 'Tối (Tự túc)' : 'Tối') : null
-                                                                            ].filter(Boolean).join(', ')}
+                                                                                { key: 'breakfast', label: 'Sáng' },
+                                                                                { key: 'lunch', label: 'Trưa' },
+                                                                                { key: 'dinner', label: 'Tối' }
+                                                                            ].map(({ key, label }) => {
+                                                                                const val = day.meals[key];
+                                                                                if (val === 'hotel') return `${label} (Tại khách sạn)`;
+                                                                                if (val === 'external' || val === true) return `${label} (Nhà hàng)`;
+                                                                                return `${label} (Tự túc)`;
+                                                                            }).join(', ')}
                                                                         </div>
                                                                     </div>
                                                                 )}
