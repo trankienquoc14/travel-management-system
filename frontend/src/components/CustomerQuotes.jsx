@@ -763,10 +763,16 @@ const CustomerQuotes = () => {
                                             if (pb.children > 0) breakdownData.push({ type: 'Trẻ em', count: pb.children, price: breakdown.child || 0, total: pb.children * (breakdown.child || 0) });
                                             if (pb.toddlers > 0) breakdownData.push({ type: 'Trẻ nhỏ', count: pb.toddlers, price: breakdown.toddler || 0, total: pb.toddlers * (breakdown.toddler || 0) });
                                             if (pb.infants > 0) breakdownData.push({ type: 'Em bé', count: pb.infants, price: breakdown.infant || 0, total: pb.infants * (breakdown.infant || 0) });
+                                        } else {
+                                            const fallbackPax = Number(selectedQuote.people_count || 1);
+                                            const fallbackUnit = Number(breakdown?.adult || selectedQuote.quoted_price || selectedQuote.quote_price || 0);
+                                            if (fallbackUnit > 0) {
+                                                breakdownData.push({ type: 'Người lớn', count: fallbackPax, price: fallbackUnit, total: fallbackPax * fallbackUnit });
+                                            }
                                         }
                                         const totalPassengers = breakdownData.reduce((sum, item) => sum + item.count, 0) || selectedQuote.people_count || 1;
                                         const computedBreakdownTotal = breakdownData.reduce((sum, item) => sum + Number(item.total || 0), 0);
-                                        const grandTotal = computedBreakdownTotal > 0 ? computedBreakdownTotal : Number(selectedQuote.quoted_price || selectedQuote.quote_price || 0);
+                                        const grandTotal = computedBreakdownTotal > 0 ? computedBreakdownTotal : Number(selectedQuote.quoted_price || selectedQuote.quote_price || 0) * totalPassengers;
                                         const adultPrice = breakdown?.adult || (totalPassengers > 0 ? Math.round(grandTotal / totalPassengers) : grandTotal);
                                         const customerBudgetPerPax = Number(selectedQuote.budget || reqs.budget || 0);
                                         const totalGroupBudget = customerBudgetPerPax * totalPassengers;

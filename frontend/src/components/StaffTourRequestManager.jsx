@@ -272,9 +272,9 @@ export const calculateTourTotalAmount = (req) => {
     const prA = breakdownAdult > 0
         ? breakdownAdult
         : Number(req.quoted_price || req.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || req.budget || 0);
-    const prC = (prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0);
-    const prT = (prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0);
-    const prI = (prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0);
+    const prC = parsedBreakdown?.child !== undefined ? Number(parsedBreakdown.child) : Math.round((prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0));
+    const prT = parsedBreakdown?.toddler !== undefined ? Number(parsedBreakdown.toddler) : Math.round((prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0));
+    const prI = parsedBreakdown?.infant !== undefined ? Number(parsedBreakdown.infant) : Math.round((prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0));
 
     const totalA = pA * prA;
     const totalC = pC * prC;
@@ -509,9 +509,14 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         }
 
         setSelectedReq(req);
-        setTempMarkup(req.markup_percent || 20);
+        const savedMarkup = req.markup_percent !== undefined && req.markup_percent !== null ? Number(req.markup_percent) : 20;
+        setTempMarkup(savedMarkup);
         setManualGrandTotal(null);
-        setCustomPrice(null);
+        // Nếu nhân viên từng nhập tay giá bán / tổng đoàn (khác với giá tính từ markup làm tròn 1 chữ số), khôi phục đúng giá đã lưu
+        const savedQuoted = Number(req.quoted_price || req.quote_price || 0);
+        const savedBase = Number(req.base_cost || 0);
+        const expectedFromMarkup = savedBase > 0 ? Math.round(savedBase * (1 + savedMarkup / 100)) : 0;
+        setCustomPrice(savedQuoted > 0 && savedBase > 0 && savedQuoted !== expectedFromMarkup ? savedQuoted : null);
         setConsultationNote(req.staff_note || '');
 
         const orig = req.preferences || {};
@@ -532,12 +537,20 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         let savedProposal = null;
         let savedChildPolicy = null;
         let savedPolicyType = 'Custom';
+        let savedAdjHotelCost = null;
+        let savedAdjTransportCost = null;
 
         try {
             const rawItin = req.proposed_itinerary || req.itinerary;
             if (rawItin) {
                 const parsed = typeof rawItin === 'string' ? JSON.parse(rawItin) : rawItin;
                 if (parsed) {
+                    if (parsed.adjHotelCost !== undefined && parsed.adjHotelCost !== null) {
+                        savedAdjHotelCost = Number(parsed.adjHotelCost);
+                    }
+                    if (parsed.adjTransportCost !== undefined && parsed.adjTransportCost !== null) {
+                        savedAdjTransportCost = Number(parsed.adjTransportCost);
+                    }
                     if (parsed.childPolicy) {
                         savedChildPolicy = parsed.childPolicy;
                     }
@@ -639,8 +652,8 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
             };
 
             setProposedPlan(normalizedProposal);
-            setAdjHotelCost(normalizedProposal.hotel.pricePerNight);
-            setAdjTransportCost(normalizedProposal.transport.pricePerDay);
+            setAdjHotelCost(savedAdjHotelCost !== null ? savedAdjHotelCost : normalizedProposal.hotel.pricePerNight);
+            setAdjTransportCost(savedAdjTransportCost !== null ? savedAdjTransportCost : normalizedProposal.transport.pricePerDay);
             const isMealSelf = orig.meal ? (orig.meal.toLowerCase().includes('tự túc') || orig.meal.toLowerCase().includes('không')) : Boolean(savedProposal.meal?.enabled === false);
             const isGuideSelf = orig.guide ? (orig.guide.toLowerCase().includes('tự túc') || orig.guide.toLowerCase().includes('không')) : Boolean(savedProposal.guide?.enabled === false);
 
@@ -4691,9 +4704,9 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                     const prA = breakdownAdult > 0
                         ? breakdownAdult
                         : Number(viewingDesignReq.quoted_price || viewingDesignReq.quote_price || costConfig.manualSellingPrice || costConfig.calculatedSellingPrice || 0);
-                    const prC = (prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0);
-                    const prT = (prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0);
-                    const prI = (prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0);
+                    const prC = parsedBreakdown?.child !== undefined ? Number(parsedBreakdown.child) : Math.round((prA * (sC.percent || 0) / 100) + Number(sC.fixed_surcharge || 0));
+                    const prT = parsedBreakdown?.toddler !== undefined ? Number(parsedBreakdown.toddler) : Math.round((prA * (sT.percent || 0) / 100) + Number(sT.fixed_surcharge || 0));
+                    const prI = parsedBreakdown?.infant !== undefined ? Number(parsedBreakdown.infant) : Math.round((prA * (sI.percent || 0) / 100) + Number(sI.fixed_surcharge || 0));
 
                     const totalA = pA * prA;
                     const totalC = pC * prC;
