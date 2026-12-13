@@ -101,9 +101,42 @@ const TourAiAssistantModal = ({
 
     // 2. Khách sạn đã chốt (ưu tiên trạng thái khách tự túc nếu nhân viên đã bỏ chọn khi báo giá)
     const rawHotel = propServ.hotel || prefs.hotel || (prefs.hotelName ? { name: prefs.hotelName } : null);
-    const hotel = rawHotel?.isSelfArranged
-      ? { ...rawHotel, name: 'Khách tự túc lưu trú / khách sạn' }
-      : rawHotel;
+    const isHotelSelf = Boolean(
+      rawHotel?.isSelfArranged ||
+      String(rawHotel?.name || '').toLowerCase().includes('tự túc')
+    );
+
+    const quotedHotelRate = Number(
+      propItin?.adjHotelCost ??
+      requestData.adjHotelCost ??
+      rawHotel?.pricePerNight ??
+      rawHotel?.price ??
+      0
+    );
+
+    let hotel = null;
+    if (isHotelSelf) {
+      hotel = { ...(rawHotel || {}), isSelfArranged: true, price: 0, name: 'Khách tự túc lưu trú / khách sạn' };
+    } else if (rawHotel) {
+      const cleanRawName = String(rawHotel.name || rawHotel.service_name || '')
+        .replace(/\(hoặc tương đương\)/gi, '')
+        .replace(/^hệ thống\s*-\s*/i, '')
+        .trim()
+        .toLowerCase();
+      const matchedSvc = (allServices || []).find(s =>
+        (s.service_type === 'Khách sạn' || s.service_type === 'Accommodation') &&
+        ((rawHotel.service_id && rawHotel.service_id !== 'custom' && String(s.service_id) === String(rawHotel.service_id)) ||
+         (cleanRawName && (s.service_name.toLowerCase().includes(cleanRawName) || cleanRawName.includes(s.service_name.toLowerCase()))))
+      );
+      const finalPrice = quotedHotelRate > 0 ? quotedHotelRate : Number(matchedSvc?.base_cost || 0);
+      hotel = {
+        ...rawHotel,
+        service_id: matchedSvc?.service_id || rawHotel.service_id || 'custom',
+        name: rawHotel.name || rawHotel.service_name || matchedSvc?.service_name || '',
+        price: finalPrice,
+        pricePerNight: finalPrice
+      };
+    }
 
     // 3. Phương tiện đã chốt (ưu tiên trạng thái khách tự túc nếu nhân viên đã bỏ chọn khi báo giá)
     const rawTransport = propServ.transport || prefs.transport || (prefs.transportName ? { name: prefs.transportName } : null);
@@ -121,14 +154,6 @@ const TourAiAssistantModal = ({
       (propServ.meal !== undefined && propServ.meal !== null && !propServ.meal.enabled)
     );
 
-    const quotedHotelRate = Number(
-      propItin?.adjHotelCost ??
-      requestData.adjHotelCost ??
-      rawHotel?.pricePerNight ??
-      rawHotel?.price ??
-      0
-    );
-
     return {
       customerName: requestData.customer_name || 'Khách hàng',
       destination: requestData.destination || '',
@@ -140,7 +165,7 @@ const TourAiAssistantModal = ({
       quotedHotelRate,
       prefs
     };
-  }, [requestData, allPlaces, isCustomTourMode]);
+  }, [requestData, allPlaces, allServices, isCustomTourMode]);
 
   // Tự động nhận diện Nơi Khởi Hành và Tuyến Điểm Đến từ dữ liệu tour hiện tại
   useEffect(() => {
@@ -413,17 +438,22 @@ const TourAiAssistantModal = ({
           const existingDayAcc = days[idx]?.accommodation || fallbackQuotedAcc;
           if (existingDayAcc) {
             const existingPrice = Number(existingDayAcc.price || 0);
-            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
+            const quotedPrice = Number(customTourInfo?.hotel?.price || customTourInfo?.quotedHotelRate || 0);
             const aiPrice = Number(d.accommodation?.price || 0);
+            const resolvedSid = (existingDayAcc.service_id && existingDayAcc.service_id !== 'custom')
+              ? existingDayAcc.service_id
+              : (customTourInfo?.hotel?.service_id || existingDayAcc.service_id || 'custom');
             resolvedAccommodation = {
               ...existingDayAcc,
+              service_id: resolvedSid,
               price: existingPrice > 0 ? existingPrice : (quotedPrice > 0 ? quotedPrice : aiPrice)
             };
           } else if (d.accommodation) {
             const aiPrice = Number(d.accommodation.price || 0);
-            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
+            const quotedPrice = Number(customTourInfo?.hotel?.price || customTourInfo?.quotedHotelRate || 0);
             resolvedAccommodation = {
               ...d.accommodation,
+              service_id: customTourInfo?.hotel?.service_id || d.accommodation.service_id || 'custom',
               price: aiPrice > 0 ? aiPrice : quotedPrice
             };
           }

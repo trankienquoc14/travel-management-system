@@ -2347,13 +2347,17 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
       // Khách sạn lưu trú đã chốt trong báo giá
       let lockedHotel = null;
-      if (customerHotel && (customerHotel.name || customerHotel.service_name)) {
+      const isCustHotelSelf = Boolean(
+        customerHotel?.isSelfArranged ||
+        String(customerHotel?.name || '').toLowerCase().includes('tự túc')
+      );
+      if (!isCustHotelSelf && customerHotel && (customerHotel.name || customerHotel.service_name)) {
         lockedHotel = {
           service_id: customerHotel.service_id || customerHotel.id || null,
           name: `${customerHotel.name || customerHotel.service_name} (hoặc tương đương)`,
-          price: Number(customerHotel.price || customerHotel.base_cost || 0)
+          price: Number(customerHotel.price || customerHotel.pricePerNight || customerHotel.base_cost || 0)
         };
-      } else if (availableHotels.length > 0) {
+      } else if (!isCustHotelSelf && availableHotels.length > 0) {
         const destHotel = availableHotels.find(h => !activeDestList[0]?.destination_id || String(h.destination_id) === String(activeDestList[0].destination_id)) || availableHotels[0];
         lockedHotel = {
           service_id: destHotel.service_id,
@@ -2754,11 +2758,15 @@ Trả về duy nhất JSON hợp lệ:
 
     // Nếu là Tour Riêng nhưng khách chưa chọn sẵn điểm tham quan (để công ty tự xếp) -> khóa lại khách sạn đã chốt nếu có
     let customLockedHotelOverride = null;
-    if (isCustomTour && customerHotel && (customerHotel.name || customerHotel.service_name)) {
+    const isCustomHotelSelf = Boolean(
+      customerHotel?.isSelfArranged ||
+      String(customerHotel?.name || '').toLowerCase().includes('tự túc')
+    );
+    if (isCustomTour && !isCustomHotelSelf && customerHotel && (customerHotel.name || customerHotel.service_name)) {
       customLockedHotelOverride = {
         service_id: customerHotel.service_id || customerHotel.id || null,
         name: `${customerHotel.name || customerHotel.service_name} (hoặc tương đương)`,
-        price: Number(customerHotel.price || customerHotel.base_cost || 0)
+        price: Number(customerHotel.price || customerHotel.pricePerNight || customerHotel.base_cost || 0)
       };
     }
 
@@ -3256,7 +3264,11 @@ Hãy trả về duy nhất chuỗi JSON hợp lệ theo mẫu:
         hotelNights += 1;
       }
     });
-    const hotelPerPax = Math.round(totalHotelRoomCost / 2);
+    const custAdultsCount = Number(clientPrefs?.participantBreakdown?.adults || paxCount || 1);
+    const roomsCount = Math.max(1, Math.ceil(custAdultsCount / 2));
+    const hotelPerPax = isCustomTour
+      ? (paxCount > 0 ? Math.round((totalHotelRoomCost * roomsCount) / paxCount) : 0)
+      : Math.round(totalHotelRoomCost / 2);
 
     return {
       action: 'suggest',
