@@ -466,9 +466,9 @@ const CustomerTourBuilder = () => {
         return sum + (place ? Number(place.estimated_price) : 0);
     }, 0);
 
-    // Ước tính chi phí lưu trú (khách sạn)
+    // Ước tính chi phí lưu trú (khách sạn) - tính số phòng theo số người lớn (trẻ em/trẻ nhỏ/em bé ở ghép cùng người lớn)
     const hotelNights = Math.max(1, Number(formData.duration_days) - 1 || 1);
-    const hotelRoomsCount = Math.max(1, Math.ceil(totalPax / 2));
+    const hotelRoomsCount = Math.max(1, Math.ceil((Number(participants.adults) || 1) / 2));
     const selectedHotel = hotels.find(h => String(h.partner_service_id || h.service_id || h.id) === String(preferences.hotel));
 
     const getHotelDisplayName = (h) => {
@@ -1802,7 +1802,7 @@ const CustomerTourBuilder = () => {
                     {hotelMode === 'select' && selectedHotel && (
                         <div className="summary-list-item" style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '8px' }}>
                             <div className="summary-item-left" style={{ color: 'var(--tv-primary)' }}>
-                                Ước tính lưu trú ({hotelNights} đêm):
+                                Ước tính lưu trú ({hotelNights} đêm • {hotelRoomsCount} phòng):
                             </div>
                             <div className="summary-item-right" style={{ color: 'var(--tv-primary)', fontWeight: '700' }}>
                                 {formatMoney(totalHotelCost)}đ (~{formatMoney(hotelCostPerPax)}đ / khách)
@@ -1812,7 +1812,7 @@ const CustomerTourBuilder = () => {
                     {hotelMode === 'company' && (
                         <div className="summary-list-item" style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '8px' }}>
                             <div className="summary-item-left" style={{ color: 'var(--tv-primary)' }}>
-                                Ước tính lưu trú ({hotelNights} đêm):
+                                Ước tính lưu trú ({hotelNights} đêm • {hotelRoomsCount} phòng):
                             </div>
                             <div className="summary-item-right" style={{ color: '#059669', fontWeight: '600', fontSize: '13px' }}>
                                 Công ty bố trí khách sạn tiêu chuẩn theo ngân sách
