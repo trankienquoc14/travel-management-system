@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import TimelineBuilder from './TourBuilder/TimelineBuilder';
 import { formatVehicleDisplayName } from '../utils/vehicleDisplayHelper';
+import { findBestHotelServiceMatch } from '../utils/hotelMatchHelper';
 
 const cleanHotelDisplayName = (name) => {
     if (!name || typeof name !== 'string') return '';
@@ -458,12 +459,11 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
         const newDays = days.map(d => {
             if (d.accommodation && d.accommodation.autoMatchPending) {
                 hasChanges = true;
-                const searchName = d.accommodation.name.toLowerCase().replace('hệ thống - ', '').trim();
-                
-                const match = allServices.find(s => 
-                    (s.service_type === 'Khách sạn' || s.service_type === 'Accommodation') &&
-                    (s.service_name.toLowerCase().includes(searchName) || searchName.includes(s.service_name.toLowerCase()))
-                );
+                const match = findBestHotelServiceMatch(allServices, {
+                    serviceId: d.accommodation.service_id,
+                    rawName: d.accommodation.name,
+                    destinationId: d.end_destination_id || d.start_destination_id || null
+                });
                 
                 if (match) {
                     const quotedPrice = Number(d.accommodation.price || 0);

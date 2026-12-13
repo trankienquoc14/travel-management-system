@@ -4,6 +4,7 @@ import {
   Sparkles, AlertTriangle, CheckCircle, Info, X, 
   RotateCcw, Compass, MapPin, Building, Calendar, ArrowRight, Check, Plus, Trash2, Navigation
 } from 'lucide-react';
+import { findBestHotelServiceMatch } from '../../utils/hotelMatchHelper';
 
 const GATEWAY_URL = (
   import.meta.env.VITE_BACKEND_URL ||
@@ -118,16 +119,11 @@ const TourAiAssistantModal = ({
     if (isHotelSelf) {
       hotel = { ...(rawHotel || {}), isSelfArranged: true, price: 0, name: 'Khách tự túc lưu trú / khách sạn' };
     } else if (rawHotel) {
-      const cleanRawName = String(rawHotel.name || rawHotel.service_name || '')
-        .replace(/\(hoặc tương đương\)/gi, '')
-        .replace(/^hệ thống\s*-\s*/i, '')
-        .trim()
-        .toLowerCase();
-      const matchedSvc = (allServices || []).find(s =>
-        (s.service_type === 'Khách sạn' || s.service_type === 'Accommodation') &&
-        ((rawHotel.service_id && rawHotel.service_id !== 'custom' && String(s.service_id) === String(rawHotel.service_id)) ||
-         (cleanRawName && (s.service_name.toLowerCase().includes(cleanRawName) || cleanRawName.includes(s.service_name.toLowerCase()))))
-      );
+      const matchedSvc = findBestHotelServiceMatch(allServices, {
+        serviceId: rawHotel.service_id,
+        rawName: rawHotel.name || rawHotel.service_name || '',
+        destinationId: null
+      });
       const finalPrice = quotedHotelRate > 0 ? quotedHotelRate : Number(matchedSvc?.base_cost || 0);
       hotel = {
         ...rawHotel,
@@ -436,24 +432,33 @@ const TourAiAssistantModal = ({
           resolvedAccommodation = null;
         } else {
           const existingDayAcc = days[idx]?.accommodation || fallbackQuotedAcc;
-          if (existingDayAcc) {
+          const lockedHotel = customTourInfo?.hotel;
+          const hasValidLockedHotel = Boolean(lockedHotel && !isCustomHotelSelf && lockedHotel.name);
+          if (hasValidLockedHotel) {
+            const quotedPrice = Number(lockedHotel.price || customTourInfo?.quotedHotelRate || existingDayAcc?.price || 0);
+            resolvedAccommodation = {
+              service_id: (lockedHotel.service_id && lockedHotel.service_id !== 'custom')
+                ? lockedHotel.service_id
+                : (existingDayAcc?.service_id || 'custom'),
+              name: lockedHotel.name.includes('(hoặc tương đương)')
+                ? lockedHotel.name
+                : `${lockedHotel.name} (hoặc tương đương)`,
+              price: quotedPrice
+            };
+          } else if (existingDayAcc) {
             const existingPrice = Number(existingDayAcc.price || 0);
-            const quotedPrice = Number(customTourInfo?.hotel?.price || customTourInfo?.quotedHotelRate || 0);
+            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
             const aiPrice = Number(d.accommodation?.price || 0);
-            const resolvedSid = (existingDayAcc.service_id && existingDayAcc.service_id !== 'custom')
-              ? existingDayAcc.service_id
-              : (customTourInfo?.hotel?.service_id || existingDayAcc.service_id || 'custom');
             resolvedAccommodation = {
               ...existingDayAcc,
-              service_id: resolvedSid,
               price: existingPrice > 0 ? existingPrice : (quotedPrice > 0 ? quotedPrice : aiPrice)
             };
           } else if (d.accommodation) {
             const aiPrice = Number(d.accommodation.price || 0);
-            const quotedPrice = Number(customTourInfo?.hotel?.price || customTourInfo?.quotedHotelRate || 0);
+            const quotedPrice = Number(customTourInfo?.quotedHotelRate || 0);
             resolvedAccommodation = {
               ...d.accommodation,
-              service_id: customTourInfo?.hotel?.service_id || d.accommodation.service_id || 'custom',
+              service_id: d.accommodation.service_id || 'custom',
               price: aiPrice > 0 ? aiPrice : quotedPrice
             };
           }
