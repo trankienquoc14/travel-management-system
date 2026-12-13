@@ -530,7 +530,8 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         const nights = Math.max(0, durationDays - 1);
         const pax = req.people_count || 1;
         
-        const defaultHotelCost = nights > 0 ? Math.round(((orig.hotelPrice || 0) * pax) / nights) : (orig.hotelPrice || 0);
+        const origRoomsCount = Number(orig.rooms) > 0 ? Number(orig.rooms) : Math.max(1, Math.ceil(pax / 2));
+        const defaultHotelCost = nights > 0 ? Math.round(((orig.hotelPrice || 0) * pax) / (nights * origRoomsCount)) : (orig.hotelPrice || 0);
         const defaultTransportCost = durationDays > 0 ? Math.round(((orig.transportPrice || 0) * pax) / durationDays) : (orig.transportPrice || 0);
 
         // Check if there is a previously saved proposal draft in itinerary
@@ -1328,7 +1329,8 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
             if (nextSelf) {
                 setAdjHotelCost(0);
             } else {
-                const origCost = durationNights > 0 ? Math.round(((originalPreferences?.hotelPrice || 0) * totalPax) / durationNights) : (originalPreferences?.hotelPrice || 0);
+                const origRoomsCount = Number(originalPreferences?.rooms) > 0 ? Number(originalPreferences.rooms) : Math.max(1, Math.ceil(totalPax / 2));
+                const origCost = durationNights > 0 ? Math.round(((originalPreferences?.hotelPrice || 0) * totalPax) / (durationNights * origRoomsCount)) : (originalPreferences?.hotelPrice || 0);
                 setAdjHotelCost(origCost);
             }
             return {
@@ -1345,7 +1347,8 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
 
     const handleResetHotel = () => {
         const origName = cleanHotelDisplayName(originalPreferences?.hotelName || originalPreferences?.hotel || 'Chưa chọn');
-        const origCost = durationNights > 0 ? Math.round(((originalPreferences?.hotelPrice || 0) * totalPax) / durationNights) : (originalPreferences?.hotelPrice || 0);
+        const origRoomsCount = Number(originalPreferences?.rooms) > 0 ? Number(originalPreferences.rooms) : Math.max(1, Math.ceil(totalPax / 2));
+        const origCost = durationNights > 0 ? Math.round(((originalPreferences?.hotelPrice || 0) * totalPax) / (durationNights * origRoomsCount)) : (originalPreferences?.hotelPrice || 0);
         const isSelf = origName.toLowerCase().includes('tự túc');
         setProposedPlan(prev => ({
             ...prev,
