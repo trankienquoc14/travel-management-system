@@ -9,6 +9,53 @@ const notifyRequestChange = (type, data = {}) => {
     broadcastRealtime('realtime:dashboard', { type, ...data });
 };
 
+/**
+ * Insert a customer-facing notification when staff sends a custom tour quote or official design.
+ */
+async function notifyCustomTourCustomer({ requestId = null, quoteId = null, kind = 'quote', quotedPrice = null } = {}) {
+    try {
+        let rows = [];
+        if (requestId) {
+            const [res] = await sequelize.query(
+                `SELECT request_id, customer_id, destination, quoted_price FROM custom_tour_requests WHERE request_id = ? LIMIT 1`,
+                { replacements: [requestId] }
+            );
+            rows = res;
+        } else if (quoteId) {
+            const [res] = await sequelize.query(
+                `SELECT r.request_id, r.customer_id, r.destination, COALESCE(q.quote_price, r.quoted_price) AS quoted_price
+                 FROM custom_tour_quotes q
+                 JOIN custom_tour_requests r ON q.request_id = r.request_id
+                 WHERE q.quote_id = ? LIMIT 1`,
+                { replacements: [quoteId] }
+            );
+            rows = res;
+        }
+        const info = rows[0];
+        if (!info || !info.customer_id) return;
+
+        const dest = info.destination || 'theo yêu cầu';
+        const priceVal = Number(quotedPrice ?? info.quoted_price ?? 0);
+        const priceStr = priceVal > 0 ? ` (Giá dự kiến: ${priceVal.toLocaleString('vi-VN')} đ/khách)` : '';
+        const isDesign = kind === 'design';
+        const notifType = isDesign ? 'CUSTOM_TOUR_DESIGN_SENT' : 'CUSTOM_TOUR_QUOTE_SENT';
+        const title = isDesign
+            ? '📋 Đã có bản thiết kế Tour riêng chính thức'
+            : '💰 Bạn nhận được báo giá Tour thiết kế riêng mới';
+        const content = isDesign
+            ? `Nhân viên TravelVN vừa gửi bản thiết kế lịch trình & báo giá chính thức cho yêu cầu #${info.request_id} (${dest})${priceStr}. Vui lòng kiểm tra và xác nhận!`
+            : `Nhân viên TravelVN vừa gửi phương án báo giá cho yêu cầu #${info.request_id} (${dest})${priceStr}. Vui lòng xem chi tiết và phản hồi!`;
+
+        await sequelize.query(
+            `INSERT INTO notifications (user_id, type, target_role, title, content, is_read, action_url, created_at)
+             VALUES (?, ?, 'CUSTOMER', ?, ?, 0, '/my-quotes', NOW())`,
+            { replacements: [info.customer_id, notifType, title, content] }
+        );
+    } catch (err) {
+        console.error('Lỗi tạo thông báo tour riêng cho khách hàng:', err.message);
+    }
+}
+
 exports.createCustomRequest = async (req, res) => {
     try {
         const customerId = req.user?.id || req.user?.userId || req.user?.user_id;
@@ -335,7 +382,8 @@ exports.sendNotification = async (req, res) => {
         `, { replacements: [id], transaction });
 
         await transaction.commit();
-        notifyRequestChange('update');
+        await notifyCustomTourCustomer({ requestId: id, quoteId: latestQuote[0].quote_id, kind: 'quote' });
+        notifyRequestChange('quote_sent', { requestId: id });
         res.status(200).json({ success: true, message: 'Ä Ă£ gá»­i bĂ¡o giĂ¡ má»›i nháº¥t cho khĂ¡ch hĂ ng!' });
     } catch (error) {
         await transaction.rollback();
@@ -810,6 +858,11 @@ exports.sendInitialQuote = async (req, res) => {
             UPDATE custom_tour_requests SET status = ?, quoted_price = ? WHERE request_id = ?
         `, { replacements: [reqStatus, quote_price || 0, id] });
 
+        if (!is_draft && !send_to_manager) {
+            await notifyCustomTourCustomer({ requestId: id, kind: 'quote', quotedPrice: quote_price });
+        }
+        notifyRequestChange(!is_draft && !send_to_manager ? 'quote_sent' : 'update', { requestId: id });
+
         let message = 'Đã gửi báo giá sơ bộ cho khách hàng';
         if (is_draft) message = 'Đã lưu bản nháp phương án báo giá thành công';
         if (send_to_manager) message = 'Đã gửi phương án báo giá lên Quản lý duyệt';
@@ -955,6 +1008,9 @@ exports.sendToCustomer = async (req, res) => {
             SET status = 'Sent_To_Customer' 
             WHERE request_id = (SELECT request_id FROM custom_tour_quotes WHERE quote_id = ?)
         `, { replacements: [quoteId] });
+
+        await notifyCustomTourCustomer({ quoteId, kind: 'design' });
+        notifyRequestChange('design_sent', { quoteId });
 
         res.json({ success: true, message: 'Đã gửi thiết kế cho khách hàng' });
     } catch (err) {

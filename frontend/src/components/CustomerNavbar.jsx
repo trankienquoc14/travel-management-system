@@ -517,13 +517,16 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                                     const isDanger = /(hủy|từ chối|quá hạn|thất bại|cảnh báo|sự cố)/i.test(lowerTitle);
                                                     const isSuccess = /(thành công|xác nhận|chấp nhận|đã duyệt|hoàn tất|thanh toán đủ)/i.test(lowerTitle);
                                                     const isWarning = /(chờ|tạm giữ|nhắc|sắp)/i.test(lowerTitle);
+                                                    const isCustomTour = n.type === 'CUSTOM_TOUR_DESIGN_SENT' || n.type === 'CUSTOM_TOUR_QUOTE_SENT' || /(báo giá|bản thiết kế)/i.test(lowerTitle);
                                                     const badgeStyle = isDanger
                                                         ? { bg: '#fef2f2', color: '#dc2626', Icon: AlertTriangle }
-                                                        : isSuccess
-                                                            ? { bg: '#f0fdf4', color: '#16a34a', Icon: CheckCircle2 }
-                                                            : isWarning
-                                                                ? { bg: '#fffbeb', color: '#d97706', Icon: Clock }
-                                                                : { bg: '#eff6ff', color: '#0284c7', Icon: Bell };
+                                                        : isCustomTour
+                                                            ? { bg: '#f5f3ff', color: '#7c3aed', Icon: ClipboardList }
+                                                            : isSuccess
+                                                                ? { bg: '#f0fdf4', color: '#16a34a', Icon: CheckCircle2 }
+                                                                : isWarning
+                                                                    ? { bg: '#fffbeb', color: '#d97706', Icon: Clock }
+                                                                    : { bg: '#eff6ff', color: '#0284c7', Icon: Bell };
                                                     const StatusIcon = badgeStyle.Icon;
 
                                                     return (
