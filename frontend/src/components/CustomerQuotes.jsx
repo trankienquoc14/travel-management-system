@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
@@ -180,6 +180,8 @@ const CustomerQuotes = () => {
     const [revisionNote, setRevisionNote] = useState('');
 
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const lastAutoOpenedReqIdRef = useRef(null);
 
     // 1. LẤY THÔNG TIN USER KHI TRANG VỪA LOAD
     useEffect(() => {
@@ -214,6 +216,18 @@ const CustomerQuotes = () => {
             } catch (e) {}
         }
     });
+
+    // Tự động mở đúng đơn khi điều hướng từ thông báo (/my-quotes?requestId=...)
+    useEffect(() => {
+        const targetReqId = searchParams.get('requestId');
+        if (!targetReqId || quotes.length === 0) return;
+        if (String(lastAutoOpenedReqIdRef.current) === String(targetReqId)) return;
+        const matched = quotes.find(q => String(q.request_id) === String(targetReqId));
+        if (matched) {
+            setSelectedQuote(matched);
+            lastAutoOpenedReqIdRef.current = String(targetReqId);
+        }
+    }, [quotes, searchParams]);
 
     // 2. HÀM LẤY DỮ LIỆU TỪ BACKEND (Backend đã LEFT JOIN lấy bản Quote mới nhất từ bảng custom_tour_quotes)
     const fetchMyQuotes = async (userId) => {

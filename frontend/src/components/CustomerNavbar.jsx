@@ -217,8 +217,16 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
             saveCachedCustomerNotifs(nextNotifs, nextUnread);
         }
 
-        // Dẫn tới hoạt động đó
-        navigate(n.action_url || '/my-bookings');
+        // Dẫn tới hoạt động đó (tự gắn requestId cho thông báo tour riêng nếu thông báo cũ chưa có query)
+        let targetUrl = n.action_url || '/my-bookings';
+        if (targetUrl === '/my-quotes' && (n.type === 'CUSTOM_TOUR_QUOTE_SENT' || n.type === 'CUSTOM_TOUR_DESIGN_SENT' || String(n.content || '').includes('#'))) {
+            const match = String(n.content || '').match(/#(\d+)/);
+            if (match && match[1]) {
+                targetUrl = `/my-quotes?requestId=${match[1]}`;
+            }
+        }
+        setShowNotifications(false);
+        navigate(targetUrl);
     };
 
     // Đọc tất cả thông báo

@@ -46,10 +46,12 @@ async function notifyCustomTourCustomer({ requestId = null, quoteId = null, kind
             ? `Nhân viên TravelVN vừa gửi bản thiết kế lịch trình & báo giá chính thức cho yêu cầu #${info.request_id} (${dest})${priceStr}. Vui lòng kiểm tra và xác nhận!`
             : `Nhân viên TravelVN vừa gửi phương án báo giá cho yêu cầu #${info.request_id} (${dest})${priceStr}. Vui lòng xem chi tiết và phản hồi!`;
 
+        const actionUrl = `/my-quotes?requestId=${info.request_id}`;
+
         await sequelize.query(
             `INSERT INTO notifications (user_id, type, target_role, title, content, is_read, action_url, created_at)
-             VALUES (?, ?, 'CUSTOMER', ?, ?, 0, '/my-quotes', NOW())`,
-            { replacements: [info.customer_id, notifType, title, content] }
+             VALUES (?, ?, 'CUSTOMER', ?, ?, 0, ?, NOW())`,
+            { replacements: [info.customer_id, notifType, title, content, actionUrl] }
         );
     } catch (err) {
         console.error('Lỗi tạo thông báo tour riêng cho khách hàng:', err.message);
