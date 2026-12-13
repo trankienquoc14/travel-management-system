@@ -62,9 +62,14 @@ const StaffLiveChat = () => {
 
   // References
   const socketRef = useRef(null);
+  const selectedConvRef = useRef(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
+
+  useEffect(() => {
+    selectedConvRef.current = selectedConv;
+  }, [selectedConv]);
 
   // Lấy thông tin Staff đang đăng nhập
   const getStaffUser = () => {
@@ -77,14 +82,21 @@ const StaffLiveChat = () => {
 
   // Khởi tạo Socket.IO & Tải dữ liệu ban đầu
   useEffect(() => {
-    const token = localStorage.getItem('token');
     const socket = io(SOCKET_SERVER_URL, {
       transports: ['websocket', 'polling'],
-      auth: { token }
+      auth: (cb) => cb({ token: localStorage.getItem('token') || '' })
     });
     socketRef.current = socket;
 
-    socket.emit('join_staff');
+    const handleConnect = () => {
+      socket.emit('join_staff');
+      if (selectedConvRef.current?.conversation_id) {
+        socket.emit('join_conversation', selectedConvRef.current.conversation_id);
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    if (socket.connected) handleConnect();
 
     fetchConversations();
     fetchCustomerAccounts();
@@ -105,19 +117,16 @@ const StaffLiveChat = () => {
 
     // Lắng nghe tin nhắn mới
     socket.on('new_message', (newMsg) => {
-      setSelectedConv(current => {
-        if (current && current.conversation_id === newMsg.conversation_id) {
-          setMessages(prev => {
-            if (prev.some(m => m.message_id === newMsg.message_id)) return prev;
-            return [...prev, newMsg];
-          });
-          // Đánh dấu đã đọc
-          axios.post(`${CHAT_API_URL}/conversations/${current.conversation_id}/read`, {
-            reader: 'staff'
-          }).catch(e => console.error(e));
-        }
-        return current;
-      });
+      const current = selectedConvRef.current;
+      if (current && current.conversation_id === newMsg.conversation_id) {
+        setMessages(prev => {
+          if (prev.some(m => m.message_id === newMsg.message_id)) return prev;
+          return [...prev, newMsg];
+        });
+        axios.post(`${CHAT_API_URL}/conversations/${current.conversation_id}/read`, {
+          reader: 'staff'
+        }).catch(e => console.error(e));
+      }
     });
 
     // Lắng nghe khách đang gõ
@@ -183,6 +192,9 @@ const StaffLiveChat = () => {
 
       if (res.data.success && res.data.conversation) {
         const conv = res.data.conversation;
+        if (Array.isArray(res.data.messages)) {
+          setMessages(res.data.messages);
+        }
         // Cập nhật vào danh sách hội thoại nếu chưa có
         setConversations(prev => {
           if (!prev.some(c => c.conversation_id === conv.conversation_id)) {
@@ -192,11 +204,15 @@ const StaffLiveChat = () => {
         });
 
         // Chuyển sang hội thoại đó và chuyển tab sang "Đang nhắn"
+        setSearchTerm('');
         setActiveLeftTab('recent');
         handleSelectConversation(conv);
+      } else {
+        alert('Không thể khởi tạo cuộc trò chuyện với khách hàng này.');
       }
     } catch (err) {
       console.error('Lỗi khởi tạo chat với khách:', err);
+      alert('Không thể kết nối máy chủ chat để mở hội thoại với khách hàng.');
     }
   };
 
@@ -237,28 +253,67 @@ const StaffLiveChat = () => {
   // Gửi tin nhắn Text
   const handleSendMessage = async (textToSend = null) => {
     const text = (textToSend !== null ? textToSend : inputText).trim();
-    if (!text || !selectedConv) return;
+    const activeConv = selectedConvRef.current || selectedConv;
+    if (!text || !activeConv) return;
 
     if (textToSend === null) setInputText('');
 
     const staffUser = getStaffUser();
     const payload = {
-      conversation_id: selectedConv.conversation_id,
+      conversation_id: activeConv.conversation_id,
       sender_type: 'staff',
-      sender_id: staffUser.id || null,
+      sender_id: staffUser.id || staffUser.user_id || null,
       sender_name: staffUser.fullName || staffUser.name || 'Nhân viên tư vấn',
       message_type: 'text',
       content: text
     };
 
+    const appendUniqueMsg = (msg) => {
+      if (!msg) return;
+      setMessages(prev => prev.some(m => m.message_id === msg.message_id) ? prev : [...prev, msg]);
+    };
+
+    const sendViaRest = async () => {
+      const token = localStorage.getItem('token');
+      const res = await axios.post(`${CHAT_API_URL}/messages`, payload, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.data?.success && res.data?.data) {
+        appendUniqueMsg(res.data.data);
+      }
+    };
+
     try {
       if (socketRef.current?.connected) {
-        socketRef.current.emit('send_message', payload);
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            sendViaRest().catch(err => console.error('Lỗi gửi tin REST fallback:', err));
+          }
+        }, 2500);
+
+        socketRef.current.emit('send_message', payload, async (ack) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(fallbackTimer);
+          if (ack?.success && ack?.data) {
+            appendUniqueMsg(ack.data);
+          } else {
+            try {
+              await sendViaRest();
+            } catch (err) {
+              console.error('Lỗi gửi tin:', err);
+              alert('Không thể gửi tin nhắn. Vui lòng kiểm tra kết nối hoặc đăng nhập lại.');
+            }
+          }
+        });
       } else {
-        await axios.post(`${CHAT_API_URL}/messages`, payload, { headers: localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {} });
+        await sendViaRest();
       }
     } catch (err) {
       console.error('Lỗi gửi tin:', err);
+      alert('Không thể gửi tin nhắn. Vui lòng thử lại.');
     }
   };
 
@@ -854,6 +909,11 @@ const StaffLiveChat = () => {
                     </div>
 
                     <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleStartChatWithCustomer(cust);
+                      }}
                       style={{
                         border: 'none',
                         background: '#e0f2fe',
