@@ -765,7 +765,8 @@ const CustomerQuotes = () => {
                                             if (pb.infants > 0) breakdownData.push({ type: 'Em bé', count: pb.infants, price: breakdown.infant || 0, total: pb.infants * (breakdown.infant || 0) });
                                         }
                                         const totalPassengers = breakdownData.reduce((sum, item) => sum + item.count, 0) || selectedQuote.people_count || 1;
-                                        const grandTotal = Number(selectedQuote.quoted_price || selectedQuote.quote_price || 0);
+                                        const computedBreakdownTotal = breakdownData.reduce((sum, item) => sum + Number(item.total || 0), 0);
+                                        const grandTotal = computedBreakdownTotal > 0 ? computedBreakdownTotal : Number(selectedQuote.quoted_price || selectedQuote.quote_price || 0);
                                         const adultPrice = breakdown?.adult || (totalPassengers > 0 ? Math.round(grandTotal / totalPassengers) : grandTotal);
                                         const customerBudgetPerPax = Number(selectedQuote.budget || reqs.budget || 0);
                                         const totalGroupBudget = customerBudgetPerPax * totalPassengers;
