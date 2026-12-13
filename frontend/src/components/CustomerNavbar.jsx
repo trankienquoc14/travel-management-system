@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
+import { User, Package, ClipboardList, Heart, Settings, LogOut, Crown, ChevronRight } from 'lucide-react';
 import UserProfile from './UserProfile';
 import soundService from '../utils/soundService';
 import { notifyBell } from '../context/NotificationContext';
@@ -569,93 +570,166 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                                     </span>
                                 </div>
 
-                                {/* MENU TÀI KHOẢN DROPDOWN (LOẠI BỎ TRÙNG LẶP HÒAN TOÀN) */}
+                                {/* MENU TÀI KHOẢN DROPDOWN */}
                                 {showDropdown && (
-                                    <div 
-                                        style={{ 
-                                            position: 'absolute', 
-                                            top: 'calc(100% + 12px)', 
-                                            right: 0, 
-                                            width: '260px', 
-                                            background: '#ffffff', 
-                                            borderRadius: '20px', 
-                                            boxShadow: '0 20px 40px rgba(15, 23, 42, 0.15)', 
-                                            border: '1px solid #e2e8f0', 
-                                            zIndex: 9999, 
+                                    <div
+                                        style={{
+                                            position: 'absolute',
+                                            top: 'calc(100% + 10px)',
+                                            right: 0,
+                                            width: '280px',
+                                            background: '#ffffff',
+                                            borderRadius: '18px',
+                                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06)',
+                                            zIndex: 9999,
                                             overflow: 'hidden'
                                         }}
                                     >
                                         {/* User Card Header */}
-                                        <div style={{ padding: '18px 20px', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', borderBottom: '1px solid #e2e8f0' }}>
-                                            <div style={{ fontWeight: '800', color: '#1e3a8a', fontSize: '15px' }}>{user.fullName}</div>
-                                            <div style={{ fontSize: '12px', color: '#2563eb', marginTop: '2px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                <span>⭐</span> Thành viên VIP
+                                        <div style={{
+                                            padding: '16px 18px',
+                                            background: 'linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 100%)',
+                                            borderBottom: '1px solid #e2e8f0',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '12px'
+                                        }}>
+                                            <div style={{
+                                                width: '42px',
+                                                height: '42px',
+                                                borderRadius: '14px',
+                                                background: 'linear-gradient(135deg, #102A43 0%, #0194f3 100%)',
+                                                color: '#ffffff',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                fontWeight: '800',
+                                                fontSize: '16px',
+                                                flexShrink: 0,
+                                                boxShadow: '0 4px 10px rgba(1, 148, 243, 0.25)'
+                                            }}>
+                                                {(user.fullName || user.email || 'K').trim().charAt(0).toUpperCase()}
+                                            </div>
+                                            <div style={{ minWidth: 0, flex: 1 }}>
+                                                <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '14px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                    {user.fullName}
+                                                </div>
+                                                {user.email && (
+                                                    <div style={{ fontSize: '11.5px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+                                                        {user.email}
+                                                    </div>
+                                                )}
+                                                <div style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '4px',
+                                                    marginTop: '6px',
+                                                    padding: '2px 8px',
+                                                    borderRadius: '999px',
+                                                    background: '#ffffff',
+                                                    border: '1px solid #bae6fd',
+                                                    color: '#0284c7',
+                                                    fontSize: '11px',
+                                                    fontWeight: '700'
+                                                }}>
+                                                    <Crown size={11} color="#f59e0b" />
+                                                    <span>Thành viên VIP</span>
+                                                </div>
                                             </div>
                                         </div>
 
-                                        {/* Danh Sách Menu Tài Khoản Chuẩn UX/UI */}
-                                        <div style={{ padding: '8px 0' }}>
-                                            {/* 1. Hồ sơ cá nhân */}
-                                            <div 
-                                                onClick={() => { setShowDropdown(false); setShowProfileModal(true); }}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                            >
-                                                👤 Hồ sơ cá nhân
-                                            </div>
+                                        {/* Danh Sách Menu Tài Khoản */}
+                                        <div style={{ padding: '8px' }}>
+                                            {[
+                                                { label: 'Hồ sơ cá nhân', icon: User, color: '#2563eb', bg: '#eff6ff', onClick: () => { setShowDropdown(false); setShowProfileModal(true); } },
+                                                { label: 'Đơn hàng của tôi', icon: Package, color: '#0284c7', bg: '#e0f2fe', onClick: () => { setShowDropdown(false); navigate('/my-bookings'); } },
+                                                { label: 'Tour đã thiết kế', icon: ClipboardList, color: '#7c3aed', bg: '#f5f3ff', onClick: () => { setShowDropdown(false); navigate('/my-quotes'); } },
+                                                { label: 'Yêu thích', icon: Heart, color: '#e11d48', bg: '#fff1f2', onClick: () => { setShowDropdown(false); setShowFavoritesModal(true); } },
+                                                { label: 'Cài đặt', icon: Settings, color: '#475569', bg: '#f1f5f9', onClick: () => { setShowDropdown(false); setShowSettingsModal(true); } }
+                                            ].map((item) => {
+                                                const IconComp = item.icon;
+                                                return (
+                                                    <button
+                                                        key={item.label}
+                                                        type="button"
+                                                        onClick={item.onClick}
+                                                        style={{
+                                                            width: '100%',
+                                                            padding: '9px 10px',
+                                                            border: 'none',
+                                                            background: 'transparent',
+                                                            borderRadius: '12px',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'space-between',
+                                                            cursor: 'pointer',
+                                                            transition: 'background 0.15s ease',
+                                                            textAlign: 'left'
+                                                        }}
+                                                        onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; }}
+                                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                                                    >
+                                                        <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', fontWeight: '600', color: '#1e293b' }}>
+                                                            <span style={{
+                                                                width: '32px',
+                                                                height: '32px',
+                                                                borderRadius: '10px',
+                                                                background: item.bg,
+                                                                color: item.color,
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                flexShrink: 0
+                                                            }}>
+                                                                <IconComp size={16} />
+                                                            </span>
+                                                            {item.label}
+                                                        </span>
+                                                        <ChevronRight size={14} color="#94a3b8" />
+                                                    </button>
+                                                );
+                                            })}
 
-                                            {/* 2. Đơn hàng của tôi */}
-                                            <div 
-                                                onClick={() => { setShowDropdown(false); navigate('/my-bookings'); }}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                            >
-                                                📦 Đơn hàng của tôi
-                                            </div>
+                                            <div style={{ height: '1px', background: '#f1f5f9', margin: '6px 8px' }} />
 
-                                            {/* 3. Tour đã thiết kế */}
-                                            <div 
-                                                onClick={() => { setShowDropdown(false); navigate('/my-quotes'); }}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                            >
-                                                📋 Tour đã thiết kế
-                                            </div>
-
-                                            {/* 3. Yêu thích */}
-                                            <div 
-                                                onClick={() => { setShowDropdown(false); setShowFavoritesModal(true); }}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                            >
-                                                ⭐ Yêu thích
-                                            </div>
-
-                                            {/* 4. Cài đặt */}
-                                            <div 
-                                                onClick={() => { setShowDropdown(false); setShowSettingsModal(true); }}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                            >
-                                                ⚙️ Cài đặt
-                                            </div>
-
-                                            <div style={{ height: '1px', background: '#f1f5f9', margin: '6px 0' }} />
-
-                                            {/* 5. Đăng xuất */}
-                                            <div 
+                                            {/* Đăng xuất */}
+                                            <button
+                                                type="button"
                                                 onClick={handleLogout}
-                                                style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#ef4444', transition: 'background 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.background = '#fef2f2'}
-                                                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '9px 10px',
+                                                    border: 'none',
+                                                    background: 'transparent',
+                                                    borderRadius: '12px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '10px',
+                                                    cursor: 'pointer',
+                                                    fontSize: '13.5px',
+                                                    fontWeight: '600',
+                                                    color: '#dc2626',
+                                                    transition: 'background 0.15s ease',
+                                                    textAlign: 'left'
+                                                }}
+                                                onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; }}
+                                                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                                             >
-                                                🚪 Đăng xuất
-                                            </div>
+                                                <span style={{
+                                                    width: '32px',
+                                                    height: '32px',
+                                                    borderRadius: '10px',
+                                                    background: '#fee2e2',
+                                                    color: '#dc2626',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    flexShrink: 0
+                                                }}>
+                                                    <LogOut size={16} />
+                                                </span>
+                                                Đăng xuất
+                                            </button>
                                         </div>
                                     </div>
                                 )}
