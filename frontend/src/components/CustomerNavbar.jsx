@@ -9,9 +9,52 @@ import { useRealtime } from '../services/realtimeService';
 import { clearChatSessionOnLogout } from '../utils/authSession';
 
 const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const NOTIF_CACHE_KEY = 'travelvn_customer_notifications_cache';
+
+const getCurrentUserSnapshot = () => {
+    try {
+        const token = localStorage.getItem('token');
+        const raw = localStorage.getItem('user');
+        if (!token || !raw) return null;
+        return JSON.parse(raw);
+    } catch {
+        return null;
+    }
+};
+
+const getCachedCustomerNotifs = () => {
+    try {
+        const curUser = getCurrentUserSnapshot();
+        if (!curUser) return { notifications: [], unreadCount: 0 };
+        const uid = String(curUser.id || curUser.user_id || curUser.email || '');
+        const raw = sessionStorage.getItem(NOTIF_CACHE_KEY);
+        if (!raw) return { notifications: [], unreadCount: 0 };
+        const parsed = JSON.parse(raw);
+        if (parsed && String(parsed.userId || '') === uid && Array.isArray(parsed.notifications)) {
+            return {
+                notifications: parsed.notifications,
+                unreadCount: Number(parsed.unreadCount || 0)
+            };
+        }
+    } catch {}
+    return { notifications: [], unreadCount: 0 };
+};
+
+const saveCachedCustomerNotifs = (notifications, unreadCount) => {
+    try {
+        const curUser = getCurrentUserSnapshot();
+        if (!curUser) return;
+        const uid = String(curUser.id || curUser.user_id || curUser.email || '');
+        sessionStorage.setItem(NOTIF_CACHE_KEY, JSON.stringify({
+            userId: uid,
+            notifications: Array.isArray(notifications) ? notifications : [],
+            unreadCount: Number(unreadCount || 0)
+        }));
+    } catch {}
+};
 
 const CustomerNavbar = ({ activeTab = 'home' }) => {
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(() => getCurrentUserSnapshot());
     const [showDropdown, setShowDropdown] = useState(false);
     const [showDropdownHome, setShowDropdownHome] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
@@ -22,12 +65,13 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
     const [showFavoritesModal, setShowFavoritesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
 
-    // Notifications state (Realtime từ Backend)
-    const [notifications, setNotifications] = useState([]);
-    const [unreadCount, setUnreadCount] = useState(0);
-    const prevCustUnreadCountRef = useRef(0);
-    const knownCustNotifIdsRef = useRef(new Set());
-    const isInitialCustFetchRef = useRef(true);
+    // Notifications state (Khởi tạo ngay từ sessionStorage cache để chuyển trang không bị chớp mất thông báo)
+    const initialNotifCache = useRef(getCachedCustomerNotifs());
+    const [notifications, setNotifications] = useState(() => initialNotifCache.current.notifications);
+    const [unreadCount, setUnreadCount] = useState(() => initialNotifCache.current.unreadCount);
+    const prevCustUnreadCountRef = useRef(initialNotifCache.current.unreadCount);
+    const knownCustNotifIdsRef = useRef(new Set(initialNotifCache.current.notifications.map(n => n.notification_id)));
+    const isInitialCustFetchRef = useRef(initialNotifCache.current.notifications.length === 0);
 
     // Favorites state
     const [favorites, setFavorites] = useState([
@@ -90,6 +134,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                 prevCustUnreadCountRef.current = newUnread;
                 setNotifications(newNotifs);
                 setUnreadCount(newUnread);
+                saveCachedCustomerNotifs(newNotifs, newUnread);
             }
         } catch (err) {
             console.error("Lỗi lấy thông báo khách hàng:", err);
@@ -138,6 +183,7 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        sessionStorage.removeItem(NOTIF_CACHE_KEY);
         clearChatSessionOnLogout();
         setUser(null);
         setNotifications([]);
@@ -155,15 +201,20 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
         setShowNotifications(false);
         
         // Đánh dấu đã đọc ngay lập tức ở frontend
-        setNotifications(prev => prev.map(x => x.notification_id === n.notification_id ? { ...x, is_read: 1 } : x));
+        const nextNotifs = notifications.map(x => x.notification_id === n.notification_id ? { ...x, is_read: 1 } : x);
+        const nextUnread = !n.is_read ? Math.max(0, unreadCount - 1) : unreadCount;
+        setNotifications(nextNotifs);
         if (!n.is_read) {
-            setUnreadCount(prev => Math.max(0, prev - 1));
+            setUnreadCount(nextUnread);
+            saveCachedCustomerNotifs(nextNotifs, nextUnread);
             const token = localStorage.getItem('token');
             if (token) {
                 axios.put(`${GATEWAY_URL}/api/bookings/customer-notifications/${n.notification_id}/read`, {}, {
                     headers: { Authorization: `Bearer ${token}` }
                 }).catch(err => console.error(err));
             }
+        } else {
+            saveCachedCustomerNotifs(nextNotifs, nextUnread);
         }
 
         // Dẫn tới hoạt động đó
@@ -172,8 +223,10 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
 
     // Đọc tất cả thông báo
     const markAllNotificationsRead = async () => {
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: 1 })));
+        const nextNotifs = notifications.map(n => ({ ...n, is_read: 1 }));
+        setNotifications(nextNotifs);
         setUnreadCount(0);
+        saveCachedCustomerNotifs(nextNotifs, 0);
         const token = localStorage.getItem('token');
         if (token) {
             try {
