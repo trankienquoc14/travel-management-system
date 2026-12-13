@@ -431,9 +431,9 @@ const CustomerQuotes = () => {
 
             {/* MAIN CONTENT */}
             <div className="customer-quotes-wrapper" style={{ flex: 1, padding: '40px 20px', backgroundColor: '#f4f7f6', boxSizing: 'border-box' }}>
-                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '98%', margin: '0 auto', display: 'flex', gap: '40px', alignItems: 'flex-start' }}>
+                <div className="customer-quotes-layout" style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
                     {/* CỘT TRÁI: DANH SÁCH YÊU CẦU */}
-                    <div className="customer-quotes-sidebar" style={{ flex: '0 0 420px', backgroundColor: '#ffffff', padding: '30px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 80px)', position: 'sticky', top: '40px' }}>
+                    <div className="customer-quotes-sidebar" style={{ flex: '0 0 clamp(320px, 30%, 400px)', minWidth: 0, boxSizing: 'border-box', backgroundColor: '#ffffff', padding: '26px', borderRadius: '24px', boxShadow: '0 10px 40px -10px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', height: 'auto' }}>
                         <style>
                             {`
                                 @keyframes slideRight {
@@ -460,7 +460,7 @@ const CustomerQuotes = () => {
                                 <div style={{ fontSize: '14px', marginTop: '8px', lineHeight: '1.5' }}>Bạn chưa có yêu cầu thiết kế tour nào. Hãy bắt đầu trải nghiệm mới!</div>
                             </div>
                         ) : (
-                            <div className="custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto', paddingRight: '8px', paddingBottom: '20px', flex: 1 }}>
+                            <div className="custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                 {quotes.map((quote) => {
                                     const statusUI = renderStatusForCustomer(quote);
                                     const isSelected = selectedQuote?.request_id === quote.request_id;
@@ -517,15 +517,15 @@ const CustomerQuotes = () => {
                     </div>
 
                     {/* CỘT PHẢI: CHI TIẾT BÁO GIÁ */}
-                    <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '16px', padding: '40px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', minHeight: '600px' }}>
+                    <div className="customer-quotes-detail" style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', backgroundColor: 'white', borderRadius: '20px', padding: '36px', boxShadow: '0 4px 20px -4px rgba(0,0,0,0.06)', minHeight: '600px' }}>
                         {selectedQuote ? (
                             <div style={{ width: '100%', animation: 'fadeIn 0.3s ease' }}>
 
                                 {/* HEADER CHI TIẾT */}
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #f1f5f9', paddingBottom: '25px', marginBottom: '30px' }}>
-                                    <div>
-                                        <h2 style={{ margin: '0 0 15px 0', color: '#0f172a', fontSize: '28px', fontWeight: '800' }}>Hành trình khám phá {selectedQuote.destination}</h2>
-                                        <div style={{ display: 'flex', gap: '25px', fontSize: '15px', color: '#475569', fontWeight: '500' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', borderBottom: '2px solid #f1f5f9', paddingBottom: '25px', marginBottom: '30px' }}>
+                                    <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                                        <h2 style={{ margin: '0 0 15px 0', color: '#0f172a', fontSize: '26px', fontWeight: '800', wordBreak: 'break-word' }}>Hành trình khám phá {selectedQuote.destination}</h2>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '15px', color: '#475569', fontWeight: '500' }}>
                                             <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><div style={{ padding: '6px', background: '#f1f5f9', borderRadius: '6px' }}>📅</div> {formatDate(selectedQuote.departure_date)} - {formatDate(selectedQuote.return_date)}</span>
                                             <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><div style={{ padding: '6px', background: '#f1f5f9', borderRadius: '6px' }}>👥</div> {selectedQuote.people_count} Hành khách</span>
                                         </div>
@@ -544,11 +544,12 @@ const CustomerQuotes = () => {
                                         <div style={{
                                             backgroundColor: selectedQuote.approval_status === 'Customer_Accepted' ? '#dcfce7' : '#f0fdf4',
                                             border: '2px solid #34d399',
-                                            padding: '30px',
+                                            padding: '26px',
                                             borderRadius: '16px',
                                             display: 'flex',
                                             justifyContent: 'space-between',
                                             alignItems: 'center',
+                                            flexWrap: 'wrap',
                                             gap: '20px',
                                             boxShadow: '0 10px 15px -3px rgba(16, 185, 129, 0.1)'
                                         }}>

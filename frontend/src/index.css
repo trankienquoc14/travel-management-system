@@ -3481,9 +3481,14 @@ body {
     width: 100% !important;
     box-sizing: border-box !important;
     height: auto !important;
-    max-height: 380px !important;
+    max-height: none !important;
     position: static !important;
     padding: 18px 14px !important;
+    border-radius: 18px !important;
+  }
+  .customer-quotes-detail {
+    width: 100% !important;
+    padding: 20px 16px !important;
     border-radius: 18px !important;
   }
   .contact-main-wrapper {
@@ -3625,5 +3630,22 @@ body {
   .booking-grid-2 {
     grid-template-columns: 1fr !important;
     gap: 14px !important;
+  }
+}
+
+@media (max-width: 1024px) {
+  .customer-quotes-layout {
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 20px !important;
+  }
+  .customer-quotes-sidebar {
+    flex: none !important;
+    width: 100% !important;
+    height: auto !important;
+    position: static !important;
+  }
+  .customer-quotes-detail {
+    width: 100% !important;
   }
 }
