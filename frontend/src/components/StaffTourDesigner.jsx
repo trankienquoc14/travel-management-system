@@ -712,9 +712,35 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
 
         try {
             const token = localStorage.getItem('token');
+            const roundedBaseCost = Math.round(Number(netCost) || 0);
+            const roundedAdultPrice = Math.round(finalSellingPrice);
+            const childSur = Number(costConfig.ageMultiplier?.child?.fixed_surcharge || 0);
+            const toddlerSur = Number(costConfig.ageMultiplier?.toddler?.fixed_surcharge || 0);
+            const infantSur = Number(costConfig.ageMultiplier?.infant?.fixed_surcharge || 0);
+            const roundedChildPrice = Math.round(roundedAdultPrice * (childPct / 100) + childSur);
+            const roundedToddlerPrice = Math.round(roundedAdultPrice * (toddlerPct / 100) + toddlerSur);
+            const roundedInfantPrice = Math.round(roundedAdultPrice * (infantPct / 100) + infantSur);
+            const effectiveMarkup = roundedBaseCost > 0
+                ? Number((((roundedAdultPrice / roundedBaseCost) - 1) * 100).toFixed(1))
+                : Number(costConfig.margin || 20);
+            const designPriceBreakdown = {
+                adult: roundedAdultPrice,
+                child: roundedChildPrice,
+                toddler: roundedToddlerPrice,
+                infant: roundedInfantPrice,
+                childPolicy: {
+                    child: { percent: childPct, surcharge: childSur },
+                    toddler: { percent: toddlerPct, surcharge: toddlerSur },
+                    infant: { percent: infantPct, surcharge: infantSur }
+                },
+                policyType: costConfig.ageMultiplier?.preset || 'custom'
+            };
+
             const formData = new FormData();
-            formData.append('base_cost', netCost);
-            formData.append('quote_price', sellingPrice);
+            formData.append('base_cost', roundedBaseCost);
+            formData.append('quote_price', roundedAdultPrice);
+            formData.append('markup_percent', effectiveMarkup);
+            formData.append('price_breakdown', JSON.stringify(designPriceBreakdown));
             formData.append('itinerary', designPayload);
             formData.append('note', staffNote);
             formData.append('existing_day_images', JSON.stringify(dayImagePreviews || {}));

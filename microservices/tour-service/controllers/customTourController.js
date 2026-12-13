@@ -891,7 +891,7 @@ exports.startDesigning = async (req, res) => {
 exports.submitToManager = async (req, res) => {
     try {
         const { id } = req.params;
-        let { itinerary, base_cost, quote_price, note } = req.body;
+        let { itinerary, base_cost, quote_price, note, markup_percent, price_breakdown } = req.body;
         const staffId = req.user?.id || req.user?.userId || req.user?.user_id;
 
         // Process images
@@ -940,6 +940,38 @@ exports.submitToManager = async (req, res) => {
         
         let oldQuote = oldQuotes.length > 0 ? oldQuotes[0] : {};
 
+        // Luôn đồng bộ price_breakdown & markup_percent theo bản thiết kế mới nhất (không copy đè giá cũ)
+        const adultNum = Math.round(Number(quote_price));
+        const baseNum = Math.round(Number(base_cost || 0));
+        const ageMul = parsedItinerary?.costConfig?.ageMultiplier || {};
+        const cPct = Number(ageMul.child?.percent ?? 75);
+        const cSur = Number(ageMul.child?.fixed_surcharge ?? 0);
+        const tPct = Number(ageMul.toddler?.percent ?? 50);
+        const tSur = Number(ageMul.toddler?.fixed_surcharge ?? 0);
+        const iPct = Number(ageMul.infant?.percent ?? 0);
+        const iSur = Number(ageMul.infant?.fixed_surcharge ?? 0);
+
+        const computedBreakdown = {
+            adult: adultNum,
+            child: Math.round(adultNum * (cPct / 100) + cSur),
+            toddler: Math.round(adultNum * (tPct / 100) + tSur),
+            infant: Math.round(adultNum * (iPct / 100) + iSur),
+            childPolicy: {
+                child: { percent: cPct, surcharge: cSur },
+                toddler: { percent: tPct, surcharge: tSur },
+                infant: { percent: iPct, surcharge: iSur }
+            },
+            policyType: ageMul.preset || 'custom'
+        };
+        const finalPriceBreakdown = price_breakdown
+            ? (typeof price_breakdown === 'string' ? price_breakdown : JSON.stringify(price_breakdown))
+            : JSON.stringify(computedBreakdown);
+        const finalMarkupPercent = (markup_percent !== undefined && markup_percent !== null && markup_percent !== '')
+            ? Number(markup_percent)
+            : (baseNum > 0
+                ? Number((((adultNum / baseNum) - 1) * 100).toFixed(1))
+                : Number(parsedItinerary?.costConfig?.margin ?? oldQuote.markup_percent ?? 20));
+
         // Insert new detailed quote
         await sequelize.query(`
             INSERT INTO custom_tour_quotes (request_id, staff_id, base_cost, quote_price, itinerary, staff_note, customer_note, manager_note, price_breakdown, markup_percent, approval_status)
@@ -948,13 +980,14 @@ exports.submitToManager = async (req, res) => {
             id, staffId, base_cost, quote_price, 
             typeof itinerary === 'string' ? itinerary : JSON.stringify(itinerary), 
             note || oldQuote.staff_note || null, null, null,
-            oldQuote.price_breakdown || null, oldQuote.markup_percent || 20
+            finalPriceBreakdown, finalMarkupPercent
         ] });
 
         await sequelize.query(`
-            UPDATE custom_tour_requests SET status = 'Pending_Manager_Approval' WHERE request_id = ?
-        `, { replacements: [id] });
+            UPDATE custom_tour_requests SET status = 'Pending_Manager_Approval', quoted_price = ? WHERE request_id = ?
+        `, { replacements: [adultNum, id] });
 
+        notifyRequestChange('update', { requestId: id });
         res.json({ success: true, message: 'Đã gửi quản lý duyệt' });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
