@@ -590,6 +590,9 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
     const netCost = fixedPerPax + totalVariable;
     const calculatedSellingPrice = netCost * (1 + Number(costConfig.margin) / 100);
     const sellingPrice = manualSellingPrice !== null && manualSellingPrice !== '' ? manualSellingPrice : (manualSellingPrice === '' ? '' : calculatedSellingPrice);
+    const displayedMargin = (manualSellingPrice !== null && manualSellingPrice !== '' && netCost > 0)
+        ? Number((((Number(manualSellingPrice) / netCost) - 1) * 100).toFixed(1))
+        : costConfig.margin;
 
     const handleSubmitToManager = async () => {
         // --- VALIDATION RÀNG BUỘC DỮ LIỆU ---
@@ -1077,16 +1080,28 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                     </div>
                     <div style={{ fontSize: '24px', color: '#cbd5e1' }}>+</div>
                     <div style={{ flex: 1 }}>
-                        <label style={{ display: 'block', fontSize: '13px', color: '#64748b', marginBottom: '8px', fontWeight: '600' }}>Biên độ lợi nhuận Markup (%)</label>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+                            <label style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Biên độ lợi nhuận Markup (%)</label>
+                            {manualSellingPrice !== null && manualSellingPrice !== '' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setManualSellingPrice(null)}
+                                    style={{ border: 'none', background: '#eff6ff', color: '#2563eb', fontSize: '11.5px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', cursor: 'pointer' }}
+                                    title="Mở khóa giá chốt và tính lại theo % Markup"
+                                >
+                                    🔄 Tính lại theo {costConfig.margin || 20}%
+                                </button>
+                            )}
+                        </div>
                         <input 
                             type="number" 
-                            min="0"
-                            value={costConfig.margin} 
+                            step="0.1"
+                            value={displayedMargin} 
                             onChange={e => {
                                 setCostConfig({ ...costConfig, margin: e.target.value });
                                 setManualSellingPrice(null);
                             }} 
-                            style={{ width: '100%', padding: '10px 15px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '16px', fontWeight: 'bold', outline: 'none' }} 
+                            style={{ width: '100%', padding: '10px 15px', borderRadius: '8px', border: Number(displayedMargin) < 0 ? '1.5px solid #ef4444' : '1px solid #cbd5e1', color: Number(displayedMargin) < 0 ? '#dc2626' : '#0f172a', fontSize: '16px', fontWeight: 'bold', outline: 'none' }} 
                         />
                     </div>
                     <div style={{ fontSize: '24px', color: '#cbd5e1' }}>=</div>
