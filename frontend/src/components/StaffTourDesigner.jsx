@@ -250,15 +250,16 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
             }
             if (parsedProposal.tourName) setTourName(parsedProposal.tourName);
             if (parsedProposal.tourDescription) setTourDescription(parsedProposal.tourDescription);
-            const restoredSelling = parsedProposal.costConfig?.manualSellingPrice ?? Number(requestData.quote_price || requestData.quoted_price || 0);
-            if (restoredSelling > 0) {
-                setManualSellingPrice(restoredSelling);
+            // Mặc định cố định tính giá bán theo Markup % (20%), chỉ giữ manualSellingPrice nếu nhân viên từng nhập tay riêng
+            if (parsedProposal.costConfig?.manualSellingPrice > 0) {
+                setManualSellingPrice(Number(parsedProposal.costConfig.manualSellingPrice));
+            } else {
+                setManualSellingPrice(null);
             }
             return; // if loaded, stop here
         }
 
-        // Khôi phục giá bán & chính sách trẻ em đã chốt từ báo giá (giữ 100% đồng bộ với khách hàng)
-        const quotedAdultPrice = Number(requestData.quote_price || requestData.quoted_price || 0);
+        // Khôi phục chính sách trẻ em từ báo giá; giá bán tính cố định theo % Markup (mặc định 20%)
         let parsedPriceBd = null;
         try {
             if (requestData.price_breakdown) {
@@ -267,10 +268,7 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                     : requestData.price_breakdown;
             }
         } catch (_) {}
-        const lockedAdultPrice = Number(parsedPriceBd?.adult || quotedAdultPrice || 0);
-        if (lockedAdultPrice > 0) {
-            setManualSellingPrice(lockedAdultPrice);
-        }
+        setManualSellingPrice(null);
         const quotedChildPolicy = parsedProposal?.childPolicy || parsedPriceBd?.childPolicy || null;
 
         let prefs = {};
