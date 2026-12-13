@@ -64,7 +64,7 @@ exports.getAllTours = async (req, res) => {
     if (toursListCache.data && Date.now() < toursListCache.expiresAt) {
       return res.status(200).json({ success: true, data: toursListCache.data, cached: true });
     }
-    const [[rawTours], [depStats]] = await Promise.all([
+    const [[rawTours], [depStats], [destRows]] = await Promise.all([
       sequelize.query(`
         SELECT t.*
         FROM tours t
@@ -82,18 +82,41 @@ exports.getAllTours = async (req, res) => {
           AND available_slots > 0
           AND DATEDIFF(departure_date, CURDATE()) >= 30
         GROUP BY tour_id
-      `)
+      `),
+      sequelize.query(`SELECT destination_id, destination_name FROM destinations`)
     ]);
+
+    const destMap = new Map();
+    for (const d of destRows) {
+      destMap.set(String(d.destination_id), d.destination_name);
+    }
 
     const statsMap = new Map();
     for (const row of depStats) {
       statsMap.set(Number(row.tour_id), row);
     }
 
+    const resolveTourOrigin = (t) => {
+      try {
+        const design = typeof t.design_data === 'string' ? JSON.parse(t.design_data) : t.design_data;
+        const startD = design?.costConfig?.transportLocations?.startD;
+        if (startD && String(startD).trim()) return String(startD).trim();
+        const startId = design?.days?.[0]?.start_destination_id;
+        if (startId && destMap.has(String(startId))) return destMap.get(String(startId));
+        const routeTitle = design?.days?.[0]?.route_title;
+        if (routeTitle && /[-–→]/.test(routeTitle)) {
+          const firstPart = routeTitle.split(/[-–→]/)[0].trim();
+          if (firstPart && firstPart.length <= 30) return firstPart;
+        }
+      } catch (e) {}
+      return 'TP. Hồ Chí Minh';
+    };
+
     const tours = rawTours.map(t => {
       const stat = statsMap.get(Number(t.tour_id));
       return {
         ...t,
+        departure_origin: resolveTourOrigin(t),
         next_departure_date: stat ? stat.next_departure_date : null,
         upcoming_departures_count: stat ? Number(stat.upcoming_departures_count || 0) : 0,
         total_available_slots: stat ? Number(stat.total_available_slots || 0) : 0,

@@ -165,6 +165,21 @@ const HomePage = () => {
         return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
     };
 
+    const getTourOrigin = (tour) => {
+        if (tour?.departure_origin) return tour.departure_origin;
+        try {
+            const design = typeof tour?.design_data === 'string' ? JSON.parse(tour.design_data) : tour?.design_data;
+            const startD = design?.costConfig?.transportLocations?.startD;
+            if (startD && String(startD).trim()) return String(startD).trim();
+            const routeTitle = design?.days?.[0]?.route_title;
+            if (routeTitle && /[-–→]/.test(routeTitle)) {
+                const firstPart = routeTitle.split(/[-–→]/)[0].trim();
+                if (firstPart && firstPart.length <= 30) return firstPart;
+            }
+        } catch (e) {}
+        return 'TP. Hồ Chí Minh';
+    };
+
     // 🚀 BỘ LỌC MATCHING SCORE CÁ NHÂN HÓA & TIÊU CHÍ SIDEBAR
     const checkPurposeMatch = (tour, purposes) => {
         if (!purposes || purposes.length === 0) return true;
@@ -977,12 +992,15 @@ const HomePage = () => {
                                             {tour.tour_name}
                                         </h3>
 
-                                        <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600' }}>
+                                        <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600', display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
                                             {promoDate && (
                                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ffe4e6', color: '#be123c', padding: '3px 8px', borderRadius: '6px' }}>
                                                     📅 Khởi hành: {new Date(promoDate).toLocaleDateString('vi-VN')}
                                                 </span>
                                             )}
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#475569', fontSize: '12px' }}>
+                                                🛫 Xuất phát: <strong style={{ color: '#0f172a' }}>{getTourOrigin(tour)}</strong>
+                                            </span>
                                         </div>
 
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #fecdd3', paddingTop: '12px', marginTop: 'auto' }}>
@@ -1251,7 +1269,7 @@ const HomePage = () => {
                                                 {tour.tour_name}
                                             </h3>
 
-                                            <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600' }}>
+                                            <div style={{ marginBottom: '10px', fontSize: '12px', fontWeight: '600', display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
                                                 {tour.next_departure_date ? (
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ecfdf5', color: '#047857', padding: '3px 8px', borderRadius: '6px' }}>
                                                         📅 Khởi hành: {new Date(tour.next_departure_date).toLocaleDateString('vi-VN')}
@@ -1261,6 +1279,9 @@ const HomePage = () => {
                                                         ⏳ Sắp mở lịch
                                                     </span>
                                                 )}
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#475569', fontSize: '12px' }}>
+                                                    🛫 Xuất phát: <strong style={{ color: '#0f172a' }}>{getTourOrigin(tour)}</strong>
+                                                </span>
                                             </div>
 
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: 'auto', gap: '8px' }}>

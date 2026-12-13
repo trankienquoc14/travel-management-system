@@ -1481,7 +1481,7 @@ const TourListPage = () => {
                                                     </h3>
 
                                                     {nextDep && (
-                                                        <div style={{ fontSize: '12px', color: '#486581', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                                                        <div style={{ fontSize: '12px', color: '#486581', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
                                                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                                                                 <Calendar size={13} color="#168BEB" />
                                                                 Khởi hành: {new Date(nextDep).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -1493,6 +1493,24 @@ const TourListPage = () => {
                                                             )}
                                                         </div>
                                                     )}
+                                                    {(() => {
+                                                        let origin = tour.departure_origin;
+                                                        if (!origin) {
+                                                            try {
+                                                                const d = typeof tour.design_data === 'string' ? JSON.parse(tour.design_data) : tour.design_data;
+                                                                origin = d?.costConfig?.transportLocations?.startD;
+                                                                if (!origin && d?.days?.[0]?.route_title && /[-–→]/.test(d.days[0].route_title)) {
+                                                                    origin = d.days[0].route_title.split(/[-–→]/)[0].trim();
+                                                                }
+                                                            } catch (e) {}
+                                                        }
+                                                        return (
+                                                            <div style={{ fontSize: '12px', color: '#475569', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                                <span>🛫 Xuất phát:</span>
+                                                                <strong style={{ color: '#0f172a' }}>{origin || 'TP. Hồ Chí Minh'}</strong>
+                                                            </div>
+                                                        );
+                                                    })()}
 
                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #EBF2F7', paddingTop: '12px', marginTop: 'auto', gap: '8px' }}>
                                                         <div style={{ minWidth: 0 }}>

@@ -417,6 +417,10 @@ const MyBookings = () => {
     const hasLoadedOnceRef = useRef(Boolean(initialCacheRef.current));
     const isFetchingRef = useRef(false);
     const [filterStatus, setFilterStatus] = useState('All');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [filterTourType, setFilterTourType] = useState('All'); // 'All' | 'Package' | 'Custom'
+    const [filterPayment, setFilterPayment] = useState('All'); // 'All' | 'Paid' | 'Unpaid' | 'Refunded'
+    const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'departure_asc' | 'price_desc' | 'price_asc'
     const [viewMode, setViewMode] = useState('Tour'); // 'Tour' hoặc 'Service'
     
     // Modal states
@@ -785,17 +789,69 @@ const MyBookings = () => {
         .filter(b => b.booking_status !== 'Cancelled' && new Date(b.departure_date) >= new Date())
         .sort((a, b) => new Date(a.departure_date) - new Date(b.departure_date))[0];
 
-    // Filtered bookings list (Chuẩn hóa bộ lọc theo trạng thái thực tế getEffectiveBookingStatus)
-    const filteredBookings = bookings.filter(b => {
-        const effStatus = getEffectiveBookingStatus(b);
-        if (filterStatus === 'All') return true;
-        if (filterStatus === 'Completed') return effStatus === 'Completed';
-        if (filterStatus === 'Confirmed') return effStatus === 'Confirmed';
-        if (filterStatus === 'Pending') return effStatus === 'Pending';
-        if (filterStatus === 'Paid') return b.payment_status === 'Paid';
-        if (filterStatus === 'Cancelled') return effStatus === 'Cancelled';
-        return true;
-    });
+    // Đếm số lượng theo trạng thái đơn
+    const statusCounts = bookings.reduce((acc, b) => {
+        const eff = getEffectiveBookingStatus(b);
+        acc.All += 1;
+        if (eff === 'Completed') acc.Completed += 1;
+        else if (eff === 'Confirmed') acc.Confirmed += 1;
+        else if (eff === 'Pending') acc.Pending += 1;
+        else if (eff === 'Cancelled') acc.Cancelled += 1;
+        return acc;
+    }, { All: 0, Completed: 0, Confirmed: 0, Pending: 0, Cancelled: 0 });
+
+    const hasActiveFilters = Boolean(
+        searchQuery.trim() || filterStatus !== 'All' || filterTourType !== 'All' || filterPayment !== 'All' || sortBy !== 'newest'
+    );
+
+    const resetFilters = () => {
+        setSearchQuery('');
+        setFilterStatus('All');
+        setFilterTourType('All');
+        setFilterPayment('All');
+        setSortBy('newest');
+    };
+
+    // Filtered bookings list (Chuẩn hóa bộ lọc theo trạng thái + tìm kiếm + loại tour + thanh toán + sắp xếp)
+    const filteredBookings = bookings
+        .filter(b => {
+            const effStatus = getEffectiveBookingStatus(b);
+            if (filterStatus === 'Completed' && effStatus !== 'Completed') return false;
+            if (filterStatus === 'Confirmed' && effStatus !== 'Confirmed') return false;
+            if (filterStatus === 'Pending' && effStatus !== 'Pending') return false;
+            if (filterStatus === 'Paid' && b.payment_status !== 'Paid') return false;
+            if (filterStatus === 'Cancelled' && effStatus !== 'Cancelled') return false;
+
+            const isCustom = Boolean(b.quote_id || b.is_custom);
+            if (filterTourType === 'Custom' && !isCustom) return false;
+            if (filterTourType === 'Package' && isCustom) return false;
+
+            if (filterPayment !== 'All' && b.payment_status !== filterPayment) return false;
+
+            if (searchQuery.trim()) {
+                const q = searchQuery.trim().toLowerCase();
+                const code = `#bkg-${String(b.booking_id || '').padStart(4, '0')}`;
+                const rawId = String(b.booking_id || '');
+                const name = String(b.tour_name || '').toLowerCase();
+                const dest = String(b.destination || '').toLowerCase();
+                if (!code.includes(q) && !rawId.includes(q) && !name.includes(q) && !dest.includes(q)) {
+                    return false;
+                }
+            }
+            return true;
+        })
+        .sort((a, b) => {
+            if (sortBy === 'departure_asc') {
+                return new Date(a.departure_date || 0) - new Date(b.departure_date || 0);
+            }
+            if (sortBy === 'price_desc') {
+                return Number(b.total_amount || 0) - Number(a.total_amount || 0);
+            }
+            if (sortBy === 'price_asc') {
+                return Number(a.total_amount || 0) - Number(b.total_amount || 0);
+            }
+            return Number(b.booking_id || 0) - Number(a.booking_id || 0);
+        });
 
     const filteredServiceBookings = serviceBookings.filter(b => {
         if (filterStatus === 'All') return true;
@@ -1098,14 +1154,123 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                     boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
                     marginBottom: '24px'
                 }}>
+                    {/* Hàng 1: Ô tìm kiếm + Bộ lọc phụ + Sắp xếp */}
+                    <div style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        alignItems: 'center',
+                        paddingBottom: '12px',
+                        marginBottom: '10px',
+                        borderBottom: '1px solid #f1f5f9'
+                    }}>
+                        <div style={{ position: 'relative', flex: '1 1 260px', minWidth: '220px' }}>
+                            <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '14px', color: '#94a3b8', pointerEvents: 'none' }}>🔍</span>
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Tìm theo mã đơn (#BKG-...), tên tour hoặc điểm đến..."
+                                style={{
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    padding: '9px 32px 9px 36px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: '13.5px',
+                                    color: '#0f172a',
+                                    outline: 'none',
+                                    background: '#f8fafc'
+                                }}
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    title="Xóa từ khóa"
+                                    style={{
+                                        position: 'absolute',
+                                        right: '8px',
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        border: 'none',
+                                        background: '#e2e8f0',
+                                        color: '#475569',
+                                        width: '20px',
+                                        height: '20px',
+                                        borderRadius: '50%',
+                                        fontSize: '11px',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center'
+                                    }}
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </div>
+
+                        <select
+                            value={filterTourType}
+                            onChange={(e) => setFilterTourType(e.target.value)}
+                            style={{ padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#334155', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                        >
+                            <option value="All">Tất cả loại tour</option>
+                            <option value="Package">🗺️ Tour Trọn Gói</option>
+                            <option value="Custom">✨ Tour Thiết Kế Riêng</option>
+                        </select>
+
+                        <select
+                            value={filterPayment}
+                            onChange={(e) => setFilterPayment(e.target.value)}
+                            style={{ padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#334155', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                        >
+                            <option value="All">Tất cả thanh toán</option>
+                            <option value="Paid">💳 Đã thanh toán</option>
+                            <option value="Unpaid">⏳ Chưa thanh toán</option>
+                            <option value="Refunded">💸 Đã hoàn tiền</option>
+                        </select>
+
+                        <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value)}
+                            style={{ padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#334155', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                        >
+                            <option value="newest">🕒 Mới đặt gần đây</option>
+                            <option value="departure_asc">📅 Khởi hành sắp tới</option>
+                            <option value="price_desc">💰 Tổng tiền: Cao → Thấp</option>
+                            <option value="price_asc">💰 Tổng tiền: Thấp → Cao</option>
+                        </select>
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={resetFilters}
+                                style={{
+                                    padding: '9px 14px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#f1f5f9',
+                                    color: '#475569',
+                                    fontSize: '13px',
+                                    fontWeight: '700',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                🔄 Đặt lại
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Hàng 2: Tab Trạng thái đơn kèm số lượng */}
                     <div className="mb-filter-bar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', alignItems: 'center' }}>
                         {[
-                            { id: 'All', label: '📋 Tất cả đơn hàng' },
-                            { id: 'Completed', label: '🎉 Đã hoàn thành' },
-                            { id: 'Confirmed', label: '✅ Đã xác nhận' },
-                            { id: 'Pending', label: '⏳ Chờ xử lý' },
-                            { id: 'Paid', label: '💵 Đã thanh toán' },
-                            { id: 'Cancelled', label: '❌ Đã hủy' }
+                            { id: 'All', label: '📋 Tất cả', count: statusCounts.All },
+                            { id: 'Pending', label: '⏳ Chờ xử lý', count: statusCounts.Pending },
+                            { id: 'Confirmed', label: '✅ Đã xác nhận', count: statusCounts.Confirmed },
+                            { id: 'Completed', label: '🎉 Đã hoàn thành', count: statusCounts.Completed },
+                            { id: 'Cancelled', label: '❌ Đã hủy', count: statusCounts.Cancelled }
                         ].map(tab => {
                             const isActive = filterStatus === tab.id;
                             return (
@@ -1114,15 +1279,18 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                     className="mb-filter-tab"
                                     onClick={() => setFilterStatus(tab.id)}
                                     style={{
-                                        padding: '9px 18px',
+                                        padding: '9px 16px',
                                         borderRadius: '12px',
-                                        border: isActive ? '1px solid transparent' : '1px solid transparent',
+                                        border: '1px solid transparent',
                                         background: isActive ? 'linear-gradient(135deg, #0194f3 0%, #0284c7 100%)' : 'transparent',
                                         color: isActive ? '#ffffff' : '#475569',
                                         fontWeight: '700',
                                         fontSize: '13.5px',
                                         cursor: 'pointer',
                                         whiteSpace: 'nowrap',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
                                         boxShadow: isActive ? '0 4px 12px rgba(1, 148, 243, 0.28)' : 'none'
                                     }}
                                     onMouseEnter={(e) => {
@@ -1138,7 +1306,17 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                                         }
                                     }}
                                 >
-                                    {tab.label}
+                                    <span>{tab.label}</span>
+                                    <span style={{
+                                        fontSize: '11.5px',
+                                        padding: '1px 7px',
+                                        borderRadius: '999px',
+                                        background: isActive ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                                        color: isActive ? '#ffffff' : '#475569',
+                                        fontWeight: '800'
+                                    }}>
+                                        {tab.count}
+                                    </span>
                                 </button>
                             );
                         })}
