@@ -817,21 +817,22 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
         (Number(mealPrices.dinner || 0) * autoDinnerQty)
     ) : 0;
     
-    const guideCostPerPerson = (isGuideEnabled && totalPax > 0) ? Math.round((Number(guidePricePerDay || 0) * durationDays) / totalPax) : 0;
-
-    const totalHotelPerPerson = (!isHotelSelfArranged && totalPax > 0) ? Math.round(((adjHotelCost || 0) * durationNights) / totalPax) : 0;
-    const totalTransportPerPerson = (!isTransportSelfArranged && totalPax > 0) ? Math.round(((adjTransportCost || 0) * durationDays) / totalPax) : 0;
-
-    const totalCost = Math.round(totalHotelPerPerson + totalTransportPerPerson + totalPlacesCost + mealCostPerPerson + guideCostPerPerson);
-
-    const suggestedPrice = customPrice !== null ? customPrice : Math.round(totalCost * (1 + Number(tempMarkup) / 100));
-
     // --- PHÂN BỔ THÀNH VIÊN VÀ CHÍNH SÁCH ĐỘ TUỔI ---
     const numAdults = selectedReq?.preferences?.participantBreakdown?.adults || selectedReq?.people_count || 1;
     const numChildren = selectedReq?.preferences?.participantBreakdown?.children || 0;
     const numToddlers = selectedReq?.preferences?.participantBreakdown?.toddlers || 0;
     const numInfants = selectedReq?.preferences?.participantBreakdown?.infants || 0;
     const totalMembers = numAdults + numChildren + numToddlers + numInfants;
+    const autoRoomsCount = Math.max(1, Math.ceil(numAdults / 2));
+
+    const guideCostPerPerson = (isGuideEnabled && totalPax > 0) ? Math.round((Number(guidePricePerDay || 0) * durationDays) / totalPax) : 0;
+
+    const totalHotelPerPerson = (!isHotelSelfArranged && totalPax > 0) ? Math.round(((adjHotelCost || 0) * autoRoomsCount * durationNights) / totalPax) : 0;
+    const totalTransportPerPerson = (!isTransportSelfArranged && totalPax > 0) ? Math.round(((adjTransportCost || 0) * durationDays) / totalPax) : 0;
+
+    const totalCost = Math.round(totalHotelPerPerson + totalTransportPerPerson + totalPlacesCost + mealCostPerPerson + guideCostPerPerson);
+
+    const suggestedPrice = customPrice !== null ? customPrice : Math.round(totalCost * (1 + Number(tempMarkup) / 100));
 
     const childPrice = Math.round(suggestedPrice * (childPolicy.child.percent / 100) + Number(childPolicy.child.surcharge));
     const toddlerPrice = Math.round(suggestedPrice * (childPolicy.toddler.percent / 100) + Number(childPolicy.toddler.surcharge));
@@ -1059,7 +1060,7 @@ const StaffTourRequestManager = ({ onStartDesign, defaultFilter, mode = 'tour_re
                 const bestH = cheaperHotels[0];
                 const sName = bestH.service_name || bestH.name || 'Khách sạn';
                 const hPrice = Number(bestH.base_cost) || Number(bestH.price) || Number(bestH.selling_price) || 0;
-                const savingPerAdultBase = ((currentNightly - hPrice) * nights) / pax;
+                const savingPerAdultBase = ((currentNightly - hPrice) * autoRoomsCount * nights) / pax;
                 const { deltaAdult, totalGroupSavings, newGrandTotal } = calcGroupSavings(savingPerAdultBase);
 
                 if (totalGroupSavings > 0) {

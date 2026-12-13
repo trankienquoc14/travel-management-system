@@ -249,8 +249,28 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
             }
             if (parsedProposal.tourName) setTourName(parsedProposal.tourName);
             if (parsedProposal.tourDescription) setTourDescription(parsedProposal.tourDescription);
+            const restoredSelling = parsedProposal.costConfig?.manualSellingPrice ?? Number(requestData.quote_price || requestData.quoted_price || 0);
+            if (restoredSelling > 0) {
+                setManualSellingPrice(restoredSelling);
+            }
             return; // if loaded, stop here
         }
+
+        // Khôi phục giá bán & chính sách trẻ em đã chốt từ báo giá (giữ 100% đồng bộ với khách hàng)
+        const quotedAdultPrice = Number(requestData.quote_price || requestData.quoted_price || 0);
+        let parsedPriceBd = null;
+        try {
+            if (requestData.price_breakdown) {
+                parsedPriceBd = typeof requestData.price_breakdown === 'string'
+                    ? JSON.parse(requestData.price_breakdown)
+                    : requestData.price_breakdown;
+            }
+        } catch (_) {}
+        const lockedAdultPrice = Number(parsedPriceBd?.adult || quotedAdultPrice || 0);
+        if (lockedAdultPrice > 0) {
+            setManualSellingPrice(lockedAdultPrice);
+        }
+        const quotedChildPolicy = parsedProposal?.childPolicy || parsedPriceBd?.childPolicy || null;
 
         let prefs = {};
         if (typeof requestData.preferences === 'string') {
@@ -290,7 +310,13 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                 route_title: '',
                 activities: [],
                 accommodation: accommodation,
-                meals: isMealSelf ? { breakfast: false, lunch: false, dinner: false } : { breakfast: true, lunch: true, dinner: true }
+                meals: isMealSelf
+                    ? { breakfast: false, lunch: false, dinner: false }
+                    : {
+                        breakfast: i > 1 || totalDays === 1,
+                        lunch: true,
+                        dinner: i < totalDays || totalDays === 1
+                    }
             });
         }
         setDays(initialDays);
@@ -347,7 +373,7 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
                 capacity: quotedTransport?.capacity || quotedTransport?.assignedVehicle?.capacity,
                 autoMatchPending: true
             };
-        } else if (prefs.transportPrice) {
+        } else if (!isTransportSelf && prefs.transportPrice) {
             transportTicketsCost = Number(prefs.transportPrice);
         }
 
@@ -355,6 +381,23 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
             ...prev,
             margin: Number(requestData.markup_percent || parsedProposal?.markup_percent || 20),
             selectedTransport: initialTransport,
+            ...(quotedChildPolicy ? {
+                ageMultiplier: {
+                    preset: parsedProposal?.policyType || parsedPriceBd?.policyType || 'custom',
+                    child: {
+                        percent: Number(quotedChildPolicy.child?.percent ?? 75),
+                        fixed_surcharge: Number(quotedChildPolicy.child?.surcharge ?? 0)
+                    },
+                    toddler: {
+                        percent: Number(quotedChildPolicy.toddler?.percent ?? 50),
+                        fixed_surcharge: Number(quotedChildPolicy.toddler?.surcharge ?? 0)
+                    },
+                    infant: {
+                        percent: Number(quotedChildPolicy.infant?.percent ?? 0),
+                        fixed_surcharge: Number(quotedChildPolicy.infant?.surcharge ?? 0)
+                    }
+                }
+            } : {}),
             fixed: {
                 ...prev.fixed,
                 transport: transportFixedCost,
@@ -526,7 +569,11 @@ const StaffTourDesigner = ({ requestData, onBack }) => {
     const countLunch = isMealSelf ? 0 : (costConfig.variable.countLunch !== undefined ? Number(costConfig.variable.countLunch) : includedLunch);
     const countDinner = isMealSelf ? 0 : (costConfig.variable.countDinner !== undefined ? Number(costConfig.variable.countDinner) : includedDinner);
 
-    const totalVariable = (autoAccommodationCost / 2) 
+    const designerNumAdults = Number(prefs.participantBreakdown?.adults || requestData?.people_count || pax || 1);
+    const autoRoomsCount = Math.max(1, Math.ceil(designerNumAdults / 2));
+    const hotelPerPax = pax > 0 ? Math.round((autoAccommodationCost * autoRoomsCount) / pax) : 0;
+
+    const totalVariable = hotelPerPax 
         + autoTicketsCost
         + Number(costConfig.variable.tickets || 0)
         + (Number(costConfig.variable.breakfast) * countBreakfast)
