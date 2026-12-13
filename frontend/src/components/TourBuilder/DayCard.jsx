@@ -337,7 +337,7 @@ const DayCard = ({ day, dIndex, days, setDays, destinations, allServices, dayIma
                             {/* Luôn hiển thị nơi lưu trú hiện tại của tour nếu có */}
                             {day.accommodation && day.accommodation.name && (
                                 <option value={currentServiceId}>
-                                    {day.accommodation.name} ({Number(day.accommodation.price || 0).toLocaleString('vi-VN')}đ)
+                                    {day.accommodation.name}
                                 </option>
                             )}
                             
