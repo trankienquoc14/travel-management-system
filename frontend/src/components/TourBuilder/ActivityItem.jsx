@@ -31,8 +31,17 @@ const ActivityItem = ({ places, activities, disabled, onAdd, startPlaces, endPla
     }
 
     // Lọc ra các place chưa được thêm vào activities
-    const availableStartPlaces = startPlaces ? startPlaces.filter(p => !activities.some(act => act.place_id && String(act.place_id) === String(p.place_id))) : [];
-    const availableEndPlaces = endPlaces ? endPlaces.filter(p => !activities.some(act => act.place_id && String(act.place_id) === String(p.place_id))) : [];
+    const normText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+    const isPlaceAlreadyScheduled = (p) => {
+        const pNameNorm = normText(p.place_name || p.auto_text);
+        return activities.some(act =>
+            (act.place_id && String(act.place_id) === String(p.place_id)) ||
+            (pNameNorm && normText(act.name).includes(pNameNorm))
+        );
+    };
+
+    const availableStartPlaces = startPlaces ? startPlaces.filter(p => !isPlaceAlreadyScheduled(p)) : [];
+    const availableEndPlaces = endPlaces ? endPlaces.filter(p => !isPlaceAlreadyScheduled(p)) : [];
 
     const isSelectedByCustomer = (p) => customerSelectedPlaceNames.includes(p.place_name) || customerSelectedPlaceNames.includes(p.auto_text);
 

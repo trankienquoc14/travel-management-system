@@ -2436,14 +2436,14 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
           if (foodPtr < custFoodPlaces.length) {
             const fItem = custFoodPlaces[foodPtr++];
-            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, price: fItem.price });
+            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, place_id: fItem.place_id || null, price: fItem.price });
           } else {
             dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực đặc sản tại ${dp.destName}` });
           }
 
           if (nightPtr < custNightPlaces.length) {
             const nItem = custNightPlaces[nightPtr++];
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, khám phá phố đi bộ và ngắm cảnh ${dp.destName} về đêm` });
+            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, khám phá phố đi bộ và ngắm cảnh ${dp.destName} về đêm`, place_id: nItem.place_id || null, price: nItem.price || 0 });
           } else {
             dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo chợ đêm, phố đi bộ và khám phá vẻ đẹp ${dp.destName} về đêm` });
           }
@@ -2490,14 +2490,14 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
           if (foodPtr < custFoodPlaces.length) {
             const fItem = custFoodPlaces[foodPtr++];
-            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, price: fItem.price });
+            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, place_id: fItem.place_id || null, price: fItem.price });
           } else {
             dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực đặc sản tại ${dp.destName}` });
           }
 
           if (nightPtr < custNightPlaces.length) {
             const nItem = custNightPlaces[nightPtr++];
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, ngắm cảnh đêm lung linh tại ${dp.destName}` });
+            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, ngắm cảnh đêm lung linh tại ${dp.destName}`, place_id: nItem.place_id || null, price: nItem.price || 0 });
           } else {
             dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo phố, ngắm cảnh đêm lung linh tại ${dp.destName}` });
           }
@@ -2517,7 +2517,7 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
             if (foodPtr < custFoodPlaces.length) {
               const fItem = custFoodPlaces[foodPtr++];
-              dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa thưởng thức đặc sản ${fItem.name}`, price: fItem.price });
+              dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa thưởng thức đặc sản ${fItem.name}`, place_id: fItem.place_id || null, price: fItem.price });
             } else {
               dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương, thưởng thức đặc sản ${dp.destName}` });
             }
@@ -2541,7 +2541,7 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
             if (foodPtr < custFoodPlaces.length) {
               const fItem = custFoodPlaces[foodPtr++];
-              dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa thưởng thức đặc sản ${fItem.name}`, price: fItem.price });
+              dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa thưởng thức đặc sản ${fItem.name}`, place_id: fItem.place_id || null, price: fItem.price });
             } else {
               dayActs.push({ type: 'Ăn trưa', name: `Dùng bữa trưa tại nhà hàng địa phương, thưởng thức đặc sản ${dp.destName}` });
             }
@@ -2554,14 +2554,14 @@ Hãy nhận xét súc tích về tính khả thi, khoảng cách di chuyển gi�
 
           if (foodPtr < custFoodPlaces.length) {
             const fItem = custFoodPlaces[foodPtr++];
-            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, price: fItem.price });
+            dayActs.push({ type: 'Ăn tối', name: `Thưởng thức ẩm thực ${fItem.name}`, place_id: fItem.place_id || null, price: fItem.price });
           } else {
             dayActs.push({ type: 'Ăn tối', name: `Thưởng thức bữa tối ấm cúng tại nhà hàng địa phương ${dp.destName}` });
           }
 
           if (nightPtr < custNightPlaces.length) {
             const nItem = custNightPlaces[nightPtr++];
-            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, thưởng thức cà phê và ngắm cảnh ${dp.destName} về đêm` });
+            dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo ${nItem.name}, thưởng thức cà phê và ngắm cảnh ${dp.destName} về đêm`, place_id: nItem.place_id || null, price: nItem.price || 0 });
           } else {
             dayActs.push({ type: 'Nghỉ ngơi', name: `Tự do dạo chợ đêm, phố đi bộ hoặc thưởng thức cà phê và ngắm cảnh ${dp.destName} về đêm` });
           }
@@ -2688,6 +2688,58 @@ Trả về duy nhất JSON hợp lệ:
           console.warn('Gemini custom tour polish fallback:', aiCustomErr.message);
         }
       }
+
+      // Đảm bảo 100% địa điểm khách đã chọn (kể cả quán ăn / chợ đêm dư slot hoặc bị Gemini làm rớt/mất place_id) đều có mặt trong lịch trình
+      const reconcileCustomPlaces = (targetDays, requiredPlaces, fallbackDays) => {
+        if (!Array.isArray(targetDays) || targetDays.length === 0 || !Array.isArray(requiredPlaces)) return targetDays;
+        const cloned = targetDays.map(d => ({ ...d, activities: [...(d.activities || [])] }));
+
+        for (const cp of requiredPlaces) {
+          const cpNorm = normalizeVi(cp.name || '');
+          let matchedAct = null;
+          for (const d of cloned) {
+            matchedAct = d.activities.find(a =>
+              (cp.place_id && a.place_id && String(a.place_id) === String(cp.place_id)) ||
+              (cpNorm && normalizeVi(a.name || '').includes(cpNorm))
+            );
+            if (matchedAct) break;
+          }
+
+          if (matchedAct) {
+            if (!matchedAct.place_id && cp.place_id) matchedAct.place_id = cp.place_id;
+            if ((!matchedAct.price || Number(matchedAct.price) === 0) && Number(cp.price) > 0) matchedAct.price = Number(cp.price);
+          } else {
+            // Tìm ngày gốc trong fallbackDays hoặc ngày ít hoạt động nhất (ưu tiên ngày giữa nếu nhiều ngày)
+            let targetIdx = fallbackDays.findIndex(fd =>
+              (fd.activities || []).some(a =>
+                (cp.place_id && a.place_id && String(a.place_id) === String(cp.place_id)) ||
+                (cpNorm && normalizeVi(a.name || '').includes(cpNorm))
+              )
+            );
+            if (targetIdx < 0) {
+              const candidateIndices = cloned.length > 2
+                ? cloned.map((_, i) => i).slice(1, -1)
+                : cloned.map((_, i) => i);
+              targetIdx = candidateIndices.reduce((best, i) =>
+                cloned[i].activities.length < cloned[best].activities.length ? i : best
+              , candidateIndices[0]);
+            }
+            const targetActs = cloned[targetIdx].activities;
+            const insertAt = targetActs.findIndex(a => a.type === 'Ăn tối' || (a.type === 'Di chuyển' && targetIdx === cloned.length - 1));
+            const newAct = {
+              type: isFoodItem(cp) ? 'Ăn tối' : (isNightItem(cp) ? 'Nghỉ ngơi' : 'Tham quan'),
+              name: cp.name,
+              place_id: cp.place_id || null,
+              price: Number(cp.price || 0)
+            };
+            if (insertAt >= 0) targetActs.splice(insertAt, 0, newAct);
+            else targetActs.push(newAct);
+          }
+        }
+        return cloned;
+      };
+
+      finalCustomDays = reconcileCustomPlaces(finalCustomDays, cleanCustomerPlaces, suggestedDays);
 
       return {
         action: 'suggest',
