@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import '../styles/partner.css';
+import { useRealtime } from '../services/realtimeService';
 
 const HRPerformanceReview = () => {
   const [reviews, setReviews] = useState([]);
@@ -21,6 +22,11 @@ const HRPerformanceReview = () => {
     fetchReviews();
     fetchEmployees();
   }, []);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchReviews();
+    fetchEmployees();
+  });
 
   const fetchReviews = async () => {
     try {

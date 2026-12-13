@@ -3,6 +3,7 @@ import axios from 'axios';
 import GPSCheckInWidget from './GPSCheckInWidget';
 import HRLeaveRequest from './HRLeaveRequest';
 import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
+import { useRealtime } from '../services/realtimeService';
 
 const HRAttendance = () => {
   const API_BASE = getBaseApiUrl();
@@ -103,6 +104,11 @@ const HRAttendance = () => {
   useEffect(() => {
     fetchMonthlyAttendanceHistory();
   }, [selectedMonth, selectedYear, filterStatus, filterRole, searchTerm]);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchDailyAttendance();
+    fetchMonthlyAttendanceHistory();
+  });
 
   // Nạp cấu hình vị trí khi mở tab Cấu hình GPS
   useEffect(() => {

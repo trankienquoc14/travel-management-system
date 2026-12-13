@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Search, RefreshCw, Plus, Edit2, Trash2, RotateCcw, Users, LayoutGrid, List } from 'lucide-react';
 import '../styles/partner.css'; // Tái sử dụng CSS Form chung của Partner/Service Management
+import { useRealtime } from '../services/realtimeService';
 
 const HREmployeeManagement = () => {
   const [employees, setEmployees] = useState([]);
@@ -28,6 +29,10 @@ const HREmployeeManagement = () => {
   useEffect(() => {
     fetchEmployees();
   }, []);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchEmployees();
+  });
 
   const fetchEmployees = async () => {
     try {

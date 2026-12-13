@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
@@ -68,6 +69,10 @@ const HRLeaveRequest = ({ mode = 'my_requests' }) => {
   useEffect(() => {
     fetchRequests();
   }, [activeSubTab, filterStatus, filterType]);
+
+  useRealtime(['realtime:dashboard', 'realtime:notification'], () => {
+    fetchRequests();
+  });
 
   const fetchRequests = async () => {
     const token = localStorage.getItem('token');

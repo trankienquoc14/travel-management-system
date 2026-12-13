@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useRealtime } from '../services/realtimeService';
 
 const HRPayroll = () => {
   const [month, setMonth] = useState(() => {
@@ -18,6 +19,10 @@ const HRPayroll = () => {
   useEffect(() => {
     fetchPayroll();
   }, [month]);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchPayroll();
+  });
 
   const fetchPayroll = async () => {
     setLoading(true);

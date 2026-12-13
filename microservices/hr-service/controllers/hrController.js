@@ -1,5 +1,11 @@
 const sequelize = require('../config/database');
 const bcrypt = require('bcryptjs');
+const { broadcastRealtime } = require('../../shared/realtimeNotifier');
+
+const notifyHRChange = (type, data = {}) => {
+  broadcastRealtime('realtime:dashboard', { type, ...data });
+  broadcastRealtime('realtime:notification', { type, ...data });
+};
 
 // Tọa độ Trụ sở công ty (Tòa nhà VietTravel Tower, 190 Pasteur, Phường Võ Thị Sáu / Phường 6, Quận 3, TP. Hồ Chí Minh)
 const COMPANY_OFFICE_COORDS = { lat: 10.784507, lng: 106.690842 };
@@ -274,6 +280,7 @@ exports.createEmployee = async (req, res) => {
       replacements: [targetRoleId, cleanName, cleanEmail, password_hash, cleanPhone || null, gender || null, date_of_birth || null, status]
     });
 
+    notifyHRChange('hr_employee_created');
     res.status(201).json({
       success: true,
       message: 'Thêm nhân viên thành công!'
@@ -367,6 +374,7 @@ exports.updateEmployee = async (req, res) => {
       });
     }
 
+    notifyHRChange('hr_employee_updated', { employeeId: id });
     res.status(200).json({
       success: true,
       message: 'Cập nhật nhân viên thành công!'
@@ -396,6 +404,7 @@ exports.deleteEmployee = async (req, res) => {
       replacements: [id]
     });
 
+    notifyHRChange('hr_employee_deleted', { employeeId: id });
     res.status(200).json({
       success: true,
       message: 'Xóa nhân viên thành công!'
@@ -452,6 +461,7 @@ exports.createPerformanceReview = async (req, res) => {
       replacements: [employee_id, reviewer_id, score, comment, review_date || new Date().toISOString().slice(0, 10)]
     });
 
+    notifyHRChange('hr_performance_created');
     res.status(201).json({
       success: true,
       message: 'Thêm đánh giá nhân sự thành công!'
@@ -512,6 +522,7 @@ exports.createCustomer = async (req, res) => {
       replacements: [full_name, email, password_hash, phone || null, gender || null, date_of_birth || null, status]
     });
 
+    notifyHRChange('hr_customer_created');
     res.status(201).json({
       success: true,
       message: 'Thêm khách hàng thành công!'
@@ -563,6 +574,7 @@ exports.updateCustomer = async (req, res) => {
       });
     }
 
+    notifyHRChange('hr_customer_updated', { customerId: id });
     res.status(200).json({
       success: true,
       message: 'Cập nhật khách hàng thành công!'
@@ -581,6 +593,7 @@ exports.deleteCustomer = async (req, res) => {
       replacements: [id]
     });
 
+    notifyHRChange('hr_customer_deleted', { customerId: id });
     res.status(200).json({
       success: true,
       message: 'Xóa khách hàng thành công!'
@@ -792,6 +805,7 @@ exports.updateAttendance = async (req, res) => {
       }
 
       await transaction.commit();
+      notifyHRChange('hr_attendance_updated');
       res.status(200).json({
         success: true,
         message: 'Lưu thông tin chấm công nhân viên thành công!'
@@ -1211,6 +1225,7 @@ exports.savePayroll = async (req, res) => {
       }
 
       await transaction.commit();
+      notifyHRChange('hr_payroll_saved');
       res.status(200).json({
         success: true,
         message: 'Lưu bảng lương tháng thành công!'
@@ -1344,6 +1359,7 @@ exports.updateUserRole = async (req, res) => {
       replacements: [role_id || null, status || null, id]
     });
 
+    notifyHRChange('hr_role_updated', { userId: id });
     res.status(200).json({
       success: true,
       message: 'Cập nhật phân vai trò người dùng thành công!'
@@ -1567,6 +1583,7 @@ exports.gpsCheckIn = async (req, res) => {
         });
       }
 
+      notifyHRChange('hr_gps_checkin', { userId });
       return res.status(200).json({
         success: true,
         type: 'check_in',
@@ -1635,6 +1652,7 @@ exports.gpsCheckIn = async (req, res) => {
         ]
       });
 
+      notifyHRChange('hr_gps_checkout', { userId });
       return res.status(200).json({
         success: true,
         type: 'check_out',
@@ -1889,6 +1907,7 @@ exports.createLeaveRequest = async (req, res) => {
       ]
     });
 
+    notifyHRChange('hr_leave_created', { userId });
     res.status(201).json({
       success: true,
       message: request_type === 'Future_Leave' ? '🎉 Đã gửi đơn xin nghỉ phép tương lai thành công!' : '🎉 Đã gửi giải trình quên chấm công quá khứ thành công!'
@@ -2040,6 +2059,7 @@ exports.reviewLeaveRequest = async (req, res) => {
     }
 
     await transaction.commit();
+    notifyHRChange('hr_leave_reviewed', { requestId: id, status });
     res.status(200).json({
       success: true,
       message: status === 'Approved' ? '✅ Đã duyệt đơn và cập nhật bảng công thành công!' : '❌ Đã từ chối đơn!'
@@ -2070,6 +2090,7 @@ exports.deleteLeaveRequest = async (req, res) => {
     }
 
     await sequelize.query(`DELETE FROM leave_requests WHERE request_id = ?`, { replacements: [id] });
+    notifyHRChange('hr_leave_deleted', { requestId: id });
 
     res.status(200).json({ success: true, message: 'Rút lại đơn thành công!' });
   } catch (error) {
@@ -2145,6 +2166,7 @@ exports.updateOfficeLocationSettings = async (req, res) => {
       `, { replacements: [q.key, q.val, q.desc] });
     }
 
+    notifyHRChange('hr_office_settings_updated');
     res.status(200).json({
       success: true,
       message: '✅ Cập nhật cấu hình vị trí văn phòng & lịch làm việc cố định thành công!',

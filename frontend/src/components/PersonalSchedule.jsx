@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { ChevronLeft, ChevronRight, Plus, CheckCircle, Clock, AlertTriangle, Calendar as CalendarIcon, Trash2, Edit3, X, Flag, Truck, MapPin, Users, Phone } from 'lucide-react';
 import '../index.css';
+import { useRealtime } from '../services/realtimeService';
 
 const PersonalSchedule = () => {
   const storedUser = localStorage.getItem('user');
@@ -53,6 +54,10 @@ const PersonalSchedule = () => {
     const day = String(dateObj.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
+
+  useRealtime(['realtime:dashboard', 'realtime:tour'], () => {
+    fetchData();
+  });
 
   const fetchData = async () => {
     try {

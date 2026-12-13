@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import GPSCheckInWidget from './GPSCheckInWidget';
 import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
+import { useRealtime } from '../services/realtimeService';
 
 const formatDateVN = (dateStr) => {
   if (!dateStr) return '--/--/----';
@@ -31,6 +32,10 @@ const PersonalAttendance = () => {
   useEffect(() => {
     fetchMyAttendanceHistory();
   }, [selectedMonth, selectedYear]);
+
+  useRealtime('realtime:dashboard', () => {
+    fetchMyAttendanceHistory();
+  });
 
   const fetchMyAttendanceHistory = async () => {
     setLoading(true);
