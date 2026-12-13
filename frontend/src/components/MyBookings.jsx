@@ -678,6 +678,11 @@ const MyBookings = () => {
                     if (found) {
                         setDetailBooking(found);
                     }
+                } else {
+                    setDetailBooking((prev) => {
+                        if (!prev) return prev;
+                        return list.find((b) => Number(b.booking_id) === Number(prev.booking_id)) || prev;
+                    });
                 }
             }
         } catch (error) {

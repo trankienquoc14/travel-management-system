@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Search, Compass, BookOpen, Clock, Calendar, ChevronRight, Sparkles, MapPin, ArrowRight } from 'lucide-react';
@@ -6,6 +6,7 @@ import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { articlesList, articleCategories } from '../data/articlesData';
 import { getImageUrl } from '../utils/imageUrl';
+import { useRealtime } from '../services/realtimeService';
 
 const ArticlesPage = () => {
     const navigate = useNavigate();
@@ -26,7 +27,7 @@ const ArticlesPage = () => {
     });
     const [loadingArticles, setLoadingArticles] = useState(() => articles.length === 0);
 
-    useEffect(() => {
+    const fetchArticles = useCallback(() => {
         axios.get('http://localhost:5000/api/articles')
             .then((res) => {
                 if (res.data?.success && Array.isArray(res.data.data)) {
@@ -43,6 +44,12 @@ const ArticlesPage = () => {
             })
             .finally(() => setLoadingArticles(false));
     }, []);
+
+    useEffect(() => {
+        fetchArticles();
+    }, [fetchArticles]);
+
+    useRealtime('realtime:dashboard', fetchArticles);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });

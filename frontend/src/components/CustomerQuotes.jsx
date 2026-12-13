@@ -206,7 +206,7 @@ const CustomerQuotes = () => {
         }
     }, [navigate]);
 
-    useRealtime('realtime:request', () => {
+    useRealtime(['realtime:request', 'realtime:booking', 'realtime:notification'], () => {
         const storedUserStr = localStorage.getItem('user');
         if (storedUserStr) {
             try {
@@ -237,7 +237,12 @@ const CustomerQuotes = () => {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (response.data.success) {
-                setQuotes(response.data.data || []);
+                const list = response.data.data || [];
+                setQuotes(list);
+                setSelectedQuote(prev => {
+                    if (!prev) return prev;
+                    return list.find(q => String(q.request_id) === String(prev.request_id)) || prev;
+                });
             }
         } catch (error) {
             console.error('Lỗi khi tải danh sách báo giá:', error);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { BookOpen, Clock, Calendar, ArrowLeft, ChevronRight, Share2, Phone, Sparkles } from 'lucide-react';
@@ -6,6 +6,7 @@ import CustomerNavbar from './CustomerNavbar';
 import CustomerFooter from './CustomerFooter';
 import { articlesMap, articlesList } from '../data/articlesData';
 import { getImageUrl } from '../utils/imageUrl';
+import { useRealtime } from '../services/realtimeService';
 
 const ArticlePage = () => {
     const { slug } = useParams();
@@ -35,9 +36,7 @@ const ArticlePage = () => {
         return [];
     });
 
-    useEffect(() => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
+    const fetchArticleData = useCallback(() => {
         let cachedMatch = null;
         try {
             const cached = localStorage.getItem('travelvn_articles_cache_v1');
@@ -48,7 +47,6 @@ const ArticlePage = () => {
                 }
             }
         } catch (e) {}
-        setDbArticle(cachedMatch);
 
         axios.get(`http://localhost:5000/api/articles/${encodeURIComponent(currentKey)}`)
             .then((res) => {
@@ -68,7 +66,25 @@ const ArticlePage = () => {
                 }
             })
             .catch(() => {});
-    }, [slug, currentKey]);
+    }, [currentKey]);
+
+    useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        let cachedMatch = null;
+        try {
+            const cached = localStorage.getItem('travelvn_articles_cache_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    cachedMatch = parsed.find((a) => a.slug === currentKey) || null;
+                }
+            }
+        } catch (e) {}
+        setDbArticle(cachedMatch);
+        fetchArticleData();
+    }, [slug, currentKey, fetchArticleData]);
+
+    useRealtime('realtime:dashboard', fetchArticleData);
 
     const staticFallback = articlesMap[currentKey] || articlesMap['about'] || articlesList[0];
     const article = (dbArticle && dbArticle.slug === currentKey) ? dbArticle : staticFallback;
