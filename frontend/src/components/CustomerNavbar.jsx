@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { User, Package, ClipboardList, Heart, Settings, LogOut, Crown, ChevronRight, Bell, ChevronDown, Clock } from 'lucide-react';
+import { User, Package, ClipboardList, Heart, Settings, LogOut, Crown, ChevronRight, Bell, ChevronDown, Clock, CheckCheck, AlertTriangle, CheckCircle2, BellOff } from 'lucide-react';
 import UserProfile from './UserProfile';
 import soundService from '../utils/soundService';
 import { notifyBell } from '../context/NotificationContext';
@@ -405,115 +405,154 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
 
                                 {/* DROPDOWN THÔNG BÁO */}
                                 {showNotifications && (
-                                    <div className="customer-notification-dropdown" style={{ 
-                                        position: 'absolute', 
-                                        top: 'calc(100% + 12px)', 
-                                        right: 0, 
-                                        width: '360px', 
-                                        maxWidth: '92vw',
-                                        background: '#ffffff', 
-                                        borderRadius: '20px', 
-                                        boxShadow: '0 20px 45px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(0,0,0,0.06)', 
-                                        border: '1px solid #e2e8f0', 
-                                        zIndex: 9999, 
+                                    <div className="customer-notification-dropdown" style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 10px)',
+                                        right: 0,
+                                        width: 'min(390px, calc(100vw - 24px))',
+                                        background: '#ffffff',
+                                        borderRadius: '18px',
+                                        boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06)',
+                                        zIndex: 9999,
                                         overflow: 'hidden',
                                         animation: 'dropdownFadeIn 0.2s ease-out'
                                     }}>
-                                        <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <Bell size={16} color="#93c5fd" />
-                                                <strong style={{ fontSize: '14.5px', color: '#ffffff', fontWeight: '700' }}>Thông báo của bạn</strong>
-                                                {unreadCount > 0 && (
-                                                    <span style={{ background: '#ef4444', color: '#fff', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '10px' }}>
-                                                        {unreadCount} mới
-                                                    </span>
-                                                )}
+                                        <div style={{ padding: '14px 18px', background: 'linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 100%)', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                                <span style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#ffffff', border: '1px solid #bae6fd', color: '#0194f3', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                    <Bell size={16} strokeWidth={2.2} />
+                                                </span>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                    <strong style={{ fontSize: '14.5px', color: '#0f172a', fontWeight: '800' }}>Thông báo</strong>
+                                                    {unreadCount > 0 && (
+                                                        <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px' }}>
+                                                            {unreadCount > 99 ? '99+' : unreadCount} mới
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                             {unreadCount > 0 && (
-                                                <button 
+                                                <button
+                                                    type="button"
                                                     onClick={markAllNotificationsRead}
-                                                    style={{ border: 'none', background: 'rgba(255,255,255,0.15)', color: '#ffffff', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', padding: '4px 8px', borderRadius: '6px' }}
+                                                    style={{ border: '1px solid #bae6fd', background: '#ffffff', color: '#0284c7', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', padding: '5px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0, transition: 'all 0.15s ease' }}
                                                     title="Đánh dấu tất cả thông báo là đã đọc"
+                                                    onMouseEnter={e => { e.currentTarget.style.background = '#e0f2fe'; }}
+                                                    onMouseLeave={e => { e.currentTarget.style.background = '#ffffff'; }}
                                                 >
-                                                    ✓ Đọc tất cả
+                                                    <CheckCheck size={13} />
+                                                    <span>Đọc tất cả</span>
                                                 </button>
                                             )}
                                         </div>
 
-                                        <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
+                                        <div style={{ maxHeight: 'min(400px, 65vh)', overflowY: 'auto', scrollbarWidth: 'thin' }}>
                                             {notifications.length === 0 ? (
-                                                <div style={{ padding: '36px 20px', textAlign: 'center', color: '#94a3b8' }}>
-                                                    <div style={{ fontSize: '32px', marginBottom: '8px' }}>📭</div>
-                                                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#475569' }}>Chưa có thông báo nào</div>
-                                                    <div style={{ fontSize: '12px', marginTop: '4px' }}>Thông tin đặt tour, hủy/đổi lịch sẽ hiển thị tại đây.</div>
+                                                <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94a3b8' }}>
+                                                    <div style={{ width: '52px', height: '52px', borderRadius: '16px', background: '#f1f5f9', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+                                                        <BellOff size={24} />
+                                                    </div>
+                                                    <div style={{ fontSize: '14px', fontWeight: '700', color: '#334155' }}>Chưa có thông báo nào</div>
+                                                    <div style={{ fontSize: '12px', marginTop: '4px', color: '#64748b' }}>Thông tin đặt tour, thanh toán và lịch trình sẽ hiển thị tại đây.</div>
                                                 </div>
                                             ) : (
                                                 notifications.map(n => {
                                                     const isUnread = !n.is_read;
+                                                    const rawTitle = String(n.title || '');
+                                                    const cleanTitle = rawTitle.replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]+\s*/u, '').trim() || rawTitle;
+                                                    const lowerTitle = rawTitle.toLowerCase();
+                                                    const isDanger = /(hủy|từ chối|quá hạn|thất bại|cảnh báo|sự cố)/i.test(lowerTitle);
+                                                    const isSuccess = /(thành công|xác nhận|chấp nhận|đã duyệt|hoàn tất|thanh toán đủ)/i.test(lowerTitle);
+                                                    const isWarning = /(chờ|tạm giữ|nhắc|sắp)/i.test(lowerTitle);
+                                                    const badgeStyle = isDanger
+                                                        ? { bg: '#fef2f2', color: '#dc2626', Icon: AlertTriangle }
+                                                        : isSuccess
+                                                            ? { bg: '#f0fdf4', color: '#16a34a', Icon: CheckCircle2 }
+                                                            : isWarning
+                                                                ? { bg: '#fffbeb', color: '#d97706', Icon: Clock }
+                                                                : { bg: '#eff6ff', color: '#0284c7', Icon: Bell };
+                                                    const StatusIcon = badgeStyle.Icon;
+
                                                     return (
-                                                        <div 
+                                                        <div
                                                             key={n.notification_id || n.id}
                                                             onClick={() => handleNotificationClick(n)}
-                                                            style={{ 
-                                                                padding: '14px 18px', 
-                                                                borderBottom: '1px solid #f1f5f9', 
-                                                                background: isUnread ? '#f0f9ff' : '#ffffff', 
-                                                                borderLeft: isUnread ? '4px solid #0194f3' : '4px solid transparent',
+                                                            style={{
+                                                                padding: '13px 16px',
+                                                                borderBottom: '1px solid #f1f5f9',
+                                                                background: isUnread ? '#f8fbff' : '#ffffff',
                                                                 cursor: 'pointer',
-                                                                transition: 'all 0.2s ease',
-                                                                position: 'relative'
-                                                            }}
-                                                            onMouseEnter={e => e.currentTarget.style.background = isUnread ? '#e0f2fe' : '#f8fafc'}
-                                                            onMouseLeave={e => e.currentTarget.style.background = isUnread ? '#f0f9ff' : '#ffffff'}
-                                                        >
-                                                            {/* Tiêu đề & Chấm tròn trạng thái */}
-                                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '4px' }}>
-                                                                <div style={{ 
-                                                                    fontSize: '13.5px', 
-                                                                    fontWeight: isUnread ? '800' : '500', 
-                                                                    color: isUnread ? '#0f172a' : '#64748b', 
-                                                                    lineHeight: '1.4' 
-                                                                }}>
-                                                                    {n.title}
-                                                                </div>
-                                                                {isUnread && (
-                                                                    <span 
-                                                                        title="Chưa đọc"
-                                                                        style={{ 
-                                                                            width: '8px', 
-                                                                            height: '8px', 
-                                                                            borderRadius: '50%', 
-                                                                            background: '#0194f3', 
-                                                                            flexShrink: 0,
-                                                                            marginTop: '4px',
-                                                                            boxShadow: '0 0 0 2px rgba(1, 148, 243, 0.2)'
-                                                                        }} 
-                                                                    />
-                                                                )}
-                                                            </div>
-
-                                                            {/* Nội dung thông báo: Bôi đậm khi chưa đọc, không bôi đậm khi đã đọc */}
-                                                            <div style={{ 
-                                                                fontSize: '12.5px', 
-                                                                fontWeight: isUnread ? '600' : '400', 
-                                                                color: isUnread ? '#334155' : '#94a3b8', 
-                                                                lineHeight: '1.45' 
-                                                            }}>
-                                                                {n.content || n.desc}
-                                                            </div>
-
-                                                            {/* Thời gian */}
-                                                            <div style={{ 
-                                                                fontSize: '11px', 
-                                                                color: isUnread ? '#0284c7' : '#cbd5e1', 
-                                                                marginTop: '6px', 
-                                                                fontWeight: isUnread ? '700' : '500',
+                                                                transition: 'background 0.15s ease',
                                                                 display: 'flex',
+                                                                alignItems: 'flex-start',
+                                                                gap: '12px'
+                                                            }}
+                                                            onMouseEnter={e => e.currentTarget.style.background = isUnread ? '#eff6ff' : '#f8fafc'}
+                                                            onMouseLeave={e => e.currentTarget.style.background = isUnread ? '#f8fbff' : '#ffffff'}
+                                                        >
+                                                            <span style={{
+                                                                width: '34px',
+                                                                height: '34px',
+                                                                borderRadius: '10px',
+                                                                background: badgeStyle.bg,
+                                                                color: badgeStyle.color,
+                                                                display: 'inline-flex',
                                                                 alignItems: 'center',
-                                                                gap: '4px'
+                                                                justifyContent: 'center',
+                                                                flexShrink: 0,
+                                                                marginTop: '2px'
                                                             }}>
-                                                                <Clock size={12} />
-                                                                <span>{formatTimeAgo(n.created_at || n.time)}</span>
+                                                                <StatusIcon size={16} strokeWidth={2.2} />
+                                                            </span>
+
+                                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '3px' }}>
+                                                                    <div style={{
+                                                                        fontSize: '13.5px',
+                                                                        fontWeight: isUnread ? '700' : '600',
+                                                                        color: isUnread ? '#0f172a' : '#475569',
+                                                                        lineHeight: '1.35'
+                                                                    }}>
+                                                                        {cleanTitle}
+                                                                    </div>
+                                                                    {isUnread && (
+                                                                        <span
+                                                                            title="Chưa đọc"
+                                                                            style={{
+                                                                                width: '8px',
+                                                                                height: '8px',
+                                                                                borderRadius: '50%',
+                                                                                background: '#0194f3',
+                                                                                flexShrink: 0,
+                                                                                marginTop: '5px',
+                                                                                boxShadow: '0 0 0 3px rgba(1, 148, 243, 0.16)'
+                                                                            }}
+                                                                        />
+                                                                    )}
+                                                                </div>
+
+                                                                <div style={{
+                                                                    fontSize: '12.5px',
+                                                                    fontWeight: isUnread ? '500' : '400',
+                                                                    color: isUnread ? '#475569' : '#64748b',
+                                                                    lineHeight: '1.45',
+                                                                    wordBreak: 'break-word'
+                                                                }}>
+                                                                    {n.content || n.desc}
+                                                                </div>
+
+                                                                <div style={{
+                                                                    fontSize: '11px',
+                                                                    color: isUnread ? '#0284c7' : '#94a3b8',
+                                                                    marginTop: '6px',
+                                                                    fontWeight: '600',
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '4px'
+                                                                }}>
+                                                                    <Clock size={11} />
+                                                                    <span>{formatTimeAgo(n.created_at || n.time)}</span>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     );
