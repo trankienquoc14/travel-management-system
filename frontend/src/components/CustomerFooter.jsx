@@ -104,43 +104,27 @@ const CustomerFooter = () => {
                 <div>
                     <h4 style={{ color: '#ffffff', fontSize: '14px', fontWeight: '700', marginBottom: '20px', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>Thanh Toán</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                            <span style={{ color: '#1a1f71', fontWeight: '900', fontSize: '16px', fontStyle: 'italic', letterSpacing: '-0.5px' }}>VISA</span>
-                        </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', flexDirection: 'column', lineHeight: '1' }}>
-                            <span style={{ color: '#1a1f71', fontSize: '9px', fontWeight: '500' }}>Verified by</span>
-                            <span style={{ color: '#1a1f71', fontWeight: '900', fontSize: '14px', fontStyle: 'italic' }}>VISA</span>
-                        </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', gap: '3px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center' }}>
-                                <div style={{ width: '14px', height: '14px', background: '#eb001b', borderRadius: '50%', zIndex: 2 }}></div>
-                                <div style={{ width: '14px', height: '14px', background: '#f79e1b', borderRadius: '50%', marginLeft: '-6px', zIndex: 1, opacity: 0.9 }}></div>
-                            </div>
-                            <span style={{ color: '#111', fontWeight: 'bold', fontSize: '11px' }}>MasterCard</span>
-                        </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                            <span style={{ fontWeight: '900', fontSize: '14px', letterSpacing: '-0.5px' }}>
-                                <span style={{ color: '#ed1c24' }}>VN</span><span style={{ color: '#005baa' }}>PAY</span>
+                        <div style={{ background: '#ffffff', borderRadius: '8px', height: '42px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', padding: '0 8px' }}>
+                            <span style={{ fontWeight: '900', fontSize: '15px', letterSpacing: '-0.4px' }}>
+                                <span style={{ color: '#e11d48' }}>Viet</span><span style={{ color: '#0284c7' }}>QR</span>
                             </span>
                         </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', gap: '2px' }}>
-                            <div style={{ background: '#004899', color: '#fff', fontSize: '10px', fontWeight: 'bold', padding: '1px 3px', borderRadius: '2px' }}>J</div>
-                            <div style={{ background: '#ed1c24', color: '#fff', fontSize: '10px', fontWeight: 'bold', padding: '1px 3px', borderRadius: '2px' }}>C</div>
-                            <div style={{ background: '#009f4d', color: '#fff', fontSize: '10px', fontWeight: 'bold', padding: '1px 3px', borderRadius: '2px' }}>B</div>
+                        <div style={{ background: '#ffffff', borderRadius: '8px', height: '42px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', padding: '0 8px', gap: '4px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#16a34a', display: 'inline-block', flexShrink: 0 }} />
+                            <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '13px', letterSpacing: '-0.2px' }}>SePay 24/7</span>
                         </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                            <span style={{ fontWeight: '900', fontSize: '14px' }}>
-                                <span style={{ color: '#0068ff' }}>Zalo</span><span style={{ color: '#00c300' }}>Pay</span>
-                            </span>
+                        <div style={{ background: '#ffffff', borderRadius: '8px', height: '42px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', padding: '0 8px', flexDirection: 'column', lineHeight: 1.15 }}>
+                            <span style={{ color: '#0369a1', fontWeight: '900', fontSize: '12px', letterSpacing: '0.3px' }}>NAPAS 247</span>
+                            <span style={{ color: '#64748b', fontSize: '9.5px', fontWeight: '600' }}>Chuyển khoản</span>
                         </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', flexDirection: 'column', lineHeight: '1', padding: '0 4px', textAlign: 'center' }}>
-                            <span style={{ color: '#002663', fontWeight: '900', fontSize: '8px' }}>AMERICAN</span>
-                            <span style={{ color: '#002663', fontWeight: '900', fontSize: '8px' }}>EXPRESS</span>
-                        </div>
-                        <div style={{ background: '#fff', borderRadius: '6px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                            <span style={{ color: '#a50064', fontWeight: '900', fontSize: '15px', letterSpacing: '-0.5px' }}>momo</span>
+                        <div style={{ background: '#ffffff', borderRadius: '8px', height: '42px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0', padding: '0 8px', flexDirection: 'column', lineHeight: 1.15 }}>
+                            <span style={{ color: '#047857', fontWeight: '800', fontSize: '12px' }}>Tiền mặt</span>
+                            <span style={{ color: '#64748b', fontSize: '9.5px', fontWeight: '600' }}>Tại văn phòng</span>
                         </div>
                     </div>
+                    <p style={{ color: '#94a3b8', fontSize: '12px', lineHeight: '1.5', marginTop: '12px', marginBottom: 0 }}>
+                        Xác nhận giao dịch tự động 24/7 qua VietQR / SePay hoặc thanh toán trực tiếp tại văn phòng.
+                    </p>
                 </div>
 
             </div>
