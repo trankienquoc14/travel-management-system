@@ -3340,7 +3340,7 @@ async function parseCustomTourDraftFromText(pool, promptText) {
         ],
         config: {
           systemInstruction:
-            'Bạn là bộ trích xuất nhu cầu thiết kế tour du lịch. Luôn gọi công cụ prepareCustomTourDraft ngay lập tức. Nếu khách nêu tổng ngân sách cả đoàn, đặt budgetIsGroupTotal: true; nếu nêu ngân sách mỗi người, đặt budgetIsGroupTotal: false. Quy đổi ngày khởi hành tương đối theo ngày hôm nay.',
+            'Bạn là bộ trích xuất và kiểm tra tính hợp lý cho nhu cầu thiết kế tour du lịch. Luôn gọi công cụ prepareCustomTourDraft ngay lập tức. Nếu khách nêu tổng ngân sách cả đoàn, đặt budgetIsGroupTotal: true; nếu nêu ngân sách mỗi người, đặt budgetIsGroupTotal: false. Quy đổi ngày khởi hành tương đối theo ngày hôm nay. Đồng thời tự kiểm tra toàn diện xem mô tả có điểm nào vô lý, mâu thuẫn hay bất khả thi không (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa như TP.HCM-Hà Nội/Đà Lạt, đi xe đường bộ ra đảo Phú Quốc/Côn Đảo, số đêm khách sạn lớn hơn số ngày đi, ngân sách quá thấp phi thực tế, không có người lớn đi cùng, điểm đến ngoài hệ thống hoặc hư cấu...) và ghi rõ từng cảnh báo tiếng Việt ngắn gọn vào feasibilityWarnings (hoặc đặt isInvalidRequest: true nếu mô tả hoàn toàn vô nghĩa/spam/bất khả thi).',
           temperature: 0.1,
           tools: [{ functionDeclarations: [prepareDecl] }]
         }

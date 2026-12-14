@@ -814,6 +814,8 @@ const CustomerTourBuilder = () => {
 
         setAiFillNotice({
             dateWarning: draft.dateWarning || '',
+            warnings: Array.isArray(draft.warnings) ? draft.warnings : [],
+            isInvalidRequest: Boolean(draft.isInvalidRequest),
             missing: missingFields.length > 0 ? missingFields : missingList,
             matchedPlaces: draft.matchedPlaceNames || []
         });
@@ -1149,15 +1151,29 @@ const CustomerTourBuilder = () => {
                 </div>
                 {aiFillNotice && (
                     <div style={{ marginTop: '10px', fontSize: '12.5px', lineHeight: '1.5' }}>
-                        <div style={{ color: '#15803d', fontWeight: '600' }}>
-                            ✅ Đã tự động điền thông tin từ AI! Vui lòng kiểm tra lại các bước trước khi gửi.
-                            {aiFillNotice.matchedPlaces?.length > 0 && (
-                                <span style={{ color: '#0369a1' }}> (Đã chọn sẵn {aiFillNotice.matchedPlaces.length} điểm tham quan: {aiFillNotice.matchedPlaces.join(', ')})</span>
-                            )}
-                        </div>
+                        {aiFillNotice.isInvalidRequest ? (
+                            <div style={{ color: '#b91c1c', fontWeight: '700' }}>
+                                ⚠️ Mô tả có nội dung chưa hợp lý hoặc bất khả thi. Vui lòng xem cảnh báo bên dưới và chỉnh sửa lại!
+                            </div>
+                        ) : (
+                            <div style={{ color: '#15803d', fontWeight: '600' }}>
+                                ✅ Đã tự động điền thông tin từ AI! Vui lòng kiểm tra lại các bước trước khi gửi.
+                                {aiFillNotice.matchedPlaces?.length > 0 && (
+                                    <span style={{ color: '#0369a1' }}> (Đã chọn sẵn {aiFillNotice.matchedPlaces.length} điểm tham quan: {aiFillNotice.matchedPlaces.join(', ')})</span>
+                                )}
+                            </div>
+                        )}
                         {aiFillNotice.dateWarning && (
                             <div style={{ color: '#b91c1c', fontWeight: '600', marginTop: '4px' }}>
                                 ⚠️ {aiFillNotice.dateWarning}
+                            </div>
+                        )}
+                        {Array.isArray(aiFillNotice.warnings) && aiFillNotice.warnings.length > 0 && (
+                            <div style={{ marginTop: '6px', padding: '8px 12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', color: '#92400e' }}>
+                                <div style={{ fontWeight: '700', marginBottom: '2px' }}>⚠️ Lưu ý kiểm tra lại hành trình:</div>
+                                {aiFillNotice.warnings.map((w, idx) => (
+                                    <div key={idx}>• {w}</div>
+                                ))}
                             </div>
                         )}
                         {aiFillNotice.missing?.length > 0 && (

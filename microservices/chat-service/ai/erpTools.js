@@ -199,6 +199,15 @@ const GEMINI_TOOL_DECLARATIONS = [
         note: {
           type: Type.STRING,
           description: 'Ghi chú hoặc yêu cầu đặc biệt khác của khách hàng.'
+        },
+        feasibilityWarnings: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'Danh sách các cảnh báo bằng tiếng Việt nếu phát hiện bất kỳ điểm vô lý, mâu thuẫn hoặc bất khả thi nào trong mô tả của khách (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa, đi xe đường bộ ra đảo, số đêm khách sạn lớn hơn số ngày, ngân sách quá thấp phi thực tế, không có người lớn...). Để mảng rỗng nếu hợp lý.'
+        },
+        isInvalidRequest: {
+          type: Type.BOOLEAN,
+          description: 'Đặt true nếu mô tả hoàn toàn vô nghĩa, spam, trêu đùa hoặc bất khả thi (ví dụ: du lịch sao Hỏa, 0 ngày, 1000 ngày...).'
         }
       }
     }
@@ -809,6 +818,31 @@ async function prepareCustomTourDraft(pool, args = {}) {
     noteParts.push(`Điểm tham quan / hoạt động mong muốn thêm: ${unmatchedActivities.join(', ')}`);
   }
 
+  const warnings = [];
+  if (Array.isArray(args.feasibilityWarnings)) {
+    for (const w of args.feasibilityWarnings) {
+      const cleanW = String(w || '').trim();
+      if (cleanW && !warnings.includes(cleanW)) warnings.push(cleanW);
+    }
+  }
+  if (args.destination && String(args.destination).trim() && !matchedDestination) {
+    warnings.push(`Điểm đến "${String(args.destination).trim()}" hiện chưa có trong danh sách hỗ trợ của hệ thống. Vui lòng chọn điểm đến phù hợp bên dưới.`);
+  }
+  if (matchedDestination && args.pickup_location && norm(args.pickup_location) === norm(matchedDestination)) {
+    warnings.push(`Điểm đón khách (${String(args.pickup_location).trim()}) đang trùng với điểm đến (${matchedDestination}). Vui lòng kiểm tra lại nơi đón.`);
+  }
+  if (args.duration_days !== undefined && args.duration_days !== null) {
+    const rawDur = Number(args.duration_days);
+    if (rawDur > 15) {
+      warnings.push(`Số ngày bạn nhập (${rawDur} ngày) vượt quá giới hạn tối đa 15 ngày của form tự thiết kế, hệ thống tạm điều chỉnh về 15 ngày. Nếu cần đi dài ngày hơn, vui lòng liên hệ trực tiếp tư vấn viên.`);
+    } else if (rawDur < 1) {
+      warnings.push('Số ngày đi tour phải từ 1 ngày trở lên.');
+    }
+  }
+  if (args.adults !== undefined && args.adults !== null && Number(args.adults) < 1) {
+    warnings.push('Đoàn bắt buộc phải có ít nhất 1 Người lớn (>= 12 tuổi) đi cùng.');
+  }
+
   const draft = {
     destination: matchedDestination,
     pickup_location: args.pickup_location ? String(args.pickup_location).trim() : '',
@@ -827,6 +861,8 @@ async function prepareCustomTourDraft(pool, args = {}) {
     matchedPlaceNames,
     note: noteParts.join('\n'),
     dateWarning,
+    warnings,
+    isInvalidRequest: Boolean(args.isInvalidRequest),
     minValidDateStr
   };
 
