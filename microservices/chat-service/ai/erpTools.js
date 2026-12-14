@@ -203,7 +203,7 @@ const GEMINI_TOOL_DECLARATIONS = [
         feasibilityWarnings: {
           type: Type.ARRAY,
           items: { type: Type.STRING },
-          description: 'Danh sách các cảnh báo bằng tiếng Việt nếu phát hiện bất kỳ điểm vô lý, mâu thuẫn hoặc bất khả thi nào trong mô tả của khách (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa, đi xe đường bộ ra đảo, số đêm khách sạn lớn hơn số ngày, ngân sách quá thấp phi thực tế, không có người lớn...). Để mảng rỗng nếu hợp lý.'
+          description: 'Danh sách các cảnh báo bằng tiếng Việt nếu phát hiện bất kỳ điểm vô lý, mâu thuẫn hoặc bất khả thi nào trong mô tả của khách (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa, đi xe đường bộ ra đảo, số đêm khách sạn lớn hơn số ngày, không có người lớn, hoặc ngân sách quá thấp phi thực tế dưới 500.000 VNĐ/người/ngày với tour có lưu trú; KHÔNG cảnh báo nếu ngân sách >= 800.000 VNĐ/người/ngày cho tour tiêu chuẩn). Để mảng rỗng nếu hợp lý.'
         },
         isInvalidRequest: {
           type: Type.BOOLEAN,
@@ -819,10 +819,25 @@ async function prepareCustomTourDraft(pool, args = {}) {
   }
 
   const warnings = [];
+  const budgetNum = Number(budgetPerPax || 0);
+  const daysForBudget = Math.max(1, durationDays || 1);
+  const dailyBudget = budgetNum > 0 ? budgetNum / daysForBudget : 0;
+  const minReasonableDaily =
+    hotelCategory === 'luxury' && transportCategory === 'flight'
+      ? 2000000
+      : (hotelCategory === 'luxury' || transportCategory === 'flight')
+        ? 1400000
+        : 800000;
+
   if (Array.isArray(args.feasibilityWarnings)) {
     for (const w of args.feasibilityWarnings) {
       const cleanW = String(w || '').trim();
-      if (cleanW && !warnings.includes(cleanW)) warnings.push(cleanW);
+      if (!cleanW) continue;
+      const isFalseLowBudgetWarning =
+        dailyBudget >= minReasonableDaily &&
+        /(ngan sach|chi phi|muc gia|kinh phi).*(thap|khong du|thieu|kho dam bao|han che)/.test(norm(cleanW));
+      if (isFalseLowBudgetWarning) continue;
+      if (!warnings.includes(cleanW)) warnings.push(cleanW);
     }
   }
   if (args.destination && String(args.destination).trim() && !matchedDestination) {
