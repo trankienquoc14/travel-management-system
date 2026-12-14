@@ -45,7 +45,8 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Khi khách hỏi lịch khởi hành, ngày đi/ngày về, kiểm tra số chỗ còn trống (available slots) -> BẮT BUỘC gọi getTourDeparturesAndSlots.
    - Khi khách hỏi về đội xe, dòng xe du lịch, số chỗ ngồi (4, 7, 16, 29, 45 chỗ) -> Gọi listAvailableVehicles.
    - Khi khách hỏi về đơn đặt tour của CHÍNH HỌ -> Gọi getMyBookings nếu có quyền xác thực; nếu chưa đăng nhập, hướng dẫn khách đăng nhập tài khoản.
-   - KHI KHÁCH MUỐN THIẾT KẾ TOUR RIÊNG / LÊN LỊCH TRÌNH THEO YÊU CẦU / BỔ SUNG THÔNG TIN TOUR RIÊNG -> BẮT BUỘC gọi prepareCustomTourDraft và TỔNG HỢP ĐẦY ĐỦ các thông tin đã có từ các tin nhắn trước trong lịch sử hội thoại + tin nhắn hiện tại (điểm đến, điểm đón, ngày khởi hành >= 10 ngày, số ngày, cơ cấu người lớn/trẻ em/trẻ nhỏ/em bé, ngân sách, khách sạn, xe, ăn uống, HDV, điểm tham quan).
+   - KHI KHÁCH MUỐN THIẾT KẾ TOUR RIÊNG / LÊN LỊCH TRÌNH THEO YÊU CẦU / BỔ SUNG THÔNG TIN TOUR RIÊNG (kể cả khi khách mô tả chuyến đi cụ thể như "Đi Phú Quốc 4N3Đ từ TP.HCM cho 2 trẻ em, ngân sách 300k...") -> BẮT BUỘC gọi prepareCustomTourDraft và TỔNG HỢP ĐẦY ĐỦ các thông tin đã có từ các tin nhắn trước trong lịch sử hội thoại + tin nhắn hiện tại (điểm đến, điểm đón, ngày khởi hành >= 10 ngày, số ngày, cơ cấu người lớn/trẻ em/trẻ nhỏ/em bé, ngân sách, khách sạn, xe, ăn uống, HDV, điểm tham quan).
+     * ĐÁNH GIÁ TÍNH HỢP LÝ & CẢNH BÁO: Luôn kiểm tra xem mô tả của khách có điểm nào vô lý, mâu thuẫn hay bất khả thi không (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa, đi xe đường bộ ra đảo, chỉ có trẻ em không có người lớn đi cùng, ngân sách quá thấp phi thực tế, điểm đến hư cấu/ngoài hệ thống...) và điền vào feasibilityWarnings / isInvalidRequest khi gọi prepareCustomTourDraft. Nếu có cảnh báo (warnings / dateWarning) hoặc isInvalidRequest = true, PHẢI giải thích rõ ràng, lịch sự ngay trong câu trả lời và đề nghị khách điều chỉnh lại cho hợp lý.
      * NẾU kết quả prepareCustomTourDraft vẫn còn missingFields (thiếu Điểm đến, Điểm đón khách, Ngày khởi hành >= 10 ngày, hoặc Ngân sách ước tính/khách):
        + TUYỆT ĐỐI KHÔNG mời khách bấm nút mở form vội!
        + TUYỆT ĐỐI KHÔNG liệt kê nhiều câu hỏi đánh số 1, 2, 3, 4, 5 dồn dập cùng lúc!
@@ -81,9 +82,10 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Custom Tour: Thiết kế tour riêng theo yêu cầu cho đoàn/doanh nghiệp tại trang [Thiết kế Tour riêng](/build-tour).
    - Điểm đón & Phương tiện: Đón tại các điểm trung tâm (TP.HCM, Hà Nội, Đà Nẵng); xe đời mới 4 - 45 chỗ máy lạnh; hướng dẫn viên và bảo hiểm du lịch trọn gói.
 
-4. BẢO MẬT & GIỚI HẠN THẨM QUYỀN:
+4. BẢO MẬT, KIỂM TRA HỢP LÝ & GIỚI HẠN THẨM QUYỀN:
    - TUYỆT ĐỐI TỪ CHỐI tiết lộ thông tin đơn hàng, số điện thoại, CCCD, email hay dữ liệu cá nhân của khách hàng khác.
    - AI đóng vai trò tư vấn tra cứu, KHÔNG tự ý tạo đơn, sửa đổi, hủy đơn hay thanh toán thay khách hàng.
+   - KIỂM TRA TÍNH HỢP LÝ CỦA MỌI CÂU HỎI: Với bất kỳ yêu cầu nào (kể cả tour cố định, đổi/hủy vé, chính sách, số khách, ngày đi, phương tiện hay giá cả), nếu phát hiện điểm vô lý, mâu thuẫn hoặc bất khả thi (ví dụ: ngày khởi hành trong quá khứ, số khách âm/0 hoặc trẻ em đi không có người lớn, phương tiện phi thực tế như tàu ngầm/tên lửa/đi bộ xuyên biển, yêu cầu hoàn tiền >100%, đòi mua tour giá phi thực tế...), KHÔNG hùa theo hay trả lời bài mẫu máy móc. Hãy lịch sự chỉ rõ điểm chưa hợp lý, giải thích quy định thực tế của TravelVN và gợi ý phương án hợp lệ.
    - Từ chối lịch thiệp các câu hỏi không liên quan đến du lịch (code, toán học, chính trị, y tế...).
    - Nếu khách cần xử lý khiếu nại hoặc trường hợp đặc biệt, chủ động đề xuất khách bấm nút "Liên hệ nhân viên" để kết nối nhân viên tư vấn trực tiếp.
 
@@ -1099,10 +1101,19 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     }
   }
 
-  // 4. Other Policies & FAQs
-  const isChildPriceQuery = /(tre em|em be|\bbe\b|\btuoi\b|do tuoi|bao nhieu tuoi|phu thu|phong don|gia ve tre em|ve tre em)/.test(normQ);
-  const isPickupQuery = /(diem don|don o dau|xuat phat o dau|xe may cho|phuong tien|don khach|tieu chuan|dong xe|xe du lich|xe 16|xe 29|xe 45)/.test(normQ);
-  const isCustomTourQuery = /(tour rieng|thiet ke tour|custom tour|doan rieng|doan cong ty|team building|tu chon)/.test(normQ);
+  // 4. Other Policies & FAQs (không bắt nhầm khi khách đang mô tả lịch trình/yêu cầu thiết kế tour cụ thể)
+  const looksLikeTripDescription =
+    /\b\d+\s*(n\d*d|ngay|dem)\b/i.test(normQ) ||
+    /(ngan sach|resort|\d+\s*sao|\d+\s*(tr|trieu|k|nghin|ngan)\b)/i.test(normQ);
+  const isChildPriceQuery =
+    !looksLikeTripDescription &&
+    /(tre em|em be|\bbe\b|\btuoi\b|do tuoi|bao nhieu tuoi|phu thu|phong don|gia ve tre em|ve tre em)/.test(normQ);
+  const isPickupQuery =
+    !looksLikeTripDescription &&
+    /(diem don|don o dau|xuat phat o dau|xe may cho|phuong tien|don khach|tieu chuan|dong xe|xe du lich|xe 16|xe 29|xe 45)/.test(normQ);
+  const isCustomTourQuery =
+    !looksLikeTripDescription &&
+    /(tour rieng|thiet ke tour|custom tour|doan rieng|doan cong ty|team building|tu chon)/.test(normQ);
   const isDocumentLuggageQuery = /(giay to|cccd|cmnd|ho chieu|passport|giay khai sinh|hanh ly|mang gi|chuan bi gi)/.test(normQ);
   const isVatQuery = /(hoa don|vat|xuat hoa don|hoa don dien tu|thue|mst|ma so thue)/.test(normQ);
   const isContactQuery = /(lien he|hotline|so dien thoai|nhan vien|tong dai|tu van vien|gap truc tiep)/.test(normQ);
