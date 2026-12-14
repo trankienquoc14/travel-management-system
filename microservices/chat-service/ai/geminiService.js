@@ -769,15 +769,23 @@ function extractFamilyComposition(rawText = '', normQ = '') {
   };
 }
 
-function detectUnreasonableTravelQuery(normQ) {
+function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
+  const rawKeepSymbols = String(rawQuestion || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const checkStr = rawKeepSymbols || normQ;
   const issues = [];
   if (/(hom qua|tuan truoc|thang truoc|nam ngoai|ngay da qua|qua khu)/.test(normQ)) {
     issues.push('Không thể đặt tour cho ngày trong quá khứ (như "hôm qua" / thời gian đã qua). Tour cố định áp dụng cho các đợt khởi hành sắp tới, còn tour thiết kế riêng cần đặt trước tối thiểu 10 ngày.');
   }
-  if (/(^|\s)-\d+\s*(nguoi|khach|ve|cho|nguoi lon|tre em|em be)|\b0\s*(nguoi|khach|ve|nguoi lon)\b/.test(normQ)) {
+  if (/(^|\s)-\d+\s*(nguoi|khach|ve|cho|nguoi lon|tre em|em be)/.test(checkStr) || /\b0\s*(nguoi|khach|ve|nguoi lon)\b/.test(normQ)) {
     issues.push('Số lượng hành khách không hợp lệ (không thể là số âm hoặc 0 người). Mỗi đơn đặt tour cần tối thiểu 1 hành khách người lớn.');
   }
-  const negOrZeroDays = /(^|\s)-\d+\s*ngay|\b0\s*ngay\b/.test(normQ);
+  const negOrZeroDays = /(^|\s)-\d+\s*ngay/.test(checkStr) || /\b0\s*ngay\b/.test(normQ);
   const daysMatch = normQ.match(/\b(\d+)\s*ngay\b/);
   if (negOrZeroDays) {
     issues.push('Số ngày đi tour phải lớn hơn hoặc bằng 1 ngày.');
@@ -787,7 +795,7 @@ function detectUnreasonableTravelQuery(normQ) {
   if (/(tau ngam|ten lua|phi thuyen|mat trang|sao hoa|sao tho|vu tru|di bo xuyen bien)/.test(normQ)) {
     issues.push('Phương tiện hoặc điểm đến chưa thực tế. TravelVN hiện chỉ cung cấp các tour thực tế bằng xe du lịch (4–45 chỗ, Limousine), máy bay hoặc tàu/thuyền du lịch hợp lệ.');
   }
-  const refundPctMatch = normQ.match(/(?:hoan tien|hoan)\s*(\d+)\s*%/);
+  const refundPctMatch = checkStr.match(/(?:hoan tien|hoan)\s*(\d+)\s*%/);
   if ((refundPctMatch && Number(refundPctMatch[1]) > 100) || /chua dat.*(huy|hoan tien)/.test(normQ)) {
     issues.push('Theo chính sách TravelVN, mức hoàn tiền tối đa là 100% (khi hủy trước ≥ 30 ngày) và chỉ áp dụng cho đơn đặt tour đã thanh toán hợp lệ.');
   }
@@ -822,7 +830,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     };
   }
 
-  const unreasonableIssues = detectUnreasonableTravelQuery(normQ);
+  const unreasonableIssues = detectUnreasonableTravelQuery(normQ, question);
   if (unreasonableIssues.length > 0) {
     return {
       reply: `⚠️ **Thông tin yêu cầu có điểm chưa hợp lý nên TravelVN chưa thể xử lý:**\n\n${unreasonableIssues.map((i) => `• ${i}`).join('\n')}\n\nQuý khách vui lòng điều chỉnh lại thông tin hợp lệ (hoặc bấm **Liên hệ nhân viên** nếu cần tư vấn đặc biệt) để TravelVN hỗ trợ chính xác nhé!`,
@@ -1514,7 +1522,7 @@ async function callGeminiWithRetry(ai, params, maxRetries = 1) {
         if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
-        if (params?.config?.thinkingConfig && msg.toLowerCase().includes('thinking')) {
+        if (params?.config?.thinkingConfig && (msg.toLowerCase().includes('thinking') || msg.includes('INVALID_ARGUMENT') || msg.includes('400'))) {
           try {
             const { thinkingConfig, ...restConfig } = params.config;
             return await ai.models.generateContent({ ...params, model: modelName, config: restConfig });
@@ -1555,7 +1563,7 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
         if (!firstErr) firstErr = err;
         lastErr = err;
         const msg = String(err.message || '');
-        if (params?.config?.thinkingConfig && msg.toLowerCase().includes('thinking')) {
+        if (params?.config?.thinkingConfig && (msg.toLowerCase().includes('thinking') || msg.includes('INVALID_ARGUMENT') || msg.includes('400'))) {
           try {
             const { thinkingConfig, ...restConfig } = params.config;
             return await ai.models.generateContentStream({ ...params, model: modelName, config: restConfig });
@@ -1594,7 +1602,7 @@ async function askAI({ pool, question, conversationHistory = [], currentCustomTo
   if (
     detectSensitiveOtherUserQuery(normQ) ||
     detectOutOfScopeQuery(normQ) ||
-    detectUnreasonableTravelQuery(normQ).length > 0
+    detectUnreasonableTravelQuery(normQ, question).length > 0
   ) {
     return runDeterministicFallback(pool, question, conversationHistory, authUser);
   }
@@ -1707,7 +1715,7 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
   if (
     detectSensitiveOtherUserQuery(normQ) ||
     detectOutOfScopeQuery(normQ) ||
-    detectUnreasonableTravelQuery(normQ).length > 0
+    detectUnreasonableTravelQuery(normQ, question).length > 0
   ) {
     const guardRes = await runDeterministicFallback(pool, question, conversationHistory, authUser);
     await streamTextInChunks(guardRes.reply);
