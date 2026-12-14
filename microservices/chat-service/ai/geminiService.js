@@ -769,6 +769,31 @@ function extractFamilyComposition(rawText = '', normQ = '') {
   };
 }
 
+function detectUnreasonableTravelQuery(normQ) {
+  const issues = [];
+  if (/(hom qua|tuan truoc|thang truoc|nam ngoai|ngay da qua|qua khu)/.test(normQ)) {
+    issues.push('Không thể đặt tour cho ngày trong quá khứ (như "hôm qua" / thời gian đã qua). Tour cố định áp dụng cho các đợt khởi hành sắp tới, còn tour thiết kế riêng cần đặt trước tối thiểu 10 ngày.');
+  }
+  if (/(^|\s)-\d+\s*(nguoi|khach|ve|cho|nguoi lon|tre em|em be)|\b0\s*(nguoi|khach|ve|nguoi lon)\b/.test(normQ)) {
+    issues.push('Số lượng hành khách không hợp lệ (không thể là số âm hoặc 0 người). Mỗi đơn đặt tour cần tối thiểu 1 hành khách người lớn.');
+  }
+  const negOrZeroDays = /(^|\s)-\d+\s*ngay|\b0\s*ngay\b/.test(normQ);
+  const daysMatch = normQ.match(/\b(\d+)\s*ngay\b/);
+  if (negOrZeroDays) {
+    issues.push('Số ngày đi tour phải lớn hơn hoặc bằng 1 ngày.');
+  } else if (daysMatch && Number(daysMatch[1]) > 15) {
+    issues.push(`Số ngày đi tour (${daysMatch[1]} ngày) vượt quá mức thông thường (1–15 ngày). Nếu cần lịch trình dài ngày đặc biệt, vui lòng liên hệ trực tiếp nhân viên tư vấn.`);
+  }
+  if (/(tau ngam|ten lua|phi thuyen|mat trang|sao hoa|sao tho|vu tru|di bo xuyen bien)/.test(normQ)) {
+    issues.push('Phương tiện hoặc điểm đến chưa thực tế. TravelVN hiện chỉ cung cấp các tour thực tế bằng xe du lịch (4–45 chỗ, Limousine), máy bay hoặc tàu/thuyền du lịch hợp lệ.');
+  }
+  const refundPctMatch = normQ.match(/(?:hoan tien|hoan)\s*(\d+)\s*%/);
+  if ((refundPctMatch && Number(refundPctMatch[1]) > 100) || /chua dat.*(huy|hoan tien)/.test(normQ)) {
+    issues.push('Theo chính sách TravelVN, mức hoàn tiền tối đa là 100% (khi hủy trước ≥ 30 ngày) và chỉ áp dụng cho đơn đặt tour đã thanh toán hợp lệ.');
+  }
+  return issues;
+}
+
 /**
  * Deterministic fallback when GEMINI_API_KEY is missing or Gemini API fails/times out.
  */
@@ -792,6 +817,17 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         'Xin lỗi, tôi là **Trợ lý AI tư vấn du lịch của TravelVN ERP**, nên chỉ hỗ trợ giải đáp các thông tin liên quan đến **tour du lịch, giá vé, lịch khởi hành, chỗ trống, phương tiện và chính sách đặt/hủy tour**.\n\nQuý khách cần tư vấn tour nào sắp tới không ạ?',
       suggestions: ['Xem tour nổi bật', 'Kiểm tra lịch khởi hành', 'Chính sách hủy tour'],
       toolsUsed: ['scope_guard'],
+      mode: 'guardrail',
+      handoffSuggested: false
+    };
+  }
+
+  const unreasonableIssues = detectUnreasonableTravelQuery(normQ);
+  if (unreasonableIssues.length > 0) {
+    return {
+      reply: `⚠️ **Thông tin yêu cầu có điểm chưa hợp lý nên TravelVN chưa thể xử lý:**\n\n${unreasonableIssues.map((i) => `• ${i}`).join('\n')}\n\nQuý khách vui lòng điều chỉnh lại thông tin hợp lệ (hoặc bấm **Liên hệ nhân viên** nếu cần tư vấn đặc biệt) để TravelVN hỗ trợ chính xác nhé!`,
+      suggestions: ['Xem tour nổi bật', 'Thiết kế tour riêng', 'Chính sách hủy tour', 'Liên hệ nhân viên'],
+      toolsUsed: ['sanity_guard'],
       mode: 'guardrail',
       handoffSuggested: false
     };
@@ -1554,8 +1590,12 @@ async function callGeminiStreamWithRetry(ai, params, maxRetries = 1) {
 async function askAI({ pool, question, conversationHistory = [], currentCustomTourDraft = null, authUser = null }) {
   const normQ = normalizeVi(question);
 
-  // Fast-path deterministic security/scope guardrails
-  if (detectSensitiveOtherUserQuery(normQ) || detectOutOfScopeQuery(normQ)) {
+  // Fast-path deterministic security/scope/sanity guardrails
+  if (
+    detectSensitiveOtherUserQuery(normQ) ||
+    detectOutOfScopeQuery(normQ) ||
+    detectUnreasonableTravelQuery(normQ).length > 0
+  ) {
     return runDeterministicFallback(pool, question, conversationHistory, authUser);
   }
 
@@ -1644,7 +1684,8 @@ async function askAI({ pool, question, conversationHistory = [], currentCustomTo
     return await Promise.race([runGeminiLoop(), timeoutPromise]);
   } catch (err) {
     console.warn('[AI_GEMINI_FALLBACK]', err.message);
-    return runDeterministicFallback(pool, question, conversationHistory, authUser);
+    const fb = await runDeterministicFallback(pool, question, conversationHistory, authUser);
+    return { ...fb, fallbackReason: String(err.message || err).slice(0, 200) };
   }
 }
 
@@ -1663,7 +1704,11 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
     }
   };
 
-  if (detectSensitiveOtherUserQuery(normQ) || detectOutOfScopeQuery(normQ)) {
+  if (
+    detectSensitiveOtherUserQuery(normQ) ||
+    detectOutOfScopeQuery(normQ) ||
+    detectUnreasonableTravelQuery(normQ).length > 0
+  ) {
     const guardRes = await runDeterministicFallback(pool, question, conversationHistory, authUser);
     await streamTextInChunks(guardRes.reply);
     return guardRes;
