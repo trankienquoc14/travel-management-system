@@ -786,11 +786,23 @@ function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
     issues.push('Số lượng hành khách không hợp lệ (không thể là số âm hoặc 0 người). Mỗi đơn đặt tour cần tối thiểu 1 hành khách người lớn.');
   }
   const negOrZeroDays = /(^|\s)-\d+\s*ngay/.test(checkStr) || /\b0\s*ngay\b/.test(normQ);
-  const daysMatch = normQ.match(/\b(\d+)\s*ngay\b/);
+  let excessiveDays = null;
+  const durationRegex = /\b(\d+)\s*ngay\b/g;
+  let dMatch;
+  while ((dMatch = durationRegex.exec(normQ)) !== null) {
+    const val = Number(dMatch[1]);
+    if (val <= 15) continue;
+    const prefix = normQ.slice(Math.max(0, dMatch.index - 40), dMatch.index);
+    const isLeadOrCancelWindow = /(?:huy|hoan|dat truoc|bao truoc|truoc|sau|cach|som|tre|toi thieu|it nhat)(?:\s+(?:ngay di|ngay khoi hanh|khi di|chuyen di|gio di|ngay))?\s*$/.test(prefix);
+    if (!isLeadOrCancelWindow) {
+      excessiveDays = val;
+      break;
+    }
+  }
   if (negOrZeroDays) {
     issues.push('Số ngày đi tour phải lớn hơn hoặc bằng 1 ngày.');
-  } else if (daysMatch && Number(daysMatch[1]) > 15) {
-    issues.push(`Số ngày đi tour (${daysMatch[1]} ngày) vượt quá mức thông thường (1–15 ngày). Nếu cần lịch trình dài ngày đặc biệt, vui lòng liên hệ trực tiếp nhân viên tư vấn.`);
+  } else if (excessiveDays !== null) {
+    issues.push(`Số ngày đi tour (${excessiveDays} ngày) vượt quá mức thông thường (1–15 ngày). Nếu cần lịch trình dài ngày đặc biệt, vui lòng liên hệ trực tiếp nhân viên tư vấn.`);
   }
   if (/(tau ngam|ten lua|phi thuyen|mat trang|sao hoa|sao tho|vu tru|di bo xuyen bien)/.test(normQ)) {
     issues.push('Phương tiện hoặc điểm đến chưa thực tế. TravelVN hiện chỉ cung cấp các tour thực tế bằng xe du lịch (4–45 chỗ, Limousine), máy bay hoặc tàu/thuyền du lịch hợp lệ.');
