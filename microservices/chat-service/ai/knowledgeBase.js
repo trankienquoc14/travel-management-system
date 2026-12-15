@@ -26,7 +26,7 @@ const KNOWLEDGE_CHUNKS = [
     content: [
       'Chính sách giá vé tour theo độ tuổi tại TravelVN ERP:',
       '- Người lớn (từ 12 tuổi trở lên): 100% giá tour niêm yết.',
-      '- Trẻ em (từ 5 đến 11 tuổi): 70% giá người lớn (có suất ăn riêng, ghế ngồi riêng trên xe, ngủ chung giường với bố mẹ/người lớn đi kèm).',
+      '- Trẻ em (từ 5 đến 11 tuổi): Mặc định 75% giá người lớn (hoặc theo tỷ lệ cấu hình riêng của từng tour hiển thị khi đặt; có suất ăn riêng, ghế ngồi riêng trên xe, ngủ chung giường với bố mẹ/người lớn đi kèm).',
       '- Trẻ nhỏ (từ 2 đến 4 tuổi): 50% giá người lớn (có ghế ngồi riêng trên xe, ngủ chung giường với người lớn).',
       '- Em bé (dưới 2 tuổi): Miễn phí vé tour (bố mẹ tự lo chi phí ăn uống hoặc các dịch vụ phát sinh cho bé).',
       '- Phụ thu phòng đơn: Áp dụng khi khách hàng từ 12 tuổi trở lên có nhu cầu ngủ riêng 1 phòng. Mức phụ thu hiển thị minh bạch tại bước nhập danh sách hành khách và bảng tính tiền của từng tour.'
@@ -42,11 +42,14 @@ const KNOWLEDGE_CHUNKS = [
     ],
     content: [
       'Chính sách hủy tour, đổi lịch & hoàn tiền TravelVN ERP:',
-      '- Hủy trước ngày khởi hành từ 15 ngày trở lên: Hoàn 90% tổng giá trị đơn hàng.',
-      '- Hủy trước từ 7 đến 14 ngày: Hoàn 70% tổng giá trị đơn hàng.',
-      '- Hủy trước từ 3 đến 6 ngày: Hoàn 50% tổng giá trị đơn hàng.',
-      '- Hủy trong vòng dưới 48 giờ trước giờ khởi hành: Không hoàn tiền (0%).',
-      '- Đổi lịch khởi hành: Khách hàng được hỗ trợ đổi sang đợt khởi hành khác cùng tour hoặc tương đương nếu thông báo trước ít nhất 7 ngày và đợt mới còn đủ chỗ trống.',
+      '- Đơn chưa thanh toán: Hỗ trợ hủy trực tiếp ngay lập tức, miễn phí 100%.',
+      '- Hủy trước ngày khởi hành ≥ 30 ngày: Phí hủy 0% — Hoàn 100% số tiền đã thanh toán.',
+      '- Hủy trước từ 15 đến 29 ngày: Phí hủy 30% — Hoàn 70% tổng giá trị đơn hàng.',
+      '- Hủy trước từ 7 đến 14 ngày: Phí hủy 50% — Hoàn 50% tổng giá trị đơn hàng.',
+      '- Hủy trước từ 3 đến 6 ngày: Phí hủy 75% — Hoàn 25% tổng giá trị đơn hàng.',
+      '- Hủy dưới 3 ngày (< 72 giờ) trước giờ khởi hành: Phí hủy 100% — Không hoàn tiền (0%).',
+      '- Trường hợp hủy từ phía TravelVN (thiếu khách tại mốc T-30): Hoàn lại 100% chi phí đã thanh toán.',
+      '- Đổi lịch khởi hành (cùng tour hoặc tương đương khi đợt mới còn chỗ): Trước ≥ 30 ngày miễn phí 0% (tự động chuyển đợt mới ngay); từ 15–29 ngày phí 15%; từ 7–14 ngày phí 30%; từ 3–6 ngày phí 45%; dưới 3 ngày (< 72 giờ) không hỗ trợ (100%).',
       '- Lưu ý thanh toán VietQR / SePay: Hệ thống giữ chỗ tạm thời trong vòng 10 phút. Nếu quá 10 phút chưa thanh toán thành công, đơn hàng sẽ tự động bị hủy để nhả chỗ cho khách hàng khác và hệ thống tự động gửi email thông báo hủy đơn về email khách hàng.'
     ].join('\n')
   },
@@ -99,10 +102,24 @@ const KNOWLEDGE_CHUNKS = [
     ],
     content: [
       'Dịch vụ Thiết kế Tour riêng (Custom Tour) tại TravelVN ERP:',
-      '- Dành cho khách đoàn, cơ quan, doanh nghiệp, team building, gia đình từ 5 khách trở lên có nhu cầu thiết kế hành trình riêng biệt.',
+      '- Dành cho cá nhân, gia đình, nhóm bạn hoặc doanh nghiệp (từ 1 người lớn trở lên) có nhu cầu thiết kế hành trình riêng biệt; đặt trước ngày khởi hành tối thiểu 10 ngày (thời lượng form hỗ trợ 1–15 ngày).',
       '- Quý khách chủ động chọn điểm đến, ngày khởi hành, số lượng khách, khách sạn mong muốn, loại phương tiện và ngân sách.',
       '- Cách thực hiện: Truy cập trang "Thiết kế Tour riêng" (/build-tour) trên website để tạo yêu cầu. Đội ngũ điều hành TravelVN sẽ tiếp nhận, tối ưu lịch trình và gửi báo giá chi tiết trong vòng 24 giờ.',
       '- Sau khi quý khách duyệt báo giá, đơn hàng tour riêng sẽ được tạo tự động và thanh toán tiện lợi ngay trên hệ thống.'
+    ].join('\n')
+  },
+  {
+    id: 'booking_cutoff_and_promo_policy',
+    title: 'Quy định mốc đặt tour trước T-30 và ưu đãi cận ngày 30-37 ngày',
+    keywords: [
+      't-30', 'moc 30 ngay', 'dat truoc bao nhieu ngay', 'giam gia', 'uu dai', 'khuyen mai',
+      '10%', '30 37 ngay', 'dong nhan khach', 'han dat tour', 'can ngay'
+    ],
+    content: [
+      'Quy định thời gian mở bán & ưu đãi tour cố định tại TravelVN:',
+      '- Mốc đặt trước T-30: Các tour cố định chỉ nhận đặt chỗ trước ngày khởi hành tối thiểu 30 ngày để đảm bảo chốt dịch vụ khách sạn, nhà hàng và vận chuyển với nhà cung cấp.',
+      '- Ưu đãi cận ngày (30 - 37 ngày): Các đợt khởi hành đang mở bán còn chỗ trong khung 30 đến 37 ngày trước ngày đi được tự động áp dụng ưu đãi giảm 10% trên giá vé.',
+      '- Nếu muốn đi gấp hơn mốc 30 ngày (tối thiểu trước 10 ngày), quý khách có thể sử dụng dịch vụ Thiết kế Tour riêng (/build-tour).'
     ].join('\n')
   },
   {

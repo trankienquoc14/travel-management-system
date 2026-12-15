@@ -387,7 +387,7 @@ async function processAIQuery(question, conversationHistory = []) {
   // -------------------------------------------------------------
   if (qLower.includes('trẻ em') || qLower.includes('em bé') || qLower.includes('con nít') || (qLower.includes('tuổi') && (qLower.includes('giá') || qLower.includes('vé')))) {
     return {
-      reply: `👶 **CHÍNH SÁCH GIÁ VÉ THEO ĐỘ TUỔI TẠI TRAVELVN:**\n\nTheo quy định niêm yết chính thức của hệ thống:\n- 🍼 **Em bé (dưới 2 tuổi):** **Miễn phí 100%** vé tour (bố mẹ tự lo chi phí ăn uống/phát sinh nếu có).\n- 🧒 **Trẻ nhỏ (từ 2 đến 4 tuổi):** Tính **50% giá người lớn** (có ghế ngồi riêng trên xe, ngủ chung giường với người lớn).\n- 👦 **Trẻ em (từ 5 đến 11 tuổi):** Tính **70% giá người lớn** (có suất ăn riêng, ghế riêng trên xe, ngủ chung giường với người lớn).\n- 🧑 **Người lớn (từ 12 tuổi trở lên):** Tính **100% giá tour niêm yết**.\n- 🛏️ **Phụ thu phòng đơn:** Áp dụng khi khách từ 12 tuổi trở lên có nhu cầu ngủ riêng 1 phòng. Mức phụ thu hiển thị rõ ràng tại bảng tính tiền khi đặt tour.`,
+      reply: `👶 **CHÍNH SÁCH GIÁ VÉ THEO ĐỘ TUỔI TẠI TRAVELVN:**\n\nTheo quy định niêm yết chính thức của hệ thống:\n- 🍼 **Em bé (dưới 2 tuổi):** **Miễn phí 100%** vé tour (bố mẹ tự lo chi phí ăn uống/phát sinh nếu có).\n- 🧒 **Trẻ nhỏ (từ 2 đến 4 tuổi):** Tính **50% giá người lớn** (có ghế ngồi riêng trên xe, ngủ chung giường với người lớn).\n- 👦 **Trẻ em (từ 5 đến 11 tuổi):** Mặc định **75% giá người lớn** (hoặc theo cấu hình riêng của từng tour; có suất ăn riêng, ghế riêng trên xe, ngủ chung giường với người lớn).\n- 🧑 **Người lớn (từ 12 tuổi trở lên):** Tính **100% giá tour niêm yết**.\n- 🛏️ **Phụ thu phòng đơn:** Áp dụng khi khách từ 12 tuổi trở lên có nhu cầu ngủ riêng 1 phòng. Mức phụ thu hiển thị rõ ràng tại bảng tính tiền khi đặt tour.`,
       suggestions: ['Chính sách hoàn hủy tour', 'Phương thức thanh toán VietQR', 'Xem tour trọn gói']
     };
   }
@@ -397,7 +397,7 @@ async function processAIQuery(question, conversationHistory = []) {
   // -------------------------------------------------------------
   if (qLower.includes('hủy tour') || qLower.includes('hoàn tiền') || qLower.includes('đổi lịch') || qLower.includes('đổi tour') || qLower.includes('hoàn vé')) {
     return {
-      reply: `🔄 **CHÍNH SÁCH HỦY TOUR, ĐỔI LỊCH & HOÀN TIỀN CỦA TRAVELVN:**\n\n1. **Quy định hoàn tiền khi hủy tour:**\n- 🟢 **Hủy trước ngày khởi hành từ 15 ngày trở lên:** Hoàn **90%** tổng giá trị đơn hàng.\n- 🟡 **Hủy trước từ 7 đến 14 ngày:** Hoàn **70%** tổng giá trị đơn hàng.\n- 🟠 **Hủy trước từ 3 đến 6 ngày:** Hoàn **50%** tổng giá trị đơn hàng.\n- 🔴 **Hủy dưới 48 giờ trước giờ khởi hành:** Không hoàn tiền (0%).\n\n2. **Quy định đổi lịch khởi hành:**\n- 📅 Hỗ trợ đổi sang đợt khởi hành khác cùng tour hoặc tương đương nếu thông báo trước ít nhất 7 ngày và đợt mới còn chỗ.\n\n3. **Thời gian giữ chỗ thanh toán:**\n- Đối với đơn chọn chuyển khoản ngân hàng (VietQR / SePay), hệ thống giữ chỗ trong **10 phút**. Nếu quá 10 phút chưa thanh toán, đơn tự động hủy để nhả chỗ và hệ thống tự động gửi email thông báo hủy đến khách hàng.`,
+      reply: `🔄 **CHÍNH SÁCH HỦY TOUR, ĐỔI LỊCH & HOÀN TIỀN CỦA TRAVELVN:**\n\n1. **Quy định hoàn tiền khi hủy tour:**\n- ⚪ **Đơn chưa thanh toán:** Hủy trực tiếp miễn phí **100%**.\n- 🟢 **Hủy trước ≥ 30 ngày:** Phí hủy **0%** — Hoàn **100%** số tiền đã thanh toán.\n- 🟡 **Hủy từ 15 – 29 ngày:** Phí hủy **30%** — Hoàn **70%**.\n- 🟠 **Hủy từ 7 – 14 ngày:** Phí hủy **50%** — Hoàn **50%**.\n- 🟤 **Hủy từ 3 – 6 ngày:** Phí hủy **75%** — Hoàn **25%**.\n- 🔴 **Hủy dưới 3 ngày (< 72 giờ):** Phí hủy **100%** — Không hoàn tiền (**0%**).\n\n2. **Quy định đổi lịch khởi hành (đợt mới còn chỗ):**\n- 📅 Trước ≥ 30 ngày: **Miễn phí (0%)** | 15–29 ngày: phí **15%** | 7–14 ngày: phí **30%** | 3–6 ngày: phí **45%** | Dưới 3 ngày (< 72h): **Không hỗ trợ (100%)**.\n\n3. **Thời gian giữ chỗ thanh toán:**\n- Đối với đơn chọn chuyển khoản ngân hàng (VietQR / SePay), hệ thống giữ chỗ trong **10 phút**. Nếu quá 10 phút chưa thanh toán, đơn tự động hủy để nhả chỗ và gửi email thông báo hủy đến khách hàng.`,
       suggestions: ['Các tour sắp khởi hành', 'Hình thức thanh toán VietQR', 'Liên hệ nhân viên']
     };
   }
@@ -521,7 +521,7 @@ async function processAIQuery(question, conversationHistory = []) {
           priceReply += `   • 💵 Giá trọn gói: **${formatVND(t.base_price)}**/khách\n\n`;
         });
         priceReply += `✨ **Giá đã bao gồm:** Xe du lịch đưa đón khứ hồi, khách sạn 3★ - 4★, toàn bộ các bữa ăn đặc sản, vé tham quan và bảo hiểm du lịch.\n`;
-        priceReply += `👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi 70%; từ 12 tuổi tính 100% giá người lớn.`;
+        priceReply += `👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi mặc định 75% (hoặc theo cấu hình từng tour); từ 12 tuổi tính 100% giá người lớn.`;
         return {
           reply: priceReply,
           suggestions: [`Lịch khởi hành tour ${destName}`, `Lịch trình tour ${destName}`, 'Chính sách hoàn hủy']

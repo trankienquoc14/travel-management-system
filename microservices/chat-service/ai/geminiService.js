@@ -65,7 +65,7 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
 3. NẮM VỮNG VÀ TUÂN THỦ KIẾN THỨC DOANH NGHIỆP (RAG):
    - Chính sách giá theo độ tuổi:
      * Người lớn (từ 12 tuổi trở lên): 100% giá niêm yết.
-     * Trẻ em (5 đến 11 tuổi): 70% giá người lớn (suất ăn riêng, ghế riêng, ngủ chung phòng bố mẹ).
+     * Trẻ em (5 đến 11 tuổi): Mặc định 75% giá người lớn (hoặc theo cấu hình từng tour hiển thị khi đặt; suất ăn riêng, ghế riêng, ngủ chung phòng bố mẹ).
      * Trẻ nhỏ (2 đến 4 tuổi): 50% giá người lớn (ghế riêng, ngủ chung giường với người lớn).
      * Em bé (dưới 2 tuổi): Miễn phí 100% (bố mẹ tự túc ăn uống).
      * Phụ thu phòng đơn: Áp dụng cho khách từ 12 tuổi trở lên nếu có nhu cầu ngủ riêng 1 phòng.
@@ -79,7 +79,7 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Thanh toán VietQR / SePay:
      * Quét mã QR chuyển khoản ngân hàng TPBank (tự động đối soát trong 3 - 5 giây).
      * Thời hạn giữ chỗ: 10 phút. Quá 10 phút chưa thanh toán, đơn tự động hủy nhả chỗ và gửi email thông báo hủy đến khách hàng.
-   - Custom Tour: Thiết kế tour riêng theo yêu cầu cho đoàn/doanh nghiệp tại trang [Thiết kế Tour riêng](/build-tour).
+   - Custom Tour & Mốc đặt trước: Tour cố định nhận đặt trước tối thiểu 30 ngày (giảm 10% cho đợt trong khung 30–37 ngày); Thiết kế tour riêng (/build-tour) dành cho từ 1 người lớn trở lên và đặt trước tối thiểu 10 ngày.
    - Điểm đón & Phương tiện: Đón tại các điểm trung tâm (TP.HCM, Hà Nội, Đà Nẵng); xe đời mới 4 - 45 chỗ máy lạnh; hướng dẫn viên và bảo hiểm du lịch trọn gói.
 
 4. BẢO MẬT, KIỂM TRA HỢP LÝ & GIỚI HẠN THẨM QUYỀN:
@@ -934,8 +934,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         note = 'Tính **50% giá vé người lớn** (có ghế ngồi riêng trên xe du lịch, ngủ chung giường với bố mẹ)';
       } else if (age < 12) {
         groupName = `Trẻ em ${Math.round(age)} tuổi (từ 5 đến 11 tuổi)`;
-        rate = 70;
-        note = 'Tính **70% giá vé người lớn** (có suất ăn riêng, ghế ngồi riêng trên xe du lịch, ngủ chung phòng cùng bố mẹ)';
+        rate = 75;
+        note = 'Mặc định tính **75% giá vé người lớn** (hoặc theo tỷ lệ cấu hình từng tour; có suất ăn riêng, ghế ngồi riêng trên xe du lịch, ngủ chung phòng cùng bố mẹ)';
       } else {
         groupName = `Khách ${Math.round(age)} tuổi (từ 12 tuổi trở lên)`;
         rate = 100;
@@ -1047,8 +1047,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
           rate = 0.5;
           group = `Trẻ nhỏ ${Math.round(age)} tuổi (2 - 4 tuổi - 50%)`;
         } else if (age < 12) {
-          rate = 0.7;
-          group = `Trẻ em ${Math.round(age)} tuổi (5 - 11 tuổi - 70%)`;
+          rate = 0.75;
+          group = `Trẻ em ${Math.round(age)} tuổi (5 - 11 tuổi - 75%)`;
         } else {
           rate = 1.0;
           group = `Trẻ ${Math.round(age)} tuổi (Từ 12 tuổi trở lên - 100%)`;
@@ -1110,31 +1110,34 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
       let refundPercent = 0;
       let bracketDesc = '';
 
-      if (days >= 15) {
-        refundPercent = 90;
-        bracketDesc = 'trước ngày khởi hành từ 15 ngày trở lên';
-      } else if (days >= 7) {
+      if (days >= 30) {
+        refundPercent = 100;
+        bracketDesc = 'trước ngày khởi hành từ 30 ngày trở lên';
+      } else if (days >= 15) {
         refundPercent = 70;
+        bracketDesc = 'trước ngày khởi hành từ 15 đến 29 ngày';
+      } else if (days >= 7) {
+        refundPercent = 50;
         bracketDesc = 'trước ngày khởi hành từ 7 đến 14 ngày';
       } else if (days >= 3) {
-        refundPercent = 50;
+        refundPercent = 25;
         bracketDesc = 'trước ngày khởi hành từ 3 đến 6 ngày';
       } else {
         refundPercent = 0;
-        bracketDesc = 'dưới 48 giờ trước giờ khởi hành';
+        bracketDesc = 'dưới 3 ngày (< 72 giờ) trước giờ khởi hành';
       }
 
       const reply =
         `🔄 **QUY ĐỊNH HOÀN TIỀN KHI HỦY TOUR TRƯỚC ${days} NGÀY:**\n\n` +
-        `Theo chính sách của TravelVN, mốc **${days} ngày trước khởi hành** thuộc khung **${bracketDesc}**:\n` +
+        `Theo chính sách hiện hành của TravelVN, mốc **${days} ngày trước khởi hành** thuộc khung **${bracketDesc}**:\n` +
         `• 🟢 **Mức hoàn tiền nhận được:** **${refundPercent}% tổng giá trị đơn hàng** (mức phí hủy áp dụng là ${100 - refundPercent}%).\n` +
-        `• ⏱️ **Hình thức hoàn tiền:** Tiền hoàn sẽ được chuyển khoản trực tiếp qua ngân hàng cho Quý khách trong vòng 1 - 3 ngày làm việc.\n\n` +
-        `📋 *Bảng khung chính sách hoàn tiền tổng thể tại TravelVN:*\n` +
-        `- 🟢 **Trước >= 15 ngày:** Hoàn **90%** (phí hủy 10%)\n` +
-        `- 🟡 **Từ 7 đến 14 ngày:** Hoàn **70%** (phí hủy 30%)\n` +
-        `- 🟠 **Từ 3 đến 6 ngày:** Hoàn **50%** (phí hủy 50%)\n` +
-        `- 🔴 **Dưới 48 giờ:** Không hoàn tiền (0%)\n` +
-        `- 📅 **Đổi lịch khởi hành:** Báo trước tối thiểu 7 ngày và đợt mới còn chỗ trống.`;
+        `• ⏱️ **Hình thức hoàn tiền:** Tiền hoàn sẽ được chuyển khoản trực tiếp qua ngân hàng cho Quý khách sau khi đơn hủy được phê duyệt.\n\n` +
+        `📋 *Bảng quy định Hủy Tour & Đổi Lịch hiện hành tại TravelVN:*\n` +
+        `- 🟢 **Trước ≥ 30 ngày:** Hủy miễn phí **0%** (**Hoàn 100%**) | Đổi lịch miễn phí **0%**\n` +
+        `- 🟡 **Từ 15 – 29 ngày:** Phí hủy **30%** (**Hoàn 70%**) | Phí đổi lịch **15%**\n` +
+        `- 🟠 **Từ 7 – 14 ngày:** Phí hủy **50%** (**Hoàn 50%**) | Phí đổi lịch **30%**\n` +
+        `- 🟤 **Từ 3 – 6 ngày:** Phí hủy **75%** (**Hoàn 25%**) | Phí đổi lịch **45%**\n` +
+        `- 🔴 **Dưới 3 ngày (< 72h):** Phí hủy **100%** (**Không hoàn 0%**) | Không hỗ trợ đổi lịch`;
 
       return {
         reply,
@@ -1445,7 +1448,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
           `• ⏱️ **Thời lượng chuyến đi:** **${topTour.duration_days} ngày** (trọn gói lịch trình tham quan)\n` +
           `• 💰 **Giá vé trọn gói:** **${Number(topTour.base_price_vnd).toLocaleString('vi-VN')} ₫/khách** (người lớn từ 12 tuổi trở lên)\n` +
           depInfo +
-          `• 👶 **Chính sách vé trẻ em:** Dưới 2 tuổi: Miễn phí (0%); 2 - 4 tuổi: 50%; 5 - 11 tuổi: 70% giá người lớn\n` +
+          `• 👶 **Chính sách vé trẻ em:** Dưới 2 tuổi: Miễn phí (0%); 2 - 4 tuổi: 50%; 5 - 11 tuổi: mặc định 75% giá người lớn (hoặc theo cấu hình từng tour)\n` +
           `• ✨ **Giá đã bao gồm:** Toàn bộ xe du lịch đưa đón đời mới, khách sạn tiện nghi, các bữa ăn theo tour, vé tham quan và bảo hiểm du lịch trọn gói.` +
           otherTourText +
           `\n\n💡 *Quý khách có thể bấm trực tiếp vào tên tour ở trên để xem chi tiết từng ngày và đặt vé giữ chỗ ngay nhé!*`;
