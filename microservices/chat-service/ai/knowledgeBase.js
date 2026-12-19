@@ -64,7 +64,7 @@ const KNOWLEDGE_CHUNKS = [
     content: [
       'Phương thức thanh toán tại TravelVN ERP:',
       '- Chuyển khoản ngân hàng siêu tốc qua VietQR / SePay: Ngay sau khi bấm đặt tour, hệ thống hiển thị mã VietQR kèm số tiền chính xác và nội dung chuyển khoản tự động. Sau khi khách quét mã thanh toán, hệ thống đối soát tự động qua ngân hàng trong vòng 3 - 5 giây và chuyển trạng thái sang "Đã thanh toán", đồng thời gửi email vé xác nhận.',
-      '- Thời gian giữ chỗ: 10 phút đếm ngược kể từ thời điểm tạo đơn.',
+      '- Thời gian giữ chỗ: 10 phút đếm ngược kể từ thời điểm tạo đơn. Nếu quá 10 phút chưa thanh toán thành công, đơn hàng sẽ tự động bị hủy để nhả chỗ cho khách hàng khác và hệ thống gửi email thông báo hủy đơn về email khách hàng.',
       '- Thanh toán tiền mặt: Áp dụng trực tiếp tại các quầy giao dịch TravelVN ERP.',
       '- Tra cứu thanh toán: Quý khách có thể xem lại mã đơn, trạng thái thanh toán và chi tiết vé bất kỳ lúc nào tại mục "Đơn đặt tour của tôi" (/my-bookings).'
     ].join('\n')
@@ -127,7 +127,7 @@ const KNOWLEDGE_CHUNKS = [
     title: 'Giấy tờ tùy thân cần mang theo và quy định hành lý khi đi tour',
     keywords: [
       'giay to', 'cccd', 'cmnd', 'ho chieu', 'passport', 'giay khai sinh',
-      'hanh ly', 'mang gi', 'chuan bi gi', 'trang phuc', 'do dac'
+      'hanh ly', 'mang gi', 'chuan bi gi', 'mang giay', 'chua co cccd', 'trang phuc', 'do dac'
     ],
     content: [
       'Quy định giấy tờ tùy thân & Hành lý khi tham gia tour:',
