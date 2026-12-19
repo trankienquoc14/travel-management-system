@@ -222,7 +222,8 @@ function getUpcomingValidWeekendDates(minDaysAhead = 10) {
 
 function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHistory = [], currentCustomTourDraft = null) {
   const nextArgs = { ...(args || {}) };
-  const prev = currentCustomTourDraft && typeof currentCustomTourDraft === 'object' ? currentCustomTourDraft : null;
+  const rawPrev = currentCustomTourDraft && typeof currentCustomTourDraft === 'object' ? currentCustomTourDraft : null;
+  const prev = rawPrev && rawPrev.draft && typeof rawPrev.draft === 'object' ? rawPrev.draft : rawPrev;
 
   if (prev) {
     if (!nextArgs.destination && prev.destination) nextArgs.destination = prev.destination;
@@ -298,14 +299,37 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
   }
 
   if (!currentCustomTourDraft || typeof currentCustomTourDraft !== 'object') return null;
+  const prevDraft = currentCustomTourDraft.draft && typeof currentCustomTourDraft.draft === 'object'
+    ? currentCustomTourDraft.draft
+    : currentCustomTourDraft;
 
   let patchArgs = null;
   let confirmText = '';
 
-  const destChipMatch = q.match(/^đi\s+(.+?)(?:\s+(\d+)\s*n\s*(\d+)\s*đ)?$/i);
+  const destChipMatch = q.match(/^(?:đi|đổi(?:\s+ý)?(?:\s+sang)?|chuyển(?:\s+sang)?)\s+(.+?)(?:\s+(\d+)\s*n\s*(\d+)\s*đ)?$/i);
+  const changeDestMatch = q.match(/(?:không\s+đi\s+.+?\s+nữa\s*(?:,?\s*mà\s*|\s+chuyển\s+sang\s+|\s+đổi\s+sang\s+)?(?:đi\s+)?|đổi\s+(?:ý|sang|qua)\s+(?:đi\s+)?)(.+)$/i);
   const pickupMatch = q.match(/^(?:đón tại|xuất phát từ)\s+(.+)$/i);
-  if (destChipMatch && destChipMatch[1]) {
-    const destName = destChipMatch[1].trim();
+  const budgetChipMatch = q.match(/^(?:ngân\s*sách|ngan\s*sach)\s+(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|k|nghìn|nghin)?(?:\s*\/\s*(?:khách|khach|người|nguoi))?$/i);
+  const hasStartNextMonth = /\b(?:dau thang sau|đầu tháng sau)\b/i.test(normQ);
+  const has15DaysLater = /\b(?:khoi hanh )?sau 15 ngay( nua)?\b/i.test(normQ);
+
+  if (changeDestMatch && changeDestMatch[1]) {
+    const subNorm = normalizeVi(changeDestMatch[1]);
+    const matchedTargets = DEST_MAP.filter((d) => d.regex.test(subNorm));
+    const chosen = matchedTargets.length > 0 ? matchedTargets[matchedTargets.length - 1] : null;
+    const daysM = changeDestMatch[1].match(/(\d+)\s*(?:ngày|ngay|n)\b/i);
+    const destName = chosen ? chosen.dest : changeDestMatch[1].replace(/\b\d+\s*(?:ngày|ngay|n\d*đ?|đêm).*$/i, '').trim();
+    if (destName) {
+      patchArgs = { destination: destName };
+      if (daysM && Number(daysM[1]) > 0) patchArgs.duration_days = Number(daysM[1]);
+      confirmText = patchArgs.duration_days
+        ? `TravelVN đã cập nhật lại điểm đến sang **${destName}** (${patchArgs.duration_days} ngày) rồi ạ.`
+        : `TravelVN đã cập nhật lại điểm đến sang **${destName}** rồi ạ.`;
+    }
+  } else if (destChipMatch && destChipMatch[1] && !/^(?:máy bay|xe|tàu)/i.test(destChipMatch[1].trim())) {
+    const subNorm = normalizeVi(destChipMatch[1]);
+    const destEntry = DEST_MAP.find((d) => d.regex.test(subNorm));
+    const destName = destEntry ? destEntry.dest : destChipMatch[1].trim();
     const daysNum = destChipMatch[2] ? Number(destChipMatch[2]) : undefined;
     patchArgs = { destination: destName };
     if (daysNum && daysNum > 0) patchArgs.duration_days = daysNum;
@@ -323,11 +347,11 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
       patchArgs = { departure_date: iso };
       confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${q}** rồi ạ.`;
     }
-  } else if (normQ === 'khoi hanh sau 15 ngay nua' || normQ === 'dau thang sau') {
+  } else if (has15DaysLater || hasStartNextMonth) {
     const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
     todayVN.setHours(0, 0, 0, 0);
     let targetDate;
-    if (normQ === 'khoi hanh sau 15 ngay nua') {
+    if (has15DaysLater) {
       targetDate = new Date(todayVN.getTime() + 15 * 86400000);
     } else {
       targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 1, 1);
@@ -339,16 +363,24 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     const iso = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
     const vnLabel = `${String(targetDate.getDate()).padStart(2, '0')}/${String(targetDate.getMonth() + 1).padStart(2, '0')}/${targetDate.getFullYear()}`;
     patchArgs = { departure_date: iso };
+    if (/may bay|máy bay/i.test(q)) {
+      patchArgs.transportMode = 'select';
+      patchArgs.transportCategory = 'plane';
+    }
     confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${vnLabel}** rồi ạ.`;
-  } else if (/^ngan sach\s+\d+(?:[.,]\d+)?\s*(trieu|tr)?(\s*\/\s*khach)?$/.test(normQ)) {
-    const bm = normQ.match(/^ngan sach\s+(\d+(?:[.,]\d+)?)/);
-    if (bm) {
-      const millions = parseFloat(bm[1].replace(',', '.'));
-      const vnd = Math.round(millions * 1000000);
-      if (vnd > 0) {
-        patchArgs = { budget_estimate: vnd };
-        confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
+  } else if (budgetChipMatch) {
+    const rawNum = parseFloat(budgetChipMatch[1].replace(',', '.'));
+    const unit = (budgetChipMatch[2] || '').toLowerCase();
+    const isK = unit === 'k' || unit === 'nghìn' || unit === 'nghin';
+    const vnd = Math.round(rawNum * (isK ? 1000 : 1000000));
+    if (vnd > 0) {
+      patchArgs = { budget_estimate: vnd };
+      if (vnd < 500000) {
+        patchArgs.feasibilityWarnings = [
+          `Ngân sách ${vnd.toLocaleString('vi-VN')} ₫/khách là quá thấp so với chi phí vận chuyển, ăn uống và lưu trú thực tế (thường từ 800.000 ₫/khách/ngày trở lên).`
+        ];
       }
+      confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
     }
   } else if (normQ === 'khach san 4 sao') {
     patchArgs = { hotelMode: 'select', hotelCategory: 'luxury' };
@@ -364,7 +396,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     const isOffTopicOrQuery = /(chinh sach|huy tour|hoan tien|thanh toan|don hang|booking|gia ve|giam gia|khuyen mai|mo ban|danh sach tour|co tour nao|tu van vien|nhan vien)/.test(normQ);
     const hasQuestionMark = q.includes('?');
     if (!isOffTopicOrQuery && !hasQuestionMark) {
-      if (!currentCustomTourDraft.destination) {
+      if (!prevDraft.destination) {
         const destEntry = DEST_MAP.find((d) => d.regex.test(normQ));
         const wordsCount = q.split(/\s+/).filter(Boolean).length;
         if (destEntry || wordsCount <= 5) {
@@ -378,7 +410,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
               : `TravelVN đã ghi nhận điểm đến **${destText}** rồi ạ.`;
           }
         }
-      } else if (!currentCustomTourDraft.pickup_location) {
+      } else if (!prevDraft.pickup_location) {
         const wordsCount = q.split(/\s+/).filter(Boolean).length;
         const looksLikeDateOrBudget = /^\d{1,2}[/-]\d{1,2}/.test(q) || /\d+\s*(trieu|tr|k|dong|vnd)\b/.test(normQ);
         if (wordsCount <= 6 && !looksLikeDateOrBudget) {
@@ -388,7 +420,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
             confirmText = `TravelVN đã ghi nhận điểm đón tại **${locClean}** rồi ạ.`;
           }
         }
-      } else if (!currentCustomTourDraft.departure_date) {
+      } else if (!prevDraft.departure_date) {
         const dmy = q.match(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?/);
         const ymd = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
         if (ymd) {
@@ -408,7 +440,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
           patchArgs = { departure_date: iso };
           confirmText = `TravelVN đã ghi nhận ngày khởi hành **${String(dy).padStart(2, '0')}/${String(mo).padStart(2, '0')}/${yr}**.`;
         }
-      } else if (!currentCustomTourDraft.budget_estimate) {
+      } else if (!prevDraft.budget_estimate) {
         const bm = normQ.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|m)(?:\s*(\d))?(?=\s|$|\/|k)/);
         const rawNum = normQ.match(/^(\d{6,9})(?:\s*(?:d|dong|vnd))?$/);
         if (bm) {
@@ -448,6 +480,11 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     };
   }
 
+  const extraWarnings = Array.isArray(draftResult.warnings) ? draftResult.warnings : [];
+  const warningBlock = extraWarnings.length > 0
+    ? `\n\n⚠️ **Lưu ý:** ${extraWarnings.join(' ')}`
+    : '';
+
   let followUp = '';
   if (missing.length > 0) {
     const nextField = missing[0];
@@ -464,7 +501,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     followUp = '\n\nToàn bộ thông tin cần thiết đã đầy đủ. Bạn bấm nút **Mở form Thiết kế Tour đã điền sẵn** bên dưới để xem và gửi yêu cầu nhé!';
   }
 
-  const replyText = `${confirmText}${followUp}`;
+  const replyText = `${confirmText}${warningBlock}${followUp}`;
   return {
     reply: replyText,
     suggestions: buildSuggestions(question, ['prepareCustomTourDraft'], false, draftResult, replyText),
@@ -618,21 +655,21 @@ function extractBudgetFromText(rawText = '') {
 }
 
 const DEST_MAP = [
-  { dest: 'Phú Quốc', regex: /(phu quoc|dao ngoc)/ },
-  { dest: 'Đà Lạt', regex: /(da lat|lam dong)/ },
-  { dest: 'Đà Nẵng', regex: /(da nang|ba na|hoi an)/ },
-  { dest: 'Hà Nội', regex: /(ha noi|trang an|tam chuc|ninh binh)/ },
-  { dest: 'Sapa', regex: /(sapa|fansipan)/ },
-  { dest: 'Hạ Long', regex: /(ha long|vinh ha long)/ },
-  { dest: 'Nha Trang', regex: /(nha trang|vinh hy)/ },
-  { dest: 'Tây Ninh', regex: /(tay ninh|nui ba den)/ },
-  { dest: 'Đồng Tháp', regex: /(dong thap|sa dec)/ },
-  { dest: 'Cần Thơ', regex: /(can tho|mien tay|ca mau|my tho)/ },
-  { dest: 'Phú Yên', regex: /(phu yen|xuyen viet|quy nhon)/ },
-  { dest: 'Vũng Tàu', regex: /(vung tau|ho tram)/ },
-  { dest: 'Đắk Lắk', regex: /(dak lak|pleiku|mang den|buon ma thuot)/ },
-  { dest: 'Phan Thiết', regex: /(phan thiet|binh thuan|phu quy|mui ne)/ },
-  { dest: 'Hà Giang', regex: /(ha giang|quan ba|nho que)/ }
+  { dest: 'Phú Quốc', regex: /(\bphu quoc\b|\bdao ngoc\b|\bpq\b)/ },
+  { dest: 'Đà Lạt', regex: /(\bda lat\b|\blam dong\b|\bdl\b)/ },
+  { dest: 'Đà Nẵng', regex: /(\bda nang\b|\bba na\b|\bhoi an\b|\bdn\b)/ },
+  { dest: 'Hà Nội', regex: /(\bha noi\b|\btrang an\b|\btam chuc\b|\bninh binh\b)/ },
+  { dest: 'Sapa', regex: /(\bsapa\b|\bfansipan\b)/ },
+  { dest: 'Hạ Long', regex: /(\bha long\b|\bvinh ha long\b)/ },
+  { dest: 'Nha Trang', regex: /(\bnha trang\b|\bvinh hy\b|\bnt\b)/ },
+  { dest: 'Tây Ninh', regex: /(\btay ninh\b|\bnui ba den\b)/ },
+  { dest: 'Đồng Tháp', regex: /(\bdong thap\b|\bsa dec\b)/ },
+  { dest: 'Cần Thơ', regex: /(\bcan tho\b|\bmien tay\b|\bca mau\b|\bmy tho\b)/ },
+  { dest: 'Phú Yên', regex: /(\bphu yen\b|\bxuyen viet\b|\bquy nhon\b)/ },
+  { dest: 'Vũng Tàu', regex: /(\bvung tau\b|\bho tram\b|\bvt\b)/ },
+  { dest: 'Đắk Lắk', regex: /(\bdak lak\b|\bpleiku\b|\bmang den\b|\bbuon ma thuot\b)/ },
+  { dest: 'Phan Thiết', regex: /(\bphan thiet\b|\bbinh thuan\b|\bphu quy\b|\bmui ne\b)/ },
+  { dest: 'Hà Giang', regex: /(\bha giang\b|\bquan ba\b|\bnho que\b)/ }
 ];
 
 function extractContextDestination(conversationHistory = []) {
@@ -669,8 +706,8 @@ function parseCustomerTourQuery(rawQuestion = '', normQ = '', conversationHistor
   }
 
   const isFar =
-    /(du lich xa|di xa|dai ngay|tuyen xa|xuyen viet)/.test(normQ) ||
-    /(du lịch xa|đi xa|dài ngày|tuyến xa|xuyên việt)/i.test(rawQuestion);
+    /(du lịch xa|đi xa|dài ngày|tuyến xa|xuyên việt)/i.test(rawQuestion) ||
+    /(du lich xa|dai ngay|tuyen xa|xuyen viet)/.test(normQ);
   if (isFar && !minDays) {
     minDays = 3;
   }
@@ -801,18 +838,30 @@ function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
     todayVN.setHours(0, 0, 0, 0);
     const dmyMatches = [...checkStr.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/g)];
     for (const m of dmyMatches) {
+      const idx = m.index ?? 0;
+      const beforeDate = checkStr.slice(Math.max(0, idx - 25), idx);
+      if (/(?:sinh ngay|ngay sinh|sinh|be sinh)\s*$/.test(beforeDate)) {
+        continue;
+      }
       const dd = Number(m[1]);
       const mm = Number(m[2]);
       const yyyy = Number(m[3]);
       if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
         const parsed = new Date(yyyy, mm - 1, dd);
+        if (parsed.getFullYear() !== yyyy || parsed.getMonth() !== mm - 1 || parsed.getDate() !== dd) {
+          issues.push(`Ngày ${m[0]} không tồn tại trên lịch. Quý khách vui lòng kiểm tra lại ngày tháng hợp lệ.`);
+          break;
+        }
         parsed.setHours(0, 0, 0, 0);
-        if (!Number.isNaN(parsed.getTime()) && parsed.getTime() < todayVN.getTime()) {
+        if (parsed.getTime() < todayVN.getTime()) {
           issues.push(`Ngày ${m[0]} đã ở trong quá khứ. TravelVN chỉ nhận đặt tour cho các ngày khởi hành sắp tới (tour riêng đặt trước tối thiểu 10 ngày, tour cố định trước ≥ 30 ngày).`);
           break;
         }
       }
     }
+  }
+  if (/\b\d+[.,]\d+\s*(nguoi|khach|ve|nguoi lon|tre em|em be)\b/.test(checkStr)) {
+    issues.push('Số lượng hành khách phải là số nguyên dương (không thể là số lẻ/thập phân).');
   }
   if (/(^|\s)-\d+\s*(nguoi|khach|ve|cho|nguoi lon|tre em|em be)/.test(checkStr) || /\b0\s*(nguoi|khach|ve|nguoi lon)\b/.test(normQ)) {
     issues.push('Số lượng hành khách không hợp lệ (không thể là số âm hoặc 0 người). Mỗi đơn đặt tour cần tối thiểu 1 hành khách người lớn.');
@@ -848,7 +897,7 @@ function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
   if (/\b(1\s*ngay|trong ngay)\b/.test(normQ) && /(tp\s*hcm|tphcm|sai gon|ho chi minh)/.test(normQ) && /(sapa|sa pa|ha noi|ha giang|ha long|ninh binh|hue|da nang|phu quoc|con dao)/.test(normQ)) {
     issues.push('Hành trình đi/về trong 1 ngày cho chặng quá xa (từ TP.HCM đến miền Bắc/miền Trung/đảo) là bất khả thi về thời gian di chuyển. Quý khách vui lòng chọn thời lượng từ 2–4 ngày trở lên.');
   }
-  if (/(xe khach|xe giuong nam|xe 45 cho|xe 29 cho|xe 16 cho|o to|duong bo)/.test(normQ) && /(phu quoc|con dao|phu quy|ly son)/.test(normQ)) {
+  if (/\b(xe khach|xe giuong nam|xe 45 cho|xe 29 cho|xe 16 cho|o to|duong bo)\b/.test(normQ) && /(phu quoc|con dao|phu quy|ly son)/.test(normQ)) {
     issues.push('Các tuyến biển đảo (như Phú Quốc, Côn Đảo, Phú Quý) cần di chuyển bằng máy bay hoặc tàu cao tốc/phà kết hợp xe trung chuyển, không thể đi thẳng hoàn toàn bằng xe khách đường bộ.');
   }
   const refundPctMatch = checkStr.match(/(?:hoan tien|hoan lai|hoan)\s*(\d+)\s*%/);
@@ -1148,7 +1197,30 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     /(huy tour|hoan tien|doi lich|chinh sach huy|huy don|hoan phi|mat phi|tra tien|huy ve|khong di duoc|doi ngay)/.test(normQ) ||
     (/(huy|hoan tien|hoan lai|mat coc|lay lai coc)/.test(normQ) && /(tour|ve|coc|dat|khoi hanh|tien|ngay|phan tram|bao nhieu)/.test(normQ));
   if (isCancelRefundQuery) {
-    const daysMatch = question.match(/(\d+)\s*(?:ngày|ngay)/i);
+    if (/(huy rieng|huy 1 nguoi|huy mot nguoi|giam so khach|tach don)/.test(normQ)) {
+      return {
+        reply:
+          '🔄 **Hỗ trợ hủy riêng / giảm số lượng khách trong đơn:**\n\n' +
+          'Hiện tại trên hệ thống tự động, chức năng hủy áp dụng cho toàn bộ đơn hàng. Trường hợp đoàn có thành viên bận đột xuất cần **tách hoặc hủy riêng 1 khách**, Quý khách vui lòng bấm nút **Liên hệ nhân viên** ngay trong khung chat để tư vấn viên hỗ trợ điều chỉnh đơn và tính phí hoàn theo đúng mốc ngày khởi hành nhé!',
+        suggestions: ['Liên hệ nhân viên', 'Chính sách hủy tour'],
+        toolsUsed: ['knowledge_base'],
+        mode: 'fallback_rag',
+        handoffSuggested: true
+      };
+    }
+    if (/(da qua ngay|qua gio khoi hanh|tre chuyen|bo lo)/.test(normQ)) {
+      return {
+        reply:
+          '🔄 **Quy định hủy tour khi đã quá ngày khởi hành:**\n\n' +
+          'Theo chính sách hiện hành của TravelVN, mọi yêu cầu hủy hoặc bỏ lỡ chuyến đi **dưới 3 ngày (< 72 giờ) hoặc sau khi đã quá ngày/giờ khởi hành** đều áp dụng mức **phí hủy 100% (không hoàn tiền)**. Trường hợp có lý do bất khả kháng đặc biệt, Quý khách có thể bấm **Liên hệ nhân viên** để được hỗ trợ kiểm tra.',
+        suggestions: ['Liên hệ nhân viên', 'Chính sách hủy tour'],
+        toolsUsed: ['knowledge_base'],
+        mode: 'fallback_rag',
+        handoffSuggested: true
+      };
+    }
+    const isTomorrow = /(ngay mai|mai la khoi hanh|mai di)/.test(normQ);
+    const daysMatch = isTomorrow ? ['1 ngày', '1'] : question.match(/(\d+)\s*(?:ngày|ngay)/i);
     if (daysMatch) {
       const days = parseInt(daysMatch[1], 10);
       let refundPercent = 0;
@@ -1205,16 +1277,69 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
   }
 
   // 4. Other Policies & FAQs (không bắt nhầm khi khách đang mô tả lịch trình/yêu cầu thiết kế tour cụ thể)
+  if (/(thai lan|nhat ban|han quoc|singapore|trung quoc|dai loan|chau au|campuchia|lao\b|malaysia|indonesia)/.test(normQ)) {
+    return {
+      reply:
+        '🌏 **Thông tin tuyến du lịch tại TravelVN:**\n\n' +
+        'Hiện tại, hệ thống TravelVN chuyên cung cấp các **tour du lịch nội địa Việt Nam** (Đà Lạt, Phú Quốc, Đà Nẵng, Nha Trang, Sapa, Hà Giang, Miền Tây...) và **chưa mở bán các tuyến du lịch nước ngoài**.\n\n' +
+        'Nếu Quý khách muốn tham khảo các tuyến biển đảo hoặc nghỉ dưỡng trong nước tương đương, hãy cho tôi biết ngân sách hoặc số ngày dự kiến nhé!',
+      suggestions: ['Xem tour nổi bật', 'Tour biển đảo', 'Thiết kế tour riêng'],
+      toolsUsed: ['knowledge_base'],
+      mode: 'fallback_rag',
+      handoffSuggested: false
+    };
+  }
+  if (/(dat coc|coc truoc|tra gop|tra sau|thanh toan mot phan)/.test(normQ)) {
+    return {
+      reply:
+        '💳 **Quy định thanh toán & đặt cọc tại TravelVN:**\n\n' +
+        'Đối với các tour cố định đặt trực tuyến trên website, hệ thống áp dụng **thanh toán 100% giá trị đơn hàng** qua **VietQR / SePay** (giữ chỗ 10 phút) hoặc tiền mặt tại quầy để chốt vé, khách sạn và xe ngay lập tức.\n\n' +
+        'Trường hợp Quý khách đặt **đoàn riêng / công ty số lượng lớn** cần thỏa thuận lịch thanh toán theo hợp đồng, vui lòng bấm **Liên hệ nhân viên** để được tư vấn trực tiếp.',
+      suggestions: ['Liên hệ nhân viên', 'Thanh toán VietQR', 'Thiết kế tour riêng'],
+      toolsUsed: ['knowledge_base'],
+      mode: 'fallback_rag',
+      handoffSuggested: true
+    };
+  }
+  if (/(chó|mèo|thú cưng|poodle|vật nuôi)/i.test(question) || /\b(thu cung|cho canh|poodle|vat nuoi)\b/.test(normQ)) {
+    return {
+      reply:
+        '🐾 **Quy định mang theo thú cưng khi đi tour:**\n\n' +
+        'Đối với các tour ghép đoàn cố định, để đảm bảo vệ sinh và sự thoải mái chung trên xe khách và tại khách sạn đối tác, hệ thống **chưa hỗ trợ mang theo thú cưng**.\n\n' +
+        'Nếu gia đình muốn đi riêng và có nhu cầu mang thú cưng, Quý khách có thể bấm **Liên hệ nhân viên** hoặc tạo yêu cầu **Thiết kế Tour riêng** để được tư vấn phương án xe và lưu trú phù hợp.',
+      suggestions: ['Thiết kế tour riêng', 'Liên hệ nhân viên'],
+      toolsUsed: ['knowledge_base'],
+      mode: 'fallback_rag',
+      handoffSuggested: true
+    };
+  }
+  if (/(an chay|xe lan|khuyet tat|dau khop|di lai kho)/.test(normQ)) {
+    return {
+      reply:
+        '🤝 **Hỗ trợ nhu cầu đặc biệt (ăn chay, người lớn tuổi, xe lăn):**\n\n' +
+        'TravelVN luôn sẵn sàng hỗ trợ **bố trí suất ăn chay** và tư vấn các lịch trình nhẹ nhàng, ít di chuyển bậc thang cho người lớn tuổi hoặc khách đi xe lăn.\n\n' +
+        'Để đội ngũ điều hành chuẩn bị chu đáo nhất theo tình trạng thực tế của đoàn, Quý khách vui lòng bấm **Liên hệ nhân viên** hoặc sử dụng **Thiết kế Tour riêng** để ghi chú yêu cầu chi tiết nhé!',
+      suggestions: ['Liên hệ nhân viên', 'Thiết kế tour riêng', 'Xem tour nghỉ dưỡng'],
+      toolsUsed: ['knowledge_base'],
+      mode: 'fallback_rag',
+      handoffSuggested: true
+    };
+  }
+
   const looksLikeTripDescription =
     /\b\d+\s*(n\d*d|ngay|dem)\b/i.test(normQ) ||
     /(ngan sach|resort|\d+\s*sao|\d+\s*(tr|trieu|k|nghin|ngan)\b)/i.test(normQ);
   const isDocumentLuggageQuery = /(giay to|cccd|cmnd|ho chieu|passport|giay khai sinh|hanh ly|mang gi|chuan bi gi|mang giay|giay gi)/.test(normQ);
+  const isSingleRoomQuery = /(phong don|o rieng 1 phong|o mot phong|1 minh.*phong|mot minh.*phong|phu thu phong)/.test(normQ);
+  const ageNumMatch = normQ.match(/(\d+)\s*tuoi\b/);
+  const isElderlyAge = ageNumMatch && Number(ageNumMatch[1]) >= 18;
   const isChildPriceQuery =
-    !looksLikeTripDescription &&
-    !isDocumentLuggageQuery &&
-    /(tre em|em be|\bbe\b|\btuoi\b|do tuoi|bao nhieu tuoi|phu thu|phong don|gia ve tre em|ve tre em|lop \d+|\d+\s*thang|tinh ve|tinh gia)/.test(normQ);
+    isSingleRoomQuery ||
+    (!looksLikeTripDescription &&
+      !isDocumentLuggageQuery &&
+      !isElderlyAge &&
+      /(tre em|em be|\bbe\b|\btuoi\b|do tuoi|bao nhieu tuoi|gia ve tre em|ve tre em|lop \d+|\d+\s*thang|tinh ve|tinh gia)/.test(normQ));
   const isPromoPolicyQuery =
-    !looksLikeTripDescription &&
     /(giam gia|uu dai|khuyen mai|dat som|dat truoc\s*\d+|moc 30|30 37|hon 1 thang)/.test(normQ) &&
     !/(tour nao|danh sach|tim tour|goi y tour)/.test(normQ);
   const isPickupQuery =
@@ -1366,6 +1491,29 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     parsed.duration.minDays ||
     parsed.region;
 
+  if (parsed.isSlotsOrDeps && parsed.matchedDest) {
+    const depRes = await executeErpTool(pool, 'getTourDeparturesAndSlots', {
+      destination: parsed.matchedDest.dest
+    });
+    if (depRes && depRes.count > 0) {
+      const openDeps = depRes.departures.filter((d) => d.status === 'Open' && d.available_slots > 0).slice(0, 5);
+      if (openDeps.length > 0) {
+        const depLines = openDeps.map((d, idx) =>
+          `${idx + 1}. **${d.tour_name || parsed.matchedDest.dest}**\n` +
+          `   • 📅 Khởi hành: **${d.departure_date}** → Về: ${d.return_date}\n` +
+          `   • 🟢 Còn **${d.available_slots}/${d.max_slots} chỗ trống** | 💰 **${Math.round(Number(d.price_vnd || 0)).toLocaleString('vi-VN')} ₫**/khách`
+        ).join('\n');
+        return {
+          reply: `🗓️ **LỊCH KHỞI HÀNH & CHỖ TRỐNG TOUR ${parsed.matchedDest.dest.toUpperCase()}:**\n\n${depLines}\n\n💡 *Quý khách có thể chọn đợt khởi hành phù hợp để đặt chỗ ngay nhé!*`,
+          suggestions: [`Giá tour ${parsed.matchedDest.dest}`, 'Chính sách hủy tour', 'Liên hệ nhân viên'],
+          toolsUsed: ['getTourDeparturesAndSlots'],
+          mode: 'fallback_db',
+          handoffSuggested: false
+        };
+      }
+    }
+  }
+
   if (hasSpecificConstraints) {
     const tourRes = await executeErpTool(pool, 'searchTours', {
       destination: parsed.matchedDest?.dest,
@@ -1396,8 +1544,12 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         title = `💰 **CÁC TOUR DU LỊCH GIÁ TIẾT KIỆM NHẤT HIỆN CÓ TẠI TRAVELVN:**`;
       }
 
+      const shortNoticeBanner = /(tuan sau|tuan nay|cuoi tuan nay)/.test(normQ)
+        ? '⏳ *Lưu ý: Các tour cố định yêu cầu đặt trước tối thiểu 30 ngày (T-30). Nếu Quý khách cần đi gấp trong tuần sau/cuối tuần này (từ ≥ 10 ngày), vui lòng chọn **[Thiết kế Tour riêng](/build-tour)** hoặc bấm **Liên hệ nhân viên**.*\n\n'
+        : '';
+
       return {
-        reply: `${title}\n\n${formatTourList(tourRes.tours)}\n✨ **Giá đã bao gồm:** Xe du lịch đưa đón, khách sạn tiện nghi, các bữa ăn theo tour và bảo hiểm du lịch.\n👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi 75%; từ 12 tuổi tính 100% giá người lớn.\n\n💡 *Quý khách có thể bấm trực tiếp vào tên tour để xem chi tiết lịch trình và đặt chỗ trực tuyến ngay!*`,
+        reply: `${title}\n\n${shortNoticeBanner}${formatTourList(tourRes.tours)}\n✨ **Giá đã bao gồm:** Xe du lịch đưa đón, khách sạn tiện nghi, các bữa ăn theo tour và bảo hiểm du lịch.\n👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi 75%; từ 12 tuổi tính 100% giá người lớn.\n\n💡 *Quý khách có thể bấm trực tiếp vào tên tour để xem chi tiết lịch trình và đặt chỗ trực tuyến ngay!*`,
         suggestions: [
           parsed.matchedDest ? `Lịch khởi hành tour ${parsed.matchedDest.dest}` : 'Lịch khởi hành sắp tới',
           'Chính sách giá vé trẻ em',
@@ -1550,8 +1702,12 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         ? `💰 **BẢNG GIÁ TOUR DU LỊCH ${parsed.matchedDest.dest.toUpperCase()} TẠI TRAVELVN:**`
         : `🏝️ **DANH SÁCH TOUR DU LỊCH ${parsed.matchedDest.dest.toUpperCase()} ĐANG MỞ BÁN:**`;
 
+      const shortNoticeBanner = /(tuan sau|tuan nay|cuoi tuan nay)/.test(normQ)
+        ? '⏳ *Lưu ý: Các tour cố định yêu cầu đặt trước tối thiểu 30 ngày (T-30). Nếu Quý khách cần đi gấp trong tuần sau/cuối tuần này (từ ≥ 10 ngày), vui lòng chọn **[Thiết kế Tour riêng](/build-tour)** hoặc bấm **Liên hệ nhân viên**.*\n\n'
+        : '';
+
       return {
-        reply: `${title}\n\n${formatTourList(tourRes.tours)}\n✨ **Giá đã bao gồm:** Xe du lịch đưa đón, khách sạn tiện nghi, các bữa ăn theo tour và bảo hiểm du lịch.\n👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi 75%; từ 12 tuổi tính 100% giá người lớn.\n\n💡 *Quý khách có thể bấm trực tiếp vào tên tour để xem chi tiết lịch trình và đặt chỗ trực tuyến ngay!*`,
+        reply: `${title}\n\n${shortNoticeBanner}${formatTourList(tourRes.tours)}\n✨ **Giá đã bao gồm:** Xe du lịch đưa đón, khách sạn tiện nghi, các bữa ăn theo tour và bảo hiểm du lịch.\n👶 **Chính sách giá theo độ tuổi:** Dưới 2 tuổi miễn phí; 2 - 4 tuổi 50%; 5 - 11 tuổi 75%; từ 12 tuổi tính 100% giá người lớn.\n\n💡 *Quý khách có thể bấm trực tiếp vào tên tour để xem chi tiết lịch trình và đặt chỗ trực tuyến ngay!*`,
         suggestions: [`Lịch khởi hành tour ${parsed.matchedDest.dest}`, 'Chính sách giá vé trẻ em', 'Chính sách hủy tour', 'Liên hệ nhân viên'],
         toolsUsed: ['searchTours'],
         mode: 'fallback_db',
