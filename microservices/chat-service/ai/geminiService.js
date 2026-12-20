@@ -18,8 +18,7 @@ const envModel = (process.env.GEMINI_MODEL || '').trim();
 const isDeprecatedEnvModel = /^gemini-(1\.5|2\.0)-/i.test(envModel);
 const CANDIDATE_MODELS = [
   !isDeprecatedEnvModel ? envModel : null,
-  'gemini-3.5-flash-lite',
-  'gemini-2.5-flash'
+  'gemini-3.5-flash-lite'
 ].filter(Boolean);
 const DEFAULT_MODEL = CANDIDATE_MODELS[0] || 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT_MS = 25000;
@@ -94,9 +93,10 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Trò chuyện bằng tiếng Việt thân thiện, tự nhiên như một nhân viên tư vấn du lịch thực thụ; trả lời thẳng vào đúng câu hỏi và nhu cầu của khách (ví dụ khách đi thư giãn, đi cặp đôi, đi gia đình 3 người...) thay vì liệt kê máy móc toàn bộ danh sách tour.
    - Khi gợi ý tour, ưu tiên chọn lọc 2–4 tour phù hợp nhất với ngữ cảnh câu hỏi (trừ khi khách yêu cầu xem tất cả).
    - Dùng Markdown thật gọn gàng, dễ đọc (KHÔNG dùng *in nghiêng* cho nhãn tiêu đề):
-     * Khi liệt kê tour, mỗi tour trình bày gọn tối đa 3 dòng theo mẫu:
+     * Khi liệt kê nhiều tour hoặc khi khách hỏi "tour [địa điểm] có các lịch trình nào", BẮT BUỘC trình bày ĐỒNG NHẤT tất cả các tour theo cùng 1 mẫu gọn (tối đa 4 dòng/tour, KHÔNG bung "Ngày 1, Ngày 2..." cho 1 tour rồi bỏ trống các tour khác; chỉ bung chi tiết từng ngày khi khách hỏi cụ thể 1 tour duy nhất):
        1. [Tên tour](/tour/{tour_id})
        • **Giá:** ... ₫/khách | **Thời lượng:** ...
+       • **Lịch khởi hành:** (nêu đợt gần nhất đang mở bán >= T-30 nếu có, hoặc ghi rõ "Đang cập nhật đợt mới")
        • **Điểm nhấn:** 1 câu ngắn gọn súc tích (không viết dài dòng).
      * Luôn đóng mở cặp **in đậm** đầy đủ và tuyệt đối KHÔNG dùng ký hiệu LaTeX (như $\\rightarrow$), hãy dùng ký tự mũi tên → thông thường.
    - Khi dẫn link tour, BẮT BUỘC dùng định dạng chuẩn: [Tên tour](/tour/{tour_id}) để khách bấm mở trực tiếp trên hệ thống.`;
@@ -1738,7 +1738,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         const depLines = openDeps.map((d, idx) =>
           `${idx + 1}. **${d.tour_name || parsed.matchedDest.dest}**\n` +
           `   • 📅 Khởi hành: **${d.departure_date}** → Về: ${d.return_date}\n` +
-          `   • 🟢 Còn **${d.available_slots}/${d.max_slots} chỗ trống** | 💰 **${Math.round(Number(d.price_vnd || 0)).toLocaleString('vi-VN')} ₫**/khách`
+          `   • 🟢 Còn **${d.available_slots}/${d.max_slots} chỗ trống** | 💰 **${Math.round(Number(d.base_price_vnd ?? d.price_vnd ?? 0)).toLocaleString('vi-VN')} ₫**/khách`
         ).join('\n');
         return {
           reply: `🗓️ **LỊCH KHỞI HÀNH & CHỖ TRỐNG TOUR ${parsed.matchedDest.dest.toUpperCase()}:**\n\n${depLines}\n\n💡 *Quý khách có thể chọn đợt khởi hành phù hợp để đặt chỗ ngay nhé!*`,
