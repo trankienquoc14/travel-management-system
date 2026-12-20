@@ -337,18 +337,18 @@ async function searchTours(pool, args = {}) {
       (
         SELECT d.departure_date
         FROM departures d
-        WHERE d.tour_id = t.tour_id AND d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0
+        WHERE d.tour_id = t.tour_id AND d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0
         ORDER BY d.departure_date ASC
         LIMIT 1
       ) AS next_departure_date,
       (
         SELECT d.available_slots
         FROM departures d
-        WHERE d.tour_id = t.tour_id AND d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0
+        WHERE d.tour_id = t.tour_id AND d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0
         ORDER BY d.departure_date ASC
         LIMIT 1
       ) AS next_departure_slots,
-      COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
+      COALESCE(SUM(CASE WHEN d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
       CASE WHEN EXISTS (
         SELECT 1 FROM departures dp
         WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
@@ -399,18 +399,18 @@ async function searchTours(pool, args = {}) {
           (
             SELECT d.departure_date
             FROM departures d
-            WHERE d.tour_id = t.tour_id AND d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0
+            WHERE d.tour_id = t.tour_id AND d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0
             ORDER BY d.departure_date ASC
             LIMIT 1
           ) AS next_departure_date,
           (
             SELECT d.available_slots
             FROM departures d
-            WHERE d.tour_id = t.tour_id AND d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0
+            WHERE d.tour_id = t.tour_id AND d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0
             ORDER BY d.departure_date ASC
             LIMIT 1
           ) AS next_departure_slots,
-          COALESCE(SUM(CASE WHEN d.departure_date >= CURDATE() AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
+          COALESCE(SUM(CASE WHEN d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND d.status = 'Open' AND d.available_slots > 0 THEN d.available_slots ELSE 0 END), 0) AS total_available_slots,
       CASE WHEN EXISTS (
         SELECT 1 FROM departures dp
         WHERE dp.tour_id = t.tour_id AND dp.status = 'Open' AND dp.available_slots > 0
@@ -517,10 +517,20 @@ async function getTourDetailsAndItinerary(pool, args = {}) {
   const [departures] = await pool.query(
     `SELECT departure_id, departure_date, return_date, available_slots, max_slots, status
      FROM departures
-     WHERE tour_id = ? AND departure_date >= CURDATE()
+     WHERE tour_id = ? AND departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
      ORDER BY departure_date ASC LIMIT 6`,
     [tour.tour_id]
   );
+
+  const mappedDeps = departures.map((d) => ({
+    departure_id: d.departure_id,
+    departure_date: formatDateVi(d.departure_date),
+    return_date: formatDateVi(d.return_date),
+    available_slots: Number(d.available_slots || 0),
+    max_slots: Number(d.max_slots || 0),
+    status: d.status
+  }));
+  const openDepsOnly = mappedDeps.filter((d) => d.status === 'Open' && d.available_slots > 0);
 
   return {
     found: true,
@@ -538,20 +548,13 @@ async function getTourDetailsAndItinerary(pool, args = {}) {
       title: it.title,
       description: it.description
     })),
-    upcoming_departures: departures.map((d) => ({
-      departure_id: d.departure_id,
-      departure_date: formatDateVi(d.departure_date),
-      return_date: formatDateVi(d.return_date),
-      available_slots: Number(d.available_slots || 0),
-      max_slots: Number(d.max_slots || 0),
-      status: d.status
-    }))
+    upcoming_departures: openDepsOnly.length > 0 ? openDepsOnly : mappedDeps
   };
 }
 
 async function getTourDeparturesAndSlots(pool, args = {}) {
   const { tourId, destination } = args;
-  const where = [`t.status = 'Active'`, `d.departure_date >= CURDATE()`];
+  const where = [`t.status = 'Active'`, `d.departure_date >= DATE_ADD(CURDATE(), INTERVAL 30 DAY)`];
   const params = [];
 
   if (tourId) {
