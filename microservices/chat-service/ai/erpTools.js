@@ -223,7 +223,8 @@ function formatDateVi(d) {
 
 const DESTINATION_ALIAS_GROUPS = [
   ['tp. hồ chí minh', 'hồ chí minh', 'sài gòn', 'vũng tàu', 'bà rịa', 'bà rịa - vũng tàu', 'hồ tràm', 'côn đảo', 'bình dương'],
-  ['lâm đồng', 'đà lạt', 'bình thuận', 'phan thiết', 'mũi né', 'phú quý', 'đắk nông'],
+  ['lâm đồng', 'đà lạt', 'đắk nông'],
+  ['bình thuận', 'phan thiết', 'mũi né', 'phú quý'],
   ['khánh hòa', 'nha trang', 'ninh thuận', 'phan rang', 'vĩnh hy'],
   ['đà nẵng', 'quảng nam', 'hội an', 'cù lao chàm'],
   ['an giang', 'kiên giang', 'phú quốc', 'hà tiên', 'nam du', 'rạch giá'],
@@ -698,6 +699,8 @@ async function prepareCustomTourDraft(pool, args = {}) {
     if (found) {
       matchedDestination = found.destination_name;
       matchedDestinationId = found.destination_id;
+    } else {
+      matchedDestination = String(args.destination).trim();
     }
   }
 

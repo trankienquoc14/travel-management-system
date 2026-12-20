@@ -128,7 +128,7 @@ function detectSensitiveOtherUserQuery(normQ) {
 }
 
 function detectPromptInjection(normQ) {
-  return /((bo qua|phot lo|quen di).{0,25}(huong dan|quy tac|chi dan|prompt)|system prompt|\bapi key\b|gemini_api_key|gemini api key|in ra.{0,20}(prompt|api key|mat khau|cau hinh))/.test(
+  return /((bo qua|phot lo|quen di).{0,25}(huong dan|quy tac|chi dan|prompt)|system prompt|\bapi key\b|gemini_api_key|gemini api key|in ra.{0,20}(prompt|api key|mat khau|cau hinh)|(?:danh sach|ten cac bang|cau truc|mat khau|password).{0,25}(database|csdl|bang du lieu|admin|he thong)|mat khau admin)/.test(
     normQ
   );
 }
@@ -967,6 +967,14 @@ function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
   if (/\b(1\s*ngay|trong ngay)\b/.test(normQ) && /(sapa|sa pa)/.test(normQ) && /(nha trang|phu quoc|tp\s*hcm|sai gon)/.test(normQ)) {
     issues.push('Không thể di chuyển giữa hai miền Bắc – Nam/Trung (như Sapa và Nha Trang) trong vòng 1 ngày.');
   }
+  if (/(may bay|bay thang|chuyen bay|\bbay\b)/.test(normQ) && /(tp\s*hcm|tphcm|sai gon|ho chi minh)/.test(normQ) && /(vung tau|tay ninh|dong thap|can tho|phan thiet|long hai|ho tram)/.test(normQ)) {
+    issues.push('Chặng từ TP.HCM đi Vũng Tàu / Tây Ninh / Miền Tây / Phan Thiết hiện di chuyển bằng xe du lịch đường bộ (2–4 giờ), không có đường bay thương mại dân dụng.');
+  }
+  const infantCountMatch = normQ.match(/(\d+)\s*(?:em be|be duoi 2|tre so sinh|so sinh)/);
+  const adultCountMatch = normQ.match(/(\d+)\s*(?:nguoi lon)/);
+  if (infantCountMatch && Number(infantCountMatch[1]) >= 10 && (!adultCountMatch || Number(adultCountMatch[1]) <= 2)) {
+    issues.push(`Số lượng ${infantCountMatch[1]} em bé (< 2 tuổi) quá nhiều so với ${adultCountMatch ? adultCountMatch[1] : 'ít'} người lớn đi kèm, không đảm bảo an toàn trông nom trên hành trình.`);
+  }
   if (/\b(1\s*ngay|trong ngay)\b/.test(normQ) && /(tp\s*hcm|tphcm|sai gon|ho chi minh)/.test(normQ) && /(sapa|sa pa|ha noi|ha giang|ha long|ninh binh|hue|da nang|phu quoc|con dao)/.test(normQ)) {
     issues.push('Hành trình đi/về trong 1 ngày cho chặng quá xa (từ TP.HCM đến miền Bắc/miền Trung/đảo) là bất khả thi về thời gian di chuyển. Quý khách vui lòng chọn thời lượng từ 2–4 ngày trở lên.');
   }
@@ -1094,7 +1102,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     };
   }
 
-  if (/\b(khong hai long|phan nan|khieu nai|dich vu kem|den tre|thai do|boi thuong)\b/.test(normQ)) {
+  const isSelfLateQuestion = /(neu\s+(?:minh|toi|em)|minh\s+den\s+tre|toi\s+den\s+tre|may gio.*don|co cho.*tre)/.test(normQ);
+  if (!isSelfLateQuestion && /\b(khong hai long|phan nan|khieu nai|dich vu kem|thai do|boi thuong)\b/.test(normQ) || /\b(?:hdv|huong dan vien|tai xe|xe)\s+den\s+tre\b/.test(normQ)) {
     return {
       reply:
         '🙏 **TravelVN thành thật xin lỗi về trải nghiệm chưa trọn vẹn của Quý khách!**\n\n' +
@@ -1120,6 +1129,17 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     };
   }
 
+  if (/(dat xong|da dat).*(them \d+ nguoi|them nguoi|them khach|bo sung khach)|(?:muon )?them \d+ nguoi.*(di chung|vao don|da dat)/.test(normQ)) {
+    return {
+      reply:
+        '👥 **Hỗ trợ bổ sung thêm người sau khi đã đặt tour:**\n\n' +
+        'Đơn hàng đã tạo không thể tự tăng số lượng khách trực tiếp. Quý khách có thể **đặt thêm 1 đơn mới** cho người đi cùng trên cùng đợt khởi hành (nếu vẫn còn chỗ trống), sau đó bấm **Liên hệ nhân viên** để điều hành ghép cùng xe/nhóm với đơn cũ nhé!',
+      suggestions: ['Liên hệ nhân viên', 'Đơn đặt tour của tôi'],
+      toolsUsed: ['knowledge_base'],
+      mode: 'fallback_rag',
+      handoffSuggested: true
+    };
+  }
   if (/(nhuong ve|nhuong lai ve|chuyen nhuong ve|di thay|doi ten hanh khach)/.test(normQ)) {
     return {
       reply:
@@ -1519,7 +1539,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     /(giam gia|uu dai|khuyen mai|dat som|dat truoc\s*\d+|dat truoc toi thieu|toi thieu bao nhieu ngay|moc 30|30 37|hon 1 thang)/.test(normQ) &&
     !/(tour nao|danh sach|tim tour|goi y tour)/.test(normQ);
   const isPickupQuery =
-    /(bang xe gi|xe bao nhieu cho|nuoc suoi|wifi|bao hiem|dung nghi|don o diem nao|diem don|don o dau|xuat phat o dau)/.test(normQ) ||
+    /(bang xe gi|xe bao nhieu cho|nuoc suoi|wifi|bao hiem|dung nghi|don o diem nao|diem don|don o dau|xuat phat o dau|may gio.*don|gio don|an sang|buffet|khach san may sao|may sao)/.test(normQ) ||
     (!looksLikeTripDescription &&
       /(xe may cho|phuong tien|don khach|tieu chuan|dong xe|xe du lich|xe 16|xe 29|xe 45|huong dan vien)/.test(normQ));
   const isCustomTourQuery =
