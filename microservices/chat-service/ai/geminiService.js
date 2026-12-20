@@ -260,7 +260,7 @@ function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHisto
     ];
     for (let i = userTexts.length - 1; i >= 0; i--) {
       const txt = userTexts[i].trim();
-      const match = txt.match(/(?:đón tại|xuất phát từ|khởi hành từ|điểm đón(?:\s*là|\s*ở)?|đón ở|từ)\s*[:\-]?\s*([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|đi|vào|ngày|lúc|\.|!|\?|$))/i);
+      const match = txt.match(/(?:đón tại|xuất phát từ|khởi hành từ|điểm đón(?:\s*là|\s*ở)?|đón ở|từ)\s*[:\-]?\s*([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|đi|vào|ngày|lúc|\.(?:\s|$)|!|\?|$))/i);
       if (match && match[1]) {
         nextArgs.pickup_location = match[1].trim();
         break;
@@ -773,9 +773,9 @@ function parseCustomerTourQuery(rawQuestion = '', normQ = '', conversationHistor
     matchedDest = extractContextDestination(conversationHistory);
   }
 
-  const isSlotsOrDeps = /(lich|khoi hanh|ngay di|ngay ve|cho trong|con cho|so cho)/.test(normQ);
-  const isPrice = /(gia|bao nhieu|chi phi|gia ve|bang gia)/.test(normQ);
   const isItinerary = /(lich trinh|di dau|chuong trinh|chi tiet)/.test(normQ);
+  const isSlotsOrDeps = !isItinerary && /(lich|khoi hanh|ngay di|ngay ve|cho trong|con cho|so cho)/.test(normQ);
+  const isPrice = /(gia|bao nhieu|chi phi|gia ve|bang gia)/.test(normQ);
 
   const isGeneralTourQuery =
     /(danh sach tour|tour dang mo|cac tour hien co|co nhung tour nao|tour nao dang mo|tat ca tour|tour hot|tour noi bat|cac tour du lich)/.test(
@@ -1028,7 +1028,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
   }
 
   // 0. Nếu fallback rơi vào ý định thiết kế tour riêng -> mở luồng thu thập bản nháp thay vì trả văn bản tĩnh cũ
-  if (/(thiet ke tour|tour rieng|tao tour rieng|len lich trinh rieng)/.test(normQ)) {
+  const isPolicyAboutCustomTour = /(chinh sach|huy|hoan tien|doi lich|thanh toan|vietqr|mat phi|bao nhieu %|dat coc|giay to|hoa don|vat)/.test(normQ);
+  if (!isPolicyAboutCustomTour && /(thiet ke tour|tour rieng|tao tour rieng|len lich trinh rieng)/.test(normQ)) {
     const destMatch = DEST_MAP.find((d) => d.regex.test(normQ));
     const draftResult = await prepareCustomTourDraft(pool, destMatch ? { destination: destMatch.dest } : {});
     const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
