@@ -575,21 +575,33 @@ async function getTourDeparturesAndSlots(pool, args = {}) {
     params
   );
 
+  const mapped = rows.map((d) => ({
+    departure_id: d.departure_id,
+    tour_id: d.tour_id,
+    tour_name: d.tour_name,
+    destination: d.destination,
+    base_price_vnd: Number(d.base_price || 0),
+    departure_date: formatDateVi(d.departure_date),
+    return_date: formatDateVi(d.return_date),
+    available_slots: Number(d.available_slots || 0),
+    max_slots: Number(d.max_slots || 0),
+    status: d.status,
+    detail_path: `/tour/${d.tour_id}`
+  }));
+
+  // Chỉ trả về các đợt đang mở bán và còn chỗ nếu có; tránh làm rối khách bằng các đợt đã đóng/hết chỗ
+  const openOnly = mapped.filter((d) => d.status === 'Open' && d.available_slots > 0);
+  if (openOnly.length > 0) {
+    return {
+      count: openOnly.length,
+      departures: openOnly
+    };
+  }
+
   return {
-    count: rows.length,
-    departures: rows.map((d) => ({
-      departure_id: d.departure_id,
-      tour_id: d.tour_id,
-      tour_name: d.tour_name,
-      destination: d.destination,
-      base_price_vnd: Number(d.base_price || 0),
-      departure_date: formatDateVi(d.departure_date),
-      return_date: formatDateVi(d.return_date),
-      available_slots: Number(d.available_slots || 0),
-      max_slots: Number(d.max_slots || 0),
-      status: d.status,
-      detail_path: `/tour/${d.tour_id}`
-    }))
+    count: mapped.length,
+    allClosedOrFull: mapped.length > 0,
+    departures: mapped
   };
 }
 
