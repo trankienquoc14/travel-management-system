@@ -692,6 +692,16 @@ function extractContextDestination(conversationHistory = []) {
   if (!Array.isArray(conversationHistory) || conversationHistory.length === 0) return null;
   for (let i = conversationHistory.length - 1; i >= 0; i--) {
     const item = conversationHistory[i];
+    const isUser = item && (item.sender === 'user' || item.role === 'user');
+    if (!isUser) continue;
+    const text = item.text || item.message || item.content || '';
+    if (!text) continue;
+    const norm = normalizeVi(text);
+    const found = DEST_MAP.find((d) => d.regex.test(norm));
+    if (found) return found;
+  }
+  for (let i = conversationHistory.length - 1; i >= 0; i--) {
+    const item = conversationHistory[i];
     const text = item.text || item.message || item.content || (typeof item === 'string' ? item : '');
     if (!text) continue;
     const norm = normalizeVi(text);
@@ -1370,7 +1380,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
     const daysMatch = isTomorrow ? ['1 ngày', '1'] : question.match(/(\d+)\s*(?:ngày|ngay|days?)/i);
     if (daysMatch) {
       const days = parseInt(daysMatch[1], 10);
-      const isRescheduleOnly = /(doi lich|doi ngay|doi sang|chuyen lich)/.test(normQ) && !/(huy tour|huy don|huy ve|\bhuy\b)/.test(normQ);
+      const normNoNegCancel = normQ.replace(/\bkhong\s+(?:muon\s+)?huy\b/g, '');
+      const isRescheduleOnly = /(doi lich|doi ngay|doi sang|chuyen lich)/.test(normQ) && !/(huy tour|huy don|huy ve|\bhuy\b)/.test(normNoNegCancel);
       let refundPercent = 0;
       let rescheduleFee = 100;
       let bracketDesc = '';

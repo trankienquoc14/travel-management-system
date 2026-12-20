@@ -686,10 +686,15 @@ async function prepareCustomTourDraft(pool, args = {}) {
     const [destRows] = await pool.query(`SELECT destination_id, destination_name FROM destinations`);
     const expanded = expandDestinationKeywords(args.destination).map(norm);
     const rawNorm = norm(args.destination);
-    const found = (destRows || []).find((d) => {
-      const dn = norm(d.destination_name);
-      return dn === rawNorm || expanded.some((k) => dn.includes(k) || k.includes(dn));
-    });
+    const found =
+      (destRows || []).find((d) => {
+        const dn = norm(d.destination_name);
+        return dn === rawNorm || (rawNorm.length >= 3 && (dn.includes(rawNorm) || (dn.length >= 3 && rawNorm.includes(dn))));
+      }) ||
+      (destRows || []).find((d) => {
+        const dn = norm(d.destination_name);
+        return expanded.some((k) => dn.includes(k) || k.includes(dn));
+      });
     if (found) {
       matchedDestination = found.destination_name;
       matchedDestinationId = found.destination_id;
