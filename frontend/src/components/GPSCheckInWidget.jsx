@@ -526,8 +526,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       noFaceCountRef.current = 0;
       const ear = typeof fastDet.ear === 'number' ? fastDet.ear : 0.3;
       const baseline = maxEarRef.current;
-      const isBlinkFrame = ear < 0.18 || (baseline >= 0.19 && ear <= baseline * 0.76);
-      const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.86 : ear >= 0.21;
+      const isBlinkFrame = ear < 0.185 || (baseline >= 0.19 && ear <= baseline * 0.80);
+      const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.88 : ear >= 0.21;
       if (isBlinkFrame) {
         if (!eyeClosedSeenRef.current) {
           eyeClosedSeenRef.current = true;
@@ -554,7 +554,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         // Rơi xuống chạy full detectFaceInCanvas ngay bên dưới để chốt xác thực danh tính
       } else {
         if (ear >= 0.18) {
-          maxEarRef.current = baseline > 0 ? Math.max(baseline * 0.85 + ear * 0.15, ear) : ear;
+          maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
         }
         return;
       }
@@ -621,8 +621,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
     const baseline = maxEarRef.current;
-    const isBlinkFrame = ear < 0.18 || (baseline >= 0.19 && ear <= baseline * 0.76);
-    const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.86 : ear >= 0.21;
+    const isBlinkFrame = ear < 0.185 || (baseline >= 0.19 && ear <= baseline * 0.80);
+    const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.88 : ear >= 0.21;
     if (isBlinkFrame) {
       if (!eyeClosedSeenRef.current) {
         eyeClosedSeenRef.current = true;
@@ -639,7 +639,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         eyeClosedSeenRef.current = false;
       }
     } else if (ear >= 0.18) {
-      maxEarRef.current = baseline > 0 ? Math.max(baseline * 0.85 + ear * 0.15, ear) : ear;
+      maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
     }
 
     if (blinkVerifiedRef.current && blinkVerifiedAtRef.current && Date.now() - blinkVerifiedAtRef.current > 2500) {
