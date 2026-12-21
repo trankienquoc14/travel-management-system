@@ -171,7 +171,7 @@ const GEMINI_TOOL_DECLARATIONS = [
         },
         hotelMode: {
           type: Type.STRING,
-          description: 'Chế độ lưu trú: company (nhờ công ty gợi ý), select (chọn cụ thể), self (khách tự túc).'
+          description: 'Chế độ lưu trú: select (mặc định cho tour >= 2 ngày, kể cả khi khách chỉ nêu hạng sao như "khách sạn 4 sao", "3 sao", "resort" để hệ thống tự chọn khách sạn phù hợp ngân sách), company (CHỈ dùng khi khách nói rõ nhờ công ty sắp xếp/đề xuất hoặc tour 1 ngày), self (khách tự túc).'
         },
         hotelCategory: {
           type: Type.STRING,
@@ -179,7 +179,7 @@ const GEMINI_TOOL_DECLARATIONS = [
         },
         transportMode: {
           type: Type.STRING,
-          description: 'Chế độ phương tiện: company (theo đề xuất công ty), select (chọn loại xe/máy bay), custom (yêu cầu riêng).'
+          description: 'Chế độ phương tiện: select (mặc định khi khách nêu loại xe/máy bay như "xe Limousine", "xe tiêu chuẩn", "máy bay"), company (chỉ dùng khi khách nói rõ để công ty đề xuất), custom (tự túc/yêu cầu riêng).'
         },
         transportCategory: {
           type: Type.STRING,
