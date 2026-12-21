@@ -4174,18 +4174,111 @@ async function parseCustomTourDraftFromText(pool, promptText) {
   const parsed = parseCustomerTourQuery(cleanText, normClean, []);
   const family = extractFamilyComposition(cleanText, normClean);
   const sanityWarnings = detectUnreasonableTravelQuery(normClean, cleanText);
-  const pickupMatch = cleanText.match(/(?:từ|xuất phát từ|đón tại)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s+(?:đi|bằng|cho|ngân sách|vào|ngày|,|\.)|$)/i);
+
+  // Tách cặp "từ/đón ở A" và "đi/đến B" chuẩn xác
+  const explicitDest = cleanText.match(/(?:đi|đến|tới|tham quan|du lịch)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|đón|từ|xuất phát|vào|ngày|lúc|sau\s+\d+|đầu\s+tháng|cuối\s+tuần|\d+\s*(?:ngày|n\d*đ|người|khách|triệu|tr|k)|\.(?:\s|$)|!|\?|$))/i);
+  const explicitPickup = cleanText.match(/(?:đón tại|đón ở|xuất phát từ|khởi hành từ|từ)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|vào|ngày|lúc|sau\s+\d+|đầu\s+tháng|cuối\s+tuần|đi\s+|đến\s+|\d+\s*(?:ngày|n\d*đ|người|khách|triệu|tr|k)|\.(?:\s|$)|!|\?|$))/i);
+  let matchedDestName = parsed.matchedDest?.dest || '';
+  if (explicitDest && explicitDest[1]) {
+    const dNorm = normalizeVi(explicitDest[1]);
+    const dEntry = DEST_MAP.find((d) => d.regex.test(dNorm));
+    if (dEntry) matchedDestName = dEntry.dest;
+  } else if (explicitPickup) {
+    const withoutPickupNorm = normalizeVi(cleanText.replace(explicitPickup[0], ''));
+    const dEntry = DEST_MAP.find((d) => d.regex.test(withoutPickupNorm));
+    if (dEntry) matchedDestName = dEntry.dest;
+  }
+
+  // Số ngày/đêm (không gán cứng 3 ngày nếu khách không nhập; loại trừ ngày tương đối)
+  const cleanNoRel = cleanText
+    .replace(/(?:khởi hành\s*)?(?:sau\s*)?\d{1,3}\s*ngày\s*(?:nữa|tới|sau)\b/gi, '')
+    .replace(/(?:khởi hành\s*)?sau\s*\d{1,3}\s*ngày\b/gi, '');
+  const durM = cleanNoRel.match(/\b(\d{1,2})\s*(?:n\s*\d{1,2}\s*đ?\b|ngày(?:\s*\d{1,2}\s*đêm)?\b)/i);
+  const relDaysM = normClean.match(/(?:^|\b)(?:khoi hanh\s*)?(?:sau\s*)?(\d{1,3})\s*ngay\s*(?:nua|toi|sau)\b|\b(?:khoi hanh\s*)?sau\s*(\d{1,3})\s*ngay\b/i);
+  const extractedDuration = (durM ? Number(durM[1]) : undefined) || (!relDaysM ? (parsed.duration?.minDays || parsed.duration?.maxDays) : undefined);
+
+  // Ngày khởi hành (cụ thể hoặc tương đối)
+  let extractedDate;
+  const relWeeksM = normClean.match(/\b(?:khoi hanh\s*)?sau\s*(\d{1,2})\s*tuan(?:\s*(?:nua|toi))?\b/i);
+  if (relDaysM || relWeeksM || /\bdau thang sau\b/.test(normClean)) {
+    const baseVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    baseVN.setHours(0, 0, 0, 0);
+    let targetDate = null;
+    if (relDaysM) {
+      targetDate = new Date(baseVN.getTime() + Number(relDaysM[1] || relDaysM[2]) * 86400000);
+    } else if (relWeeksM) {
+      targetDate = new Date(baseVN.getTime() + Number(relWeeksM[1]) * 7 * 86400000);
+    } else {
+      targetDate = new Date(baseVN.getFullYear(), baseVN.getMonth() + 1, 1);
+      if (Math.ceil((targetDate.getTime() - baseVN.getTime()) / 86400000) < 10) {
+        targetDate = new Date(baseVN.getFullYear(), baseVN.getMonth() + 2, 1);
+      }
+    }
+    extractedDate = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+  } else {
+    const ymdM = cleanText.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+    const dmyM = cleanText.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/);
+    if (ymdM) {
+      extractedDate = `${ymdM[1]}-${ymdM[2].padStart(2, '0')}-${ymdM[3].padStart(2, '0')}`;
+    } else if (dmyM) {
+      let yr = dmyM[3] ? Number(dmyM[3]) : todayVN.getFullYear();
+      const mo = Number(dmyM[2]);
+      const dy = Number(dmyM[1]);
+      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+        if (!dmyM[3]) {
+          const cand = new Date(yr, mo - 1, dy);
+          if (cand < todayVN) yr += 1;
+        }
+        extractedDate = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+      }
+    }
+  }
+
+  // Tiện ích KS / Xe / HDV & ngân sách cả đoàn
+  const isGroupBudget = /(?:tong|ca doan|ca nhom|cho ca nha)/.test(normClean);
+  let hotelMode;
+  let hotelCategory;
+  if (/(?:khach san|ks)\s*(?:4|5)\s*sao|cao cap|resort/.test(normClean)) {
+    hotelMode = 'select';
+    hotelCategory = 'luxury';
+  } else if (/(?:khach san|ks)\s*(?:2|3)\s*sao|tieu chuan/.test(normClean)) {
+    hotelMode = 'select';
+    hotelCategory = 'standard';
+  }
+  let transportMode;
+  let transportCategory;
+  if (/limousine/.test(normClean)) {
+    transportMode = 'select';
+    transportCategory = 'limousine';
+  } else if (/may bay|hang khong|flight/.test(normClean)) {
+    transportMode = 'select';
+    transportCategory = 'flight';
+  }
+  let guideMode;
+  if (/(?:khong|ko|k)\s*(?:yeu cau|can|co|thue)?\s*(?:huong dan vien|hdv)|tu tuc\s*(?:huong dan vien|hdv)/.test(normClean)) {
+    guideMode = 'self';
+  } else if (/(?:them|can|co|thue)\s*(?:huong dan vien|hdv)/.test(normClean)) {
+    guideMode = 'company';
+  }
 
   return await prepareCustomTourDraft(pool, {
-    destination: parsed.matchedDest?.dest || '',
-    pickup_location: pickupMatch ? pickupMatch[1].trim() : undefined,
-    duration_days: parsed.duration?.minDays || parsed.duration?.maxDays || 3,
+    destination: matchedDestName,
+    pickup_location: explicitPickup ? explicitPickup[1].trim() : undefined,
+    departure_date: extractedDate,
+    duration_days: extractedDuration,
     adults: family.adultCount !== null ? family.adultCount : undefined,
     children: family.childCount || undefined,
     toddlers: family.toddlerCount || undefined,
     infants: family.infantCount || undefined,
     budget_estimate: parsed.budget || undefined,
+    budgetIsGroupTotal: isGroupBudget || undefined,
+    hotelMode,
+    hotelCategory,
+    transportMode,
+    transportCategory,
+    guideMode,
     feasibilityWarnings: sanityWarnings.length > 0 ? sanityWarnings : undefined,
+    isInvalidRequest: sanityWarnings.length > 0,
     note: cleanText
   });
 }

@@ -745,6 +745,18 @@ const CustomerTourBuilder = () => {
     const applyAiDraftToForm = async (draft, missingFields = []) => {
         if (!draft) return;
 
+        // Nếu mô tả bất khả thi / vô lý -> chỉ hiển thị cảnh báo, không điền rác vào form
+        if (draft.isInvalidRequest) {
+            setAiFillNotice({
+                dateWarning: draft.dateWarning || '',
+                warnings: Array.isArray(draft.warnings) ? draft.warnings : [],
+                isInvalidRequest: true,
+                missing: [],
+                matchedPlaces: []
+            });
+            return;
+        }
+
         let loadedTransportsForDest = transports;
         let finalNote = draft.note || '';
 
@@ -1116,7 +1128,7 @@ const CustomerTourBuilder = () => {
                         value={aiPromptInput}
                         onChange={(e) => setAiPromptInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAiQuickFill(); } }}
-                        placeholder="VD: Đi Đà Lạt 3N2Đ từ TP.HCM ngày 25/12 cho 2 người lớn 1 trẻ em, ngân sách 4tr/người, xe Limousine..."
+                        placeholder="VD: Đi Đà Lạt 3N2Đ từ TP.HCM sau 15 ngày nữa cho 2 người lớn 1 trẻ em, ngân sách 4tr/người, xe Limousine..."
                         disabled={isAiFilling}
                         style={{
                             flex: '1 1 260px',
