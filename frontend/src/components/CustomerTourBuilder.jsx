@@ -580,7 +580,9 @@ const CustomerTourBuilder = () => {
             overrideActivities = null,
             overrideNote = null,
             overrideHotelMode = null,
-            overrideHotelCategory = 'all'
+            overrideHotelCategory = 'all',
+            overrideBudget = null,
+            overrideDuration = null
         } = options;
         setFormData(prev => ({ ...prev, destination: destName }));
         const selectedDest = destinationList.find(d => d.destination_name === destName);
@@ -674,7 +676,27 @@ const CustomerTourBuilder = () => {
                                 if (cat === 'standard') return !isLux;
                                 return true;
                             });
-                            const chosen = (catMatches.length > 0 ? catMatches : loadedHotels)[0];
+                            const pool = catMatches.length > 0 ? catMatches : loadedHotels;
+                            const effectiveBudget = Number(overrideBudget ?? formData.budget_estimate ?? 0);
+                            const effectiveDays = Math.max(1, Number(overrideDuration ?? formData.duration_days ?? 3));
+                            let chosen = pool[0];
+                            if (effectiveBudget > 0 && pool.length > 1) {
+                                const nightsCount = Math.max(1, effectiveDays - 1);
+                                const maxPerNightPerRoom = Math.max(300000, Math.round((effectiveBudget * 0.35 * 2) / nightsCount));
+                                const getHotelPrice = (h) => Number(h.selling_price || h.price || h.base_cost || 0);
+                                const sortedPool = [...pool].sort((a, b) => {
+                                    const pa = getHotelPrice(a);
+                                    const pb = getHotelPrice(b);
+                                    const aFit = pa > 0 && pa <= maxPerNightPerRoom ? 0 : 1;
+                                    const bFit = pb > 0 && pb <= maxPerNightPerRoom ? 0 : 1;
+                                    if (aFit !== bFit) return aFit - bFit;
+                                    if (aFit === 0 && effectiveBudget > 4000000) {
+                                        return Math.abs(pa - maxPerNightPerRoom) - Math.abs(pb - maxPerNightPerRoom);
+                                    }
+                                    return pa - pb;
+                                });
+                                chosen = sortedPool[0] || pool[0];
+                            }
                             if (chosen?.partner_service_id) {
                                 pickedHotelId = String(chosen.partner_service_id);
                             }
@@ -770,7 +792,9 @@ const CustomerTourBuilder = () => {
                 overrideActivities: draft.activities,
                 overrideNote: finalNote,
                 overrideHotelMode: draft.hotelMode,
-                overrideHotelCategory: draft.hotelCategory || 'all'
+                overrideHotelCategory: draft.hotelCategory || 'all',
+                overrideBudget: draft.budget_estimate,
+                overrideDuration: draft.duration_days
             });
         } else if (finalNote) {
             setPreferences(prev => ({ ...prev, note: finalNote }));
