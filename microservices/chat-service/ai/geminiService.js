@@ -517,7 +517,7 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
       followUp = '\n\nBạn dự định **ngân sách ước tính** khoảng bao nhiêu cho mỗi khách ạ?';
     }
   } else {
-    followUp = '\n\nToàn bộ thông tin cần thiết đã đầy đủ. Bạn bấm nút **Mở form Thiết kế Tour đã điền sẵn** bên dưới để xem và gửi yêu cầu nhé!';
+    followUp = '\n\nBản nháp cơ bản đã sẵn sàng! Bạn có thể chọn thêm tiện ích nâng cấp bên dưới (nếu muốn) hoặc bấm **Mở form Thiết kế Tour đã điền sẵn** để kiểm tra số khách, số ngày đi và gửi yêu cầu nhé!';
   }
 
   const replyText = `${confirmText}${warningBlock}${followUp}`;

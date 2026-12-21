@@ -780,10 +780,28 @@ const CustomerAIChatWidget = () => {
                         {m.customTourDraft.draft.destination && <span>📍 {m.customTourDraft.draft.destination}</span>}
                         {m.customTourDraft.draft.pickup_location && <span>• 🚐 Đón tại {m.customTourDraft.draft.pickup_location}</span>}
                         {m.customTourDraft.draft.duration_days && <span>• ⏱️ {m.customTourDraft.draft.duration_days} ngày</span>}
-                        {m.customTourDraft.draft.departure_date && <span>• 📅 {m.customTourDraft.draft.departure_date}</span>}
+                        {m.customTourDraft.draft.departure_date && (
+                          <span>
+                            • 📅{' '}
+                            {/^\d{4}-\d{2}-\d{2}$/.test(m.customTourDraft.draft.departure_date)
+                              ? m.customTourDraft.draft.departure_date.split('-').reverse().join('/')
+                              : m.customTourDraft.draft.departure_date}
+                          </span>
+                        )}
+                        {m.customTourDraft.draft.participants && (
+                          <span>
+                            • 👥 {m.customTourDraft.draft.participants.adults || 1} người lớn
+                            {m.customTourDraft.draft.participants.children > 0 && `, ${m.customTourDraft.draft.participants.children} trẻ em`}
+                            {m.customTourDraft.draft.participants.toddlers > 0 && `, ${m.customTourDraft.draft.participants.toddlers} trẻ nhỏ`}
+                            {m.customTourDraft.draft.participants.infants > 0 && `, ${m.customTourDraft.draft.participants.infants} em bé`}
+                          </span>
+                        )}
                         {m.customTourDraft.draft.budget_estimate && (
                           <span>• 💰 {Number(m.customTourDraft.draft.budget_estimate).toLocaleString('vi-VN')}đ/khách</span>
                         )}
+                        {m.customTourDraft.draft.hotelCategory === 'luxury' && <span>• 🏨 KS 4 sao</span>}
+                        {m.customTourDraft.draft.transportCategory === 'limousine' && <span>• 🚘 Xe Limousine</span>}
+                        {m.customTourDraft.draft.guideMode === 'company' && <span>• 🧑‍✈️ Có HDV riêng</span>}
                       </div>
                       {m.customTourDraft.missingFields?.length > 0 ? (
                         <div style={{ color: '#b45309', fontSize: '11.5px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '7px 9px', lineHeight: '1.45' }}>
