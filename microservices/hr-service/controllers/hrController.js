@@ -830,6 +830,7 @@ exports.updateAttendance = async (req, res) => {
 exports.getPayroll = async (req, res) => {
   try {
     const { month } = req.query; // Định dạng YYYY-MM
+    const syncAttendance = req.query.sync_attendance === 'true';
     if (!month) return res.status(400).json({ success: false, message: 'Thiếu tháng tính lương!' });
 
     try {
@@ -857,19 +858,26 @@ exports.getPayroll = async (req, res) => {
         const [timekeepingDays] = await sequelize.query(`
           SELECT 
             employee_id,
-            SUM(
-              CASE 
-                WHEN status IN ('Present', 'Late')
-                  AND face_verified = 1
-                  AND check_in IS NOT NULL AND check_in != ''
-                  AND check_out IS NOT NULL AND check_out != ''
-                THEN 1.0
-                WHEN status = 'Leave' THEN 0.5
-                ELSE 0.0
-              END
-            ) as calculated_days
-          FROM timekeeping
-          WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
+            LEAST(26.0, SUM(day_credit)) AS calculated_days
+          FROM (
+            SELECT
+              employee_id,
+              DATE(work_date) AS work_day,
+              MAX(
+                CASE
+                  WHEN status IN ('Present', 'Late')
+                    AND face_verified = 1
+                    AND check_in IS NOT NULL AND check_in != ''
+                    AND check_out IS NOT NULL AND check_out != ''
+                  THEN 1.0
+                  WHEN status = 'Leave' THEN 0.5
+                  ELSE 0.0
+                END
+              ) AS day_credit
+            FROM timekeeping
+            WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
+            GROUP BY employee_id, DATE(work_date)
+          ) daily_work
           GROUP BY employee_id
         `, { replacements: [month] });
 
@@ -1069,13 +1077,16 @@ exports.getPayroll = async (req, res) => {
         }
 
         const base_salary = saved.base_salary !== undefined ? parseFloat(saved.base_salary) : defaultBase;
-        const working_days = saved.working_days !== undefined ? parseFloat(saved.working_days) : defaultDays;
+        const shouldSyncOfficeDays = syncAttendance && !isGuide && !isDriver && saved.status !== 'Paid';
+        const working_days = shouldSyncOfficeDays
+          ? Math.min(26, parseFloat(defaultDays || 0))
+          : (saved.working_days !== undefined ? parseFloat(saved.working_days) : defaultDays);
         const allowance = saved.allowance !== undefined ? parseFloat(saved.allowance) : defaultAllowance;
         const bonus = saved.bonus !== undefined ? parseFloat(saved.bonus) : 0.00;
         const deductions = saved.deductions !== undefined ? parseFloat(saved.deductions) : 0.00;
 
         let net_salary = 0;
-        if (saved.net_salary !== undefined) {
+        if (!shouldSyncOfficeDays && saved.net_salary !== undefined) {
           net_salary = Math.max(0, parseFloat(saved.net_salary));
         } else if (isGuide) {
           net_salary = Math.max(0, Math.round(base_salary + allowance + bonus - deductions));

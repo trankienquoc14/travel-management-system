@@ -11,6 +11,7 @@ const HRPayroll = () => {
   });
   const [payrollList, setPayrollList] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [syncingAttendance, setSyncingAttendance] = useState(false);
   const [message, setMessage] = useState(null);
   const [isError, setIsError] = useState(false);
   const [needsMigration, setNeedsMigration] = useState(false);
@@ -24,18 +25,29 @@ const HRPayroll = () => {
     fetchPayroll();
   });
 
-  const fetchPayroll = async () => {
-    setLoading(true);
+  const fetchPayroll = async (syncAttendance = false) => {
+    if (syncAttendance) {
+      setSyncingAttendance(true);
+    } else {
+      setLoading(true);
+    }
     setMessage(null);
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.get(`http://localhost:5000/api/hr/payroll?month=${month}`, {
+      const query = syncAttendance
+        ? `month=${month}&sync_attendance=true`
+        : `month=${month}`;
+      const res = await axios.get(`http://localhost:5000/api/hr/payroll?${query}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (res.data.success) {
         setPayrollList(res.data.data);
         setNeedsMigration(res.data.needs_db_migration);
+        if (syncAttendance) {
+          setMessage(`✅ Đã nạp dữ liệu ngày công tháng ${month} từ bảng chấm công (tối đa 26 ngày, không cộng dồn). Nhấn "Lưu bảng lương" để lưu thay đổi.`);
+          setIsError(false);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -43,6 +55,7 @@ const HRPayroll = () => {
       setIsError(true);
     } finally {
       setLoading(false);
+      setSyncingAttendance(false);
     }
   };
 
@@ -190,14 +203,37 @@ const HRPayroll = () => {
             Hệ thống tính lương tự động cho tất cả các Role nội bộ (HR, Tour Manager, Staff, Hướng dẫn viên, Tài xế).
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f8fafc', padding: '6px 14px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-          <label style={{ fontWeight: '600', color: '#334155', fontSize: '13.5px' }}>Chọn tháng:</label>
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13.5px', outline: 'none', color: '#0f172a', fontWeight: '600' }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => fetchPayroll(true)}
+            disabled={loading || syncingAttendance}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              border: 'none',
+              background: (loading || syncingAttendance) ? '#94a3b8' : '#0284c7',
+              color: '#fff',
+              fontSize: '13.5px',
+              fontWeight: '700',
+              cursor: (loading || syncingAttendance) ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)'
+            }}
+          >
+            {syncingAttendance ? '⏳ Đang nạp ngày công...' : '📥 Nạp dữ liệu ngày công'}
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f8fafc', padding: '6px 14px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+            <label style={{ fontWeight: '600', color: '#334155', fontSize: '13.5px' }}>Chọn tháng:</label>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13.5px', outline: 'none', color: '#0f172a', fontWeight: '600' }}
+            />
+          </div>
         </div>
       </div>
 
