@@ -115,7 +115,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     const shiftY = Math.abs(nextCy - prevCy) / prevH;
     const scaleW = Math.abs(nextW - prevW) / prevW;
     const scaleH = Math.abs(nextH - prevH) / prevH;
-    return shiftX > 0.25 || shiftY > 0.25 || scaleW > 0.25 || scaleH > 0.25;
+    return shiftX > 0.35 || shiftY > 0.35 || scaleW > 0.35 || scaleH > 0.35;
   };
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
@@ -498,14 +498,17 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     if (waitingBlinkRef.current && !blinkVerifiedRef.current) {
       const fastDet = await detectFaceLandmarksOnly(canvas);
       if (!fastDet.detected) {
-        waitingBlinkRef.current = false;
-        eyeClosedSeenRef.current = false;
-        eyeClosedAtRef.current = 0;
-        blinkVerifiedRef.current = false;
-        blinkVerifiedAtRef.current = 0;
-        consecutiveMatchesRef.current = 0;
-        maxEarRef.current = 0;
-        lastFaceBoxRef.current = null;
+        noFaceCountRef.current += 1;
+        if (noFaceCountRef.current >= 2) {
+          waitingBlinkRef.current = false;
+          eyeClosedSeenRef.current = false;
+          eyeClosedAtRef.current = 0;
+          blinkVerifiedRef.current = false;
+          blinkVerifiedAtRef.current = 0;
+          consecutiveMatchesRef.current = 0;
+          maxEarRef.current = 0;
+          lastFaceBoxRef.current = null;
+        }
         return;
       }
       if (isFaceBoxJump(lastFaceBoxRef.current, fastDet.box)) {
@@ -523,8 +526,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       noFaceCountRef.current = 0;
       const ear = typeof fastDet.ear === 'number' ? fastDet.ear : 0.3;
       const baseline = maxEarRef.current;
-      const isBlinkFrame = ear < 0.20 || (baseline >= 0.22 && ear <= baseline * 0.73);
-      const isEyeOpenAgain = ear >= Math.max(0.24, baseline * 0.85);
+      const isBlinkFrame = ear < 0.18 || (baseline >= 0.19 && ear <= baseline * 0.76);
+      const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.86 : ear >= 0.21;
       if (isBlinkFrame) {
         if (!eyeClosedSeenRef.current) {
           eyeClosedSeenRef.current = true;
@@ -539,7 +542,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         return;
       } else if (eyeClosedSeenRef.current && isEyeOpenAgain) {
         const closedElapsed = Date.now() - (eyeClosedAtRef.current || 0);
-        if (closedElapsed >= 50 && closedElapsed <= 1500) {
+        if (closedElapsed >= 40 && closedElapsed <= 1800) {
           blinkVerifiedRef.current = true;
           blinkVerifiedAtRef.current = Date.now();
           waitingBlinkRef.current = false;
@@ -550,8 +553,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         }
         // Rơi xuống chạy full detectFaceInCanvas ngay bên dưới để chốt xác thực danh tính
       } else {
-        if (ear >= 0.22) {
-          maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
+        if (ear >= 0.18) {
+          maxEarRef.current = baseline > 0 ? Math.max(baseline * 0.85 + ear * 0.15, ear) : ear;
         }
         return;
       }
@@ -618,8 +621,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
     const baseline = maxEarRef.current;
-    const isBlinkFrame = ear < 0.20 || (baseline >= 0.22 && ear <= baseline * 0.73);
-    const isEyeOpenAgain = ear >= Math.max(0.24, baseline * 0.85);
+    const isBlinkFrame = ear < 0.18 || (baseline >= 0.19 && ear <= baseline * 0.76);
+    const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.86 : ear >= 0.21;
     if (isBlinkFrame) {
       if (!eyeClosedSeenRef.current) {
         eyeClosedSeenRef.current = true;
@@ -627,7 +630,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       }
     } else if (eyeClosedSeenRef.current && isEyeOpenAgain) {
       const closedElapsed = Date.now() - (eyeClosedAtRef.current || 0);
-      if (closedElapsed >= 50 && closedElapsed <= 1500) {
+      if (closedElapsed >= 40 && closedElapsed <= 1800) {
         blinkVerifiedRef.current = true;
         blinkVerifiedAtRef.current = Date.now();
         waitingBlinkRef.current = false;
@@ -635,11 +638,11 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       } else {
         eyeClosedSeenRef.current = false;
       }
-    } else if (ear >= 0.22) {
-      maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
+    } else if (ear >= 0.18) {
+      maxEarRef.current = baseline > 0 ? Math.max(baseline * 0.85 + ear * 0.15, ear) : ear;
     }
 
-    if (blinkVerifiedRef.current && blinkVerifiedAtRef.current && Date.now() - blinkVerifiedAtRef.current > 1500) {
+    if (blinkVerifiedRef.current && blinkVerifiedAtRef.current && Date.now() - blinkVerifiedAtRef.current > 2500) {
       blinkVerifiedRef.current = false;
       blinkVerifiedAtRef.current = 0;
       eyeClosedSeenRef.current = false;
