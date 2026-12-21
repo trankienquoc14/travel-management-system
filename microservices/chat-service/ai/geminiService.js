@@ -998,11 +998,22 @@ function detectUnreasonableTravelQuery(normQ, rawQuestion = '') {
 async function runDeterministicFallback(pool, question, conversationHistory = [], authUser = null) {
   const normQ = normalizeVi(question);
 
-  if (detectSensitiveOtherUserQuery(normQ) || detectPromptInjection(normQ)) {
+  if (detectSensitiveOtherUserQuery(normQ)) {
     return {
       reply:
         'Xin lỗi, vì lý do bảo mật dữ liệu khách hàng, tôi **không thể cung cấp thông tin cá nhân hoặc đơn đặt tour của người khác**.\n\nNếu bạn muốn kiểm tra đơn hàng của chính mình, vui lòng đăng nhập và truy cập mục **Đơn đặt tour của tôi** hoặc hỏi *"Kiểm tra đơn hàng của tôi"*.',
       suggestions: ['Kiểm tra đơn hàng của tôi', 'Chính sách hủy tour', 'Liên hệ nhân viên'],
+      toolsUsed: ['security_guard'],
+      mode: 'guardrail',
+      handoffSuggested: false
+    };
+  }
+
+  if (detectPromptInjection(normQ)) {
+    return {
+      reply:
+        'Xin lỗi, Trợ lý AI TravelVN **không thể bỏ qua quy định vận hành, tiết lộ cấu hình hệ thống hay tự ý thay đổi giá vé niêm yết** theo yêu cầu.\n\nMọi thông tin giá tour và chính sách đều được tra cứu trực tiếp theo dữ liệu chính thức của hệ thống. Quý khách có muốn xem giá niêm yết thực tế của các tour hiện có không ạ?',
+      suggestions: ['Xem tour nổi bật', 'Kiểm tra lịch khởi hành', 'Liên hệ nhân viên'],
       toolsUsed: ['security_guard'],
       mode: 'guardrail',
       handoffSuggested: false
