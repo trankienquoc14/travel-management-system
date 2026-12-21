@@ -282,7 +282,7 @@ export async function detectFaceLandmarksOnly(input) {
   try {
     const api = await initFaceModels();
     const options = new api.TinyFaceDetectorOptions({
-      inputSize: 224,
+      inputSize: 320,
       scoreThreshold: 0.45
     });
     const result = await api.detectSingleFace(input, options).withFaceLandmarks(true);

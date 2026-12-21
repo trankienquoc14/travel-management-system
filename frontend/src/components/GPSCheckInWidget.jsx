@@ -526,8 +526,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       noFaceCountRef.current = 0;
       const ear = typeof fastDet.ear === 'number' ? fastDet.ear : 0.3;
       const baseline = maxEarRef.current;
-      const isBlinkFrame = ear < 0.185 || (baseline >= 0.19 && ear <= baseline * 0.80);
-      const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.88 : ear >= 0.21;
+      const isBlinkFrame = ear < 0.20 || (baseline >= 0.19 && ear <= baseline * 0.86);
+      const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.92 : ear >= 0.21;
       if (isBlinkFrame) {
         if (!eyeClosedSeenRef.current) {
           eyeClosedSeenRef.current = true;
@@ -536,7 +536,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         setScanStatus((prev) => ({
           ...prev,
           status: 'SCANNING',
-          message: '👁️ Đã nhận diện nhắm mắt — Mở mắt ra để hoàn tất!',
+          message: `👁️ Đã nhận diện nhắm mắt (EAR: ${ear.toFixed(2)}) — Mở mắt ra để hoàn tất!`,
           box: fastDet.box || prev.box
         }));
         return;
@@ -556,6 +556,13 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         if (ear >= 0.18) {
           maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
         }
+        setScanStatus((prev) => ({
+          ...prev,
+          box: fastDet.box || prev.box,
+          message: prev.confidence
+            ? `👁️ Đã khớp khuôn mặt (${prev.confidence}%) — Vui lòng CHỚP MẮT 1 lần! (EAR: ${ear.toFixed(2)})`
+            : prev.message
+        }));
         return;
       }
     }
@@ -621,8 +628,8 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
 
     const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
     const baseline = maxEarRef.current;
-    const isBlinkFrame = ear < 0.185 || (baseline >= 0.19 && ear <= baseline * 0.80);
-    const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.88 : ear >= 0.21;
+    const isBlinkFrame = ear < 0.20 || (baseline >= 0.19 && ear <= baseline * 0.86);
+    const isEyeOpenAgain = baseline >= 0.19 ? ear >= baseline * 0.92 : ear >= 0.21;
     if (isBlinkFrame) {
       if (!eyeClosedSeenRef.current) {
         eyeClosedSeenRef.current = true;
