@@ -866,10 +866,14 @@ exports.getPayroll = async (req, res) => {
               MAX(
                 CASE
                   WHEN status IN ('Present', 'Late')
-                    AND face_verified = 1
-                    AND check_in IS NOT NULL AND check_in != ''
-                    AND check_out IS NOT NULL AND check_out != ''
+                    AND COALESCE(face_verified, 1) = 1
+                    AND check_in IS NOT NULL
+                    AND check_out IS NOT NULL
                   THEN 1.0
+                  WHEN status IN ('Present', 'Late')
+                    AND COALESCE(face_verified, 1) = 1
+                    AND check_in IS NOT NULL
+                  THEN 0.5
                   WHEN status = 'Leave' THEN 0.5
                   ELSE 0.0
                 END
@@ -1076,17 +1080,26 @@ exports.getPayroll = async (req, res) => {
           defaultNet = Math.round((defaultBase / 26.0) * defaultDays);
         }
 
-        const base_salary = saved.base_salary !== undefined ? parseFloat(saved.base_salary) : defaultBase;
-        const shouldSyncOfficeDays = syncAttendance && !isGuide && !isDriver && saved.status !== 'Paid';
+        const canSync = syncAttendance && saved.status !== 'Paid';
+        const shouldSyncOfficeDays = canSync && !isGuide && !isDriver;
+        const shouldSyncGuideData = canSync && isGuide;
+
+        const base_salary = shouldSyncGuideData
+          ? defaultBase
+          : (saved.base_salary !== undefined ? parseFloat(saved.base_salary) : defaultBase);
         const working_days = shouldSyncOfficeDays
           ? Math.min(26, parseFloat(defaultDays || 0))
-          : (saved.working_days !== undefined ? parseFloat(saved.working_days) : defaultDays);
-        const allowance = saved.allowance !== undefined ? parseFloat(saved.allowance) : defaultAllowance;
+          : (shouldSyncGuideData
+              ? defaultDays
+              : (saved.working_days !== undefined ? parseFloat(saved.working_days) : defaultDays));
+        const allowance = shouldSyncGuideData
+          ? defaultAllowance
+          : (saved.allowance !== undefined ? parseFloat(saved.allowance) : defaultAllowance);
         const bonus = saved.bonus !== undefined ? parseFloat(saved.bonus) : 0.00;
         const deductions = saved.deductions !== undefined ? parseFloat(saved.deductions) : 0.00;
 
         let net_salary = 0;
-        if (!shouldSyncOfficeDays && saved.net_salary !== undefined) {
+        if (!shouldSyncOfficeDays && !shouldSyncGuideData && saved.net_salary !== undefined) {
           net_salary = Math.max(0, parseFloat(saved.net_salary));
         } else if (isGuide) {
           net_salary = Math.max(0, Math.round(base_salary + allowance + bonus - deductions));

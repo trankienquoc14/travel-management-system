@@ -45,7 +45,7 @@ const HRPayroll = () => {
         setPayrollList(res.data.data);
         setNeedsMigration(res.data.needs_db_migration);
         if (syncAttendance) {
-          setMessage(`✅ Đã nạp dữ liệu ngày công tháng ${month} từ bảng chấm công (tối đa 26 ngày, không cộng dồn). Nhấn "Lưu bảng lương" để lưu thay đổi.`);
+          setMessage(`✅ Đã nạp dữ liệu ngày công (tối đa 26 ngày, không cộng dồn) và thù lao tour HDV tháng ${month}. Nhấn "Lưu bảng lương" để lưu thay đổi.`);
           setIsError(false);
         }
       }
