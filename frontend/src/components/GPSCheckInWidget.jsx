@@ -98,6 +98,25 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
   const maxEarRef = useRef(0);
   const noFaceCountRef = useRef(0);
   const waitingBlinkRef = useRef(false);
+  const lastFaceBoxRef = useRef(null);
+
+  const isFaceBoxJump = (prevBox, nextBox) => {
+    if (!prevBox || !nextBox) return false;
+    const prevW = Number(prevBox.width || 0);
+    const prevH = Number(prevBox.height || 0);
+    const nextW = Number(nextBox.width || 0);
+    const nextH = Number(nextBox.height || 0);
+    if (prevW <= 0 || prevH <= 0 || nextW <= 0 || nextH <= 0) return false;
+    const prevCx = Number(prevBox.x || 0) + prevW / 2;
+    const prevCy = Number(prevBox.y || 0) + prevH / 2;
+    const nextCx = Number(nextBox.x || 0) + nextW / 2;
+    const nextCy = Number(nextBox.y || 0) + nextH / 2;
+    const shiftX = Math.abs(nextCx - prevCx) / prevW;
+    const shiftY = Math.abs(nextCy - prevCy) / prevH;
+    const scaleW = Math.abs(nextW - prevW) / prevW;
+    const scaleH = Math.abs(nextH - prevH) / prevH;
+    return shiftX > 0.25 || shiftY > 0.25 || scaleW > 0.25 || scaleH > 0.25;
+  };
 
   const isCheckedIn = !!(attendanceStatus && attendanceStatus.check_in);
   const isCheckedOut = !!(attendanceStatus && attendanceStatus.check_out);
@@ -479,14 +498,28 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     if (waitingBlinkRef.current && !blinkVerifiedRef.current) {
       const fastDet = await detectFaceLandmarksOnly(canvas);
       if (!fastDet.detected) {
-        noFaceCountRef.current += 1;
-        if (noFaceCountRef.current >= 6) {
-          waitingBlinkRef.current = false;
-          eyeClosedSeenRef.current = false;
-          maxEarRef.current = 0;
-        }
+        waitingBlinkRef.current = false;
+        eyeClosedSeenRef.current = false;
+        eyeClosedAtRef.current = 0;
+        blinkVerifiedRef.current = false;
+        blinkVerifiedAtRef.current = 0;
+        consecutiveMatchesRef.current = 0;
+        maxEarRef.current = 0;
+        lastFaceBoxRef.current = null;
         return;
       }
+      if (isFaceBoxJump(lastFaceBoxRef.current, fastDet.box)) {
+        waitingBlinkRef.current = false;
+        eyeClosedSeenRef.current = false;
+        eyeClosedAtRef.current = 0;
+        blinkVerifiedRef.current = false;
+        blinkVerifiedAtRef.current = 0;
+        consecutiveMatchesRef.current = 0;
+        maxEarRef.current = 0;
+        lastFaceBoxRef.current = fastDet.box || null;
+        return;
+      }
+      if (fastDet.box) lastFaceBoxRef.current = fastDet.box;
       noFaceCountRef.current = 0;
       const ear = typeof fastDet.ear === 'number' ? fastDet.ear : 0.3;
       const baseline = maxEarRef.current;
@@ -510,6 +543,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
           blinkVerifiedRef.current = true;
           blinkVerifiedAtRef.current = Date.now();
           waitingBlinkRef.current = false;
+          consecutiveMatchesRef.current = 0;
         } else {
           eyeClosedSeenRef.current = false;
           return;
@@ -537,15 +571,15 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       setFaceVerified(false);
       setFaceSnapshot(null);
       smoothedScoreRef.current = 0;
-      noFaceCountRef.current += 1;
-      if (noFaceCountRef.current >= 2) {
-        eyeClosedSeenRef.current = false;
-        eyeClosedAtRef.current = 0;
-        blinkVerifiedRef.current = false;
-        blinkVerifiedAtRef.current = 0;
-        maxEarRef.current = 0;
-        waitingBlinkRef.current = false;
-      }
+      consecutiveMatchesRef.current = 0;
+      noFaceCountRef.current = 0;
+      eyeClosedSeenRef.current = false;
+      eyeClosedAtRef.current = 0;
+      blinkVerifiedRef.current = false;
+      blinkVerifiedAtRef.current = 0;
+      maxEarRef.current = 0;
+      waitingBlinkRef.current = false;
+      lastFaceBoxRef.current = null;
       setScanStatus({
         status: detection.reason === 'FACE_OCCLUDED' ? 'OCCLUDED' : 'NO_FACE',
         message: detection.message || '⚠️ Không phát hiện khuôn mặt trước camera',
@@ -569,8 +603,19 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       return;
     }
 
-    // 3. Theo dõi thực thể sống (EAR Blink Liveness Check) trên mọi frame có khuôn mặt
+    // 3. Theo dõi thực thể sống (EAR Blink Liveness Check) & độ ổn định khung mặt trên mọi frame
     noFaceCountRef.current = 0;
+    if (isFaceBoxJump(lastFaceBoxRef.current, detection.box)) {
+      eyeClosedSeenRef.current = false;
+      eyeClosedAtRef.current = 0;
+      blinkVerifiedRef.current = false;
+      blinkVerifiedAtRef.current = 0;
+      consecutiveMatchesRef.current = 0;
+      waitingBlinkRef.current = false;
+      maxEarRef.current = 0;
+    }
+    if (detection.box) lastFaceBoxRef.current = detection.box;
+
     const ear = typeof detection.ear === 'number' ? detection.ear : 0.3;
     const baseline = maxEarRef.current;
     const isBlinkFrame = ear < 0.20 || (baseline >= 0.22 && ear <= baseline * 0.73);
@@ -586,6 +631,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
         blinkVerifiedRef.current = true;
         blinkVerifiedAtRef.current = Date.now();
         waitingBlinkRef.current = false;
+        consecutiveMatchesRef.current = 0;
       } else {
         eyeClosedSeenRef.current = false;
       }
@@ -593,10 +639,11 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       maxEarRef.current = baseline > 0 ? (baseline * 0.75 + ear * 0.25) : ear;
     }
 
-    if (blinkVerifiedRef.current && blinkVerifiedAtRef.current && Date.now() - blinkVerifiedAtRef.current > 4000) {
+    if (blinkVerifiedRef.current && blinkVerifiedAtRef.current && Date.now() - blinkVerifiedAtRef.current > 1500) {
       blinkVerifiedRef.current = false;
       blinkVerifiedAtRef.current = 0;
       eyeClosedSeenRef.current = false;
+      consecutiveMatchesRef.current = 0;
     }
 
     // 4. Trích xuất đặc trưng sinh trắc học và đối soát với ảnh gốc
@@ -617,6 +664,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       consecutiveMatchesRef.current += 1;
 
       if (!blinkVerifiedRef.current) {
+        consecutiveMatchesRef.current = 0;
         waitingBlinkRef.current = true;
         setConfidenceScore(finalScore);
         setScanStatus({
@@ -679,14 +727,13 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       verifiedLockUntilRef.current = 0;
       setFaceVerified(false);
       setFaceSnapshot(null); // XÓA NGAY ẢNH CŨ KHÔNG ĐỂ RÒ RỈ
-      if (mismatchCountRef.current >= 2) {
-        eyeClosedSeenRef.current = false;
-        eyeClosedAtRef.current = 0;
-        blinkVerifiedRef.current = false;
-        blinkVerifiedAtRef.current = 0;
-        maxEarRef.current = 0;
-        waitingBlinkRef.current = false;
-      }
+      eyeClosedSeenRef.current = false;
+      eyeClosedAtRef.current = 0;
+      blinkVerifiedRef.current = false;
+      blinkVerifiedAtRef.current = 0;
+      maxEarRef.current = 0;
+      waitingBlinkRef.current = false;
+      lastFaceBoxRef.current = null;
       setConfidenceScore(finalScore);
       setScanStatus({
         status: 'MISMATCHED',
