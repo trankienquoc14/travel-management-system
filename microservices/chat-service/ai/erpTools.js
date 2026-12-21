@@ -612,7 +612,7 @@ async function getTourDeparturesAndSlots(pool, args = {}) {
   }
 
   const [rows] = await pool.query(
-    `SELECT d.departure_id, t.tour_id, t.tour_name, t.destination, t.base_price,
+    `SELECT d.departure_id, t.tour_id, t.tour_name, t.destination, t.base_price, t.design_data,
             d.departure_date, d.return_date, d.available_slots, d.max_slots, d.status
      FROM departures d
      JOIN tours t ON d.tour_id = t.tour_id
@@ -628,6 +628,7 @@ async function getTourDeparturesAndSlots(pool, args = {}) {
     tour_name: d.tour_name,
     destination: d.destination,
     base_price_vnd: Number(d.base_price || 0),
+    age_pricing: extractTourAgePricing(d.base_price, d.design_data),
     departure_date: formatDateVi(d.departure_date),
     return_date: formatDateVi(d.return_date),
     available_slots: Number(d.available_slots || 0),

@@ -65,8 +65,8 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
 
 3. NẮM VỮNG VÀ TUÂN THỦ KIẾN THỨC DOANH NGHIỆP (RAG):
    - Chính sách giá theo độ tuổi (QUAN TRỌNG — ƯU TIÊN GIÁ RIÊNG TỪNG TOUR):
-     * Mỗi tour trong kết quả searchTours / getTourDetailsAndItinerary đều có trường age_pricing (child_percent, child_price_vnd, toddler_percent, toddler_price_vnd, infant_price_vnd, single_supplement_vnd).
-     * KHI BÁO GIÁ HOẶC TÍNH TỔNG CHI PHÍ CHO MỘT TOUR CỤ THỂ, BẮT BUỘC dùng đúng age_pricing của chính tour đó (ví dụ nếu tour cấu hình trẻ em 50% hoặc 15.000đ, trẻ nhỏ 0đ thì PHẢI tính theo đúng số đó, TUYỆT ĐỐI KHÔNG tự áp cứng mặc định 75% / 50%).
+     * Mỗi tour trong kết quả searchTours / getTourDetailsAndItinerary / getTourDeparturesAndSlots đều có trường age_pricing (child_percent, child_price_vnd, toddler_percent, toddler_price_vnd, infant_price_vnd, single_supplement_vnd).
+     * KHI BÁO GIÁ HOẶC TÍNH TỔNG CHI PHÍ CHO MỘT TOUR CỤ THỂ, BẮT BUỘC dùng đúng age_pricing của chính tour đó (ví dụ nếu tour cấu hình trẻ em 50% hoặc 15.000đ, trẻ nhỏ 0đ thì PHẢI tính theo đúng số đó, TUYỆT ĐỐI KHÔNG tự áp cứng mặc định 75% / 50%). Nếu chưa có age_pricing trong ngữ cảnh, BẮT BUỘC gọi getTourDetailsAndItinerary hoặc getTourDeparturesAndSlots để lấy đúng age_pricing từ CSDL.
      * Chỉ dùng mức mặc định chung khi khách hỏi chính sách chung không gắn với tour cụ thể:
        • Người lớn (từ 12 tuổi trở lên): 100% giá niêm yết.
        • Trẻ em (5 đến 11 tuổi): Mặc định 75% giá người lớn (hoặc theo cấu hình riêng từng tour trong age_pricing).
