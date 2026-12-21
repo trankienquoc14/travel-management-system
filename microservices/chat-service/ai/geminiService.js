@@ -2488,6 +2488,7 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
   const contents = buildConversationContents(question, conversationHistory, ragChunks, currentCustomTourDraft);
   const toolsUsed = [];
   const toolResults = [];
+  let hasStreamedAnyText = false;
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -2516,7 +2517,10 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
         }
         if (chunk.text) {
           accumulatedText += chunk.text;
-          onChunk(chunk.text);
+          if (roundFunctionCalls.length === 0) {
+            hasStreamedAnyText = true;
+            onChunk(chunk.text);
+          }
         }
       }
 
@@ -2571,7 +2575,9 @@ async function askAIStream({ pool, question, conversationHistory = [], currentCu
   } catch (err) {
     console.warn('[AI_GEMINI_STREAM_FALLBACK]', err.message);
     const fb = await runDeterministicFallback(pool, question, conversationHistory, authUser);
-    await streamTextInChunks(fb.reply);
+    if (!hasStreamedAnyText) {
+      await streamTextInChunks(fb.reply);
+    }
     return fb;
   }
 }

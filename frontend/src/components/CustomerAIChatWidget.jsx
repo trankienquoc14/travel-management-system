@@ -131,6 +131,7 @@ const CustomerAIChatWidget = () => {
     const aiMsgId = 'ai-' + (Date.now() + 1);
     let aiMsgCreated = false;
     let streamedText = '';
+    let doneReceived = false;
 
     const upsertAiMessage = (text, extra = {}) => {
       if (!aiMsgCreated) {
@@ -179,41 +180,63 @@ const CustomerAIChatWidget = () => {
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
 
+        const processSseFrame = (frame) => {
+          const lines = frame.split('\n');
+          let eventType = 'message';
+          let dataStr = '';
+          for (const line of lines) {
+            if (line.startsWith('event:')) eventType = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+          }
+          if (!dataStr) return;
+          let payload;
+          try {
+            payload = JSON.parse(dataStr);
+          } catch {
+            return;
+          }
+
+          if (eventType === 'delta' && payload.text) {
+            streamedText += payload.text;
+            setIsTyping(false);
+            upsertAiMessage(streamedText);
+          } else if (eventType === 'done') {
+            doneReceived = true;
+            upsertAiMessage(payload.reply || streamedText, {
+              suggestions: payload.suggestions || [],
+              handoffSuggested: Boolean(payload.handoffSuggested),
+              customTourDraft: payload.customTourDraft || null
+            });
+          } else if (eventType === 'error') {
+            throw new Error(payload.message || 'Lỗi luồng AI');
+          }
+        };
+
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          if (value) {
+            buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n');
+          }
 
           const frames = buffer.split('\n\n');
           buffer = frames.pop() || '';
-
           for (const frame of frames) {
-            const lines = frame.split('\n');
-            let eventType = 'message';
-            let dataStr = '';
-            for (const line of lines) {
-              if (line.startsWith('event:')) eventType = line.slice(6).trim();
-              else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
-            }
-            if (!dataStr) continue;
-            const payload = JSON.parse(dataStr);
+            processSseFrame(frame);
+          }
 
-            if (eventType === 'delta' && payload.text) {
-              streamedText += payload.text;
-              setIsTyping(false);
-              upsertAiMessage(streamedText);
-            } else if (eventType === 'done') {
-              upsertAiMessage(payload.reply || streamedText, {
-                suggestions: payload.suggestions || [],
-                handoffSuggested: Boolean(payload.handoffSuggested),
-                customTourDraft: payload.customTourDraft || null
-              });
-            } else if (eventType === 'error') {
-              throw new Error(payload.message || 'Lỗi luồng AI');
+          if (done) {
+            if (buffer.trim()) {
+              processSseFrame(buffer.trim());
+              buffer = '';
             }
+            break;
           }
         }
       } catch (streamErr) {
+        if (doneReceived || (aiMsgCreated && streamedText.trim().length > 0)) {
+          console.warn('Stream AI kết thúc sớm sau khi đã nhận nội dung, giữ nguyên câu trả lời hiện tại:', streamErr.message);
+          return;
+        }
         console.warn('Lỗi stream AI, đang thử lại với endpoint dự phòng /ai/ask:', streamErr.message);
         const fallbackRes = await fetch(`${API_BASE_URL}/ai/ask`, {
           method: 'POST',
