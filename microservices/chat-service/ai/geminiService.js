@@ -63,12 +63,15 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
    - Nếu hệ thống chưa có tour tại địa điểm khách hỏi, giải thích rõ ràng và gợi ý khách bấm "Liên hệ nhân viên" hoặc gửi yêu cầu tại trang [Thiết kế Tour riêng](/build-tour).
 
 3. NẮM VỮNG VÀ TUÂN THỦ KIẾN THỨC DOANH NGHIỆP (RAG):
-   - Chính sách giá theo độ tuổi:
-     * Người lớn (từ 12 tuổi trở lên): 100% giá niêm yết.
-     * Trẻ em (5 đến 11 tuổi): Mặc định 75% giá người lớn (hoặc theo cấu hình từng tour hiển thị khi đặt; suất ăn riêng, ghế riêng, ngủ chung phòng bố mẹ).
-     * Trẻ nhỏ (2 đến 4 tuổi): 50% giá người lớn (ghế riêng, ngủ chung giường với người lớn).
-     * Em bé (dưới 2 tuổi): Miễn phí 100% (bố mẹ tự túc ăn uống).
-     * Phụ thu phòng đơn: Áp dụng cho khách từ 12 tuổi trở lên nếu có nhu cầu ngủ riêng 1 phòng.
+   - Chính sách giá theo độ tuổi (QUAN TRỌNG — ƯU TIÊN GIÁ RIÊNG TỪNG TOUR):
+     * Mỗi tour trong kết quả searchTours / getTourDetailsAndItinerary đều có trường age_pricing (child_percent, child_price_vnd, toddler_percent, toddler_price_vnd, infant_price_vnd, single_supplement_vnd).
+     * KHI BÁO GIÁ HOẶC TÍNH TỔNG CHI PHÍ CHO MỘT TOUR CỤ THỂ, BẮT BUỘC dùng đúng age_pricing của chính tour đó (ví dụ nếu tour cấu hình trẻ em 50% hoặc 15.000đ, trẻ nhỏ 0đ thì PHẢI tính theo đúng số đó, TUYỆT ĐỐI KHÔNG tự áp cứng mặc định 75% / 50%).
+     * Chỉ dùng mức mặc định chung khi khách hỏi chính sách chung không gắn với tour cụ thể:
+       • Người lớn (từ 12 tuổi trở lên): 100% giá niêm yết.
+       • Trẻ em (5 đến 11 tuổi): Mặc định 75% giá người lớn (hoặc theo cấu hình riêng từng tour trong age_pricing).
+       • Trẻ nhỏ (2 đến 4 tuổi): Mặc định 50% giá người lớn (hoặc theo cấu hình riêng từng tour trong age_pricing).
+       • Em bé (dưới 2 tuổi): Mặc định miễn phí 100% (hoặc theo age_pricing).
+       • Phụ thu phòng đơn: Áp dụng cho khách từ 12 tuổi trở lên nếu có nhu cầu ngủ riêng 1 phòng (theo single_supplement_vnd nếu có).
    - Chính sách hủy tour & hoàn tiền:
      * Hủy trước >= 30 ngày khởi hành: Phí 0% (Hoàn 100%).
      * Hủy trước 15 - 29 ngày: Phí 30% (Hoàn 70%).
@@ -638,7 +641,7 @@ function extractBudgetFromText(rawText = '') {
   }
 
   // Pattern B: "5 triệu", "5 trieu", "5tr", "5 tr", "5 củ", "5 cu", "5.5 triệu", "5,5tr"
-  const millionRegex = /(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu)\b/i;
+  const millionRegex = /(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu)(?![a-zA-ZÀ-ỹ])/i;
   const millionMatch = text.match(millionRegex);
   if (millionMatch) {
     const num = parseFloat(millionMatch[1].replace(',', '.'));
@@ -648,7 +651,7 @@ function extractBudgetFromText(rawText = '') {
   }
 
   // Pattern C: "5000k", "3500 k"
-  const kRegex = /(\d+(?:[.,]\d+)?)\s*k\b/i;
+  const kRegex = /(\d+(?:[.,]\d+)?)\s*k(?![a-zA-ZÀ-ỹ])/i;
   const kMatch = text.match(kRegex);
   if (kMatch) {
     const num = parseFloat(kMatch[1].replace(',', '.'));
@@ -1224,6 +1227,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
       if (tourRes.count > 0) {
         usedTools.push('searchTours');
         const tour = tourRes.tours[0];
+        const ap = tour.age_pricing || {};
         const basePrice = Number(tour.base_price_vnd || 0);
         const adults = familyComp.adultCount || 2;
         let sampleTotal = adults * basePrice;
@@ -1232,13 +1236,26 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         ];
 
         for (const c of familyComp.children) {
-          const rate = c.age < 2 ? 0 : c.age < 5 ? 0.5 : c.age < 12 ? 0.75 : 1.0;
-          const childP = Math.round(basePrice * rate);
+          let childP;
+          let pctLabel;
+          if (c.age < 2) {
+            childP = ap.infant_price_vnd !== undefined ? Number(ap.infant_price_vnd) : 0;
+            pctLabel = ap.infant_percent !== undefined ? ap.infant_percent : 0;
+          } else if (c.age < 5) {
+            childP = ap.toddler_price_vnd !== undefined ? Number(ap.toddler_price_vnd) : Math.round(basePrice * 0.5);
+            pctLabel = ap.toddler_percent !== undefined ? ap.toddler_percent : 50;
+          } else if (c.age < 12) {
+            childP = ap.child_price_vnd !== undefined ? Number(ap.child_price_vnd) : Math.round(basePrice * 0.75);
+            pctLabel = ap.child_percent !== undefined ? ap.child_percent : 75;
+          } else {
+            childP = basePrice;
+            pctLabel = 100;
+          }
           const cTotal = childP * (c.count || 1);
           sampleTotal += cTotal;
           const label = c.age < 2 ? 'Em bé (< 2 tuổi)' : `Bé ${Math.round(c.age)} tuổi`;
           sampleLines.push(
-            `  - 👶 **${c.count || 1} ${label} (${Math.round(rate * 100)}%):** ${c.count || 1} × ${childP.toLocaleString('vi-VN')} ₫ = **${cTotal.toLocaleString('vi-VN')} ₫**`
+            `  - 👶 **${c.count || 1} ${label} (${pctLabel}%):** ${c.count || 1} × ${childP.toLocaleString('vi-VN')} ₫ = **${cTotal.toLocaleString('vi-VN')} ₫**`
           );
         }
 
@@ -1296,6 +1313,7 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
         detail_path: '/tours',
         destination: matchedDest ? matchedDest.dest : 'Đà Lạt'
       };
+      const ap = tour.age_pricing || {};
       const basePrice = userPrice || Number(tour.base_price_vnd || 0);
       let total = 0;
       const lines = [];
@@ -1310,23 +1328,25 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
       for (const c of familyComp.children) {
         const age = c.age;
         const count = c.count || 1;
-        let rate = 1;
+        let pricePerChild;
         let group = '';
         if (age < 2) {
-          rate = 0;
-          group = `Em bé (Dưới 2 tuổi - Miễn phí 100%)`;
+          const pct = !userPrice && ap.infant_percent !== undefined ? ap.infant_percent : 0;
+          pricePerChild = !userPrice && ap.infant_price_vnd !== undefined ? Number(ap.infant_price_vnd) : 0;
+          group = pricePerChild === 0 ? `Em bé (Dưới 2 tuổi - Miễn phí 100%)` : `Em bé (Dưới 2 tuổi - ${pct}%)`;
         } else if (age < 5) {
-          rate = 0.5;
-          group = `Trẻ nhỏ ${Math.round(age)} tuổi (2 - 4 tuổi - 50%)`;
+          const pct = !userPrice && ap.toddler_percent !== undefined ? ap.toddler_percent : 50;
+          pricePerChild = !userPrice && ap.toddler_price_vnd !== undefined ? Number(ap.toddler_price_vnd) : Math.round(basePrice * 0.5);
+          group = pricePerChild === 0 ? `Trẻ nhỏ ${Math.round(age)} tuổi (2 - 4 tuổi - Miễn phí)` : `Trẻ nhỏ ${Math.round(age)} tuổi (2 - 4 tuổi - ${pct}%)`;
         } else if (age < 12) {
-          rate = 0.75;
-          group = `Trẻ em ${Math.round(age)} tuổi (5 - 11 tuổi - 75%)`;
+          const pct = !userPrice && ap.child_percent !== undefined ? ap.child_percent : 75;
+          pricePerChild = !userPrice && ap.child_price_vnd !== undefined ? Number(ap.child_price_vnd) : Math.round(basePrice * 0.75);
+          group = `Trẻ em ${Math.round(age)} tuổi (5 - 11 tuổi - ${pct}%)`;
         } else {
-          rate = 1.0;
+          pricePerChild = basePrice;
           group = `Trẻ ${Math.round(age)} tuổi (Từ 12 tuổi trở lên - 100%)`;
         }
 
-        const pricePerChild = Math.round(basePrice * rate);
         const childTotal = pricePerChild * count;
         total += childTotal;
         lines.push(

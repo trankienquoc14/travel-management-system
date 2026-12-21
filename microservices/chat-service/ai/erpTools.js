@@ -221,6 +221,43 @@ function formatDateVi(d) {
   return dt.toLocaleDateString('vi-VN');
 }
 
+function extractTourAgePricing(basePrice, rawDesignData) {
+  const adultVnd = Math.round(Number(basePrice || 0));
+  let parsedDesign = null;
+  if (rawDesignData) {
+    try {
+      parsedDesign = typeof rawDesignData === 'string' ? JSON.parse(rawDesignData) : rawDesignData;
+    } catch {
+      parsedDesign = null;
+    }
+  }
+  const ageMult = parsedDesign?.costConfig?.ageMultiplier || {};
+  const calc = (type, defaultPct) => {
+    const cfg = ageMult[type];
+    const pct = cfg && cfg.percent !== undefined && cfg.percent !== null ? Number(cfg.percent) : defaultPct;
+    const surcharge = cfg && cfg.fixed_surcharge !== undefined && cfg.fixed_surcharge !== null ? Number(cfg.fixed_surcharge) : 0;
+    const price = Math.round(adultVnd * (pct / 100) + surcharge);
+    return { pct, surcharge, price };
+  };
+
+  const child = calc('child', 75);
+  const toddler = calc('toddler', 50);
+  const infant = calc('infant', 0);
+  const singleSupplement = Math.round(Number(parsedDesign?.costConfig?.variable?.singleSupplement || 0));
+
+  return {
+    is_custom_configured: Boolean(ageMult.child || ageMult.toddler || ageMult.infant),
+    adult_price_vnd: adultVnd,
+    child_percent: child.pct,
+    child_price_vnd: child.price,
+    toddler_percent: toddler.pct,
+    toddler_price_vnd: toddler.price,
+    infant_percent: infant.pct,
+    infant_price_vnd: infant.price,
+    single_supplement_vnd: singleSupplement
+  };
+}
+
 const DESTINATION_ALIAS_GROUPS = [
   ['tp. hồ chí minh', 'hồ chí minh', 'sài gòn', 'vũng tàu', 'bà rịa', 'bà rịa - vũng tàu', 'hồ tràm', 'côn đảo', 'bình dương'],
   ['lâm đồng', 'đà lạt', 'đắk nông'],
@@ -333,6 +370,7 @@ async function searchTours(pool, args = {}) {
       t.destination,
       t.duration_days,
       t.base_price,
+      t.design_data,
       LEFT(COALESCE(t.description, ''), 240) AS short_description,
       (
         SELECT d.departure_date
@@ -365,7 +403,7 @@ async function searchTours(pool, args = {}) {
     FROM tours t
     LEFT JOIN departures d ON t.tour_id = d.tour_id
     WHERE ${where.join(' AND ')}
-    GROUP BY t.tour_id, t.tour_name, t.destination, t.duration_days, t.base_price, t.description
+    GROUP BY t.tour_id, t.tour_name, t.destination, t.duration_days, t.base_price, t.design_data, t.description
     ORDER BY ${orderBy}
     LIMIT 8
   `;
@@ -395,6 +433,7 @@ async function searchTours(pool, args = {}) {
           t.destination,
           t.duration_days,
           t.base_price,
+          t.design_data,
           LEFT(COALESCE(t.description, ''), 240) AS short_description,
           (
             SELECT d.departure_date
@@ -427,7 +466,7 @@ async function searchTours(pool, args = {}) {
         FROM tours t
         LEFT JOIN departures d ON t.tour_id = d.tour_id
         WHERE ${altWhere.join(' AND ')}
-        GROUP BY t.tour_id, t.tour_name, t.destination, t.duration_days, t.base_price, t.description
+        GROUP BY t.tour_id, t.tour_name, t.destination, t.duration_days, t.base_price, t.design_data, t.description
         ORDER BY ${altOrder}
         LIMIT 4
       `;
@@ -440,6 +479,7 @@ async function searchTours(pool, args = {}) {
           destination: r.destination,
           duration_days: r.duration_days,
           base_price_vnd: Number(r.base_price || 0),
+          age_pricing: extractTourAgePricing(r.base_price, r.design_data),
           short_description: r.short_description,
           next_departure_date: formatDateVi(r.next_departure_date),
           next_departure_slots: Number(r.next_departure_slots || 0),
@@ -464,6 +504,7 @@ async function searchTours(pool, args = {}) {
         destination: r.destination,
         duration_days: r.duration_days,
         base_price_vnd: baseVnd,
+        age_pricing: extractTourAgePricing(baseVnd, r.design_data),
         promo_discount_percent: promoPct,
         discounted_price_vnd: discountedVnd,
         promo_departure_date: formatDateVi(r.promo_departure_date),
@@ -485,7 +526,7 @@ async function getTourDetailsAndItinerary(pool, args = {}) {
 
   if (tourId) {
     const [rows] = await pool.query(
-      `SELECT tour_id, tour_name, destination, duration_days, base_price, description
+      `SELECT tour_id, tour_name, destination, duration_days, base_price, design_data, description
        FROM tours WHERE tour_id = ? AND status = 'Active' LIMIT 1`,
       [Number(tourId)]
     );
@@ -493,7 +534,7 @@ async function getTourDetailsAndItinerary(pool, args = {}) {
   } else if (tourName && String(tourName).trim()) {
     const like = `%${String(tourName).trim()}%`;
     const [rows] = await pool.query(
-      `SELECT tour_id, tour_name, destination, duration_days, base_price, description
+      `SELECT tour_id, tour_name, destination, duration_days, base_price, design_data, description
        FROM tours
        WHERE status = 'Active' AND (is_custom IS NULL OR is_custom = 0)
          AND (tour_name LIKE ? OR destination LIKE ?)
@@ -540,6 +581,7 @@ async function getTourDetailsAndItinerary(pool, args = {}) {
       destination: tour.destination,
       duration_days: tour.duration_days,
       base_price_vnd: Number(tour.base_price || 0),
+      age_pricing: extractTourAgePricing(tour.base_price, tour.design_data),
       description: tour.description || '',
       detail_path: `/tour/${tour.tour_id}`
     },
