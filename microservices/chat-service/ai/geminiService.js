@@ -347,11 +347,17 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
   const budgetChipMatch = q.match(/^(?:ngân\s*sách|ngan\s*sach)\s+(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|k|nghìn|nghin)?(?:\s*\/\s*(?:khách|khach|người|nguoi))?$/i);
   const hasStartNextMonth = /\b(?:dau thang sau|đầu tháng sau)\b/i.test(normQ);
   const has15DaysLater = /\b(?:khoi hanh )?sau 15 ngay( nua)?\b/i.test(normQ);
+  const isNonDestUpdate = (subNormStr) =>
+    /\b(\d+\s*(?:ngay|dem|n\d*d?|nguoi|khach|tre em|tre nho|em be|trieu|tr|cu|k|dong|vnd)|ngay\s+\d|diem don|don tai|xuat phat|ngan sach|huong dan vien|hdv|khach san|xe limousine|may bay)\b/.test(subNormStr) ||
+    /\b\d{1,2}[/-]\d{1,2}\b/.test(subNormStr);
 
-  if (changeDestMatch && changeDestMatch[1]) {
-    const subNorm = normalizeVi(changeDestMatch[1]);
-    const matchedTargets = DEST_MAP.filter((d) => d.regex.test(subNorm));
-    const chosen = matchedTargets.length > 0 ? matchedTargets[matchedTargets.length - 1] : null;
+  const changeDestSubNorm = changeDestMatch?.[1] ? normalizeVi(changeDestMatch[1]) : '';
+  const changeDestTargets = changeDestMatch?.[1] ? DEST_MAP.filter((d) => d.regex.test(changeDestSubNorm)) : [];
+  const destChipSubNorm = destChipMatch?.[1] ? normalizeVi(destChipMatch[1]) : '';
+  const destChipEntry = destChipMatch?.[1] ? DEST_MAP.find((d) => d.regex.test(destChipSubNorm)) : null;
+
+  if (changeDestMatch && changeDestMatch[1] && (changeDestTargets.length > 0 || !isNonDestUpdate(changeDestSubNorm))) {
+    const chosen = changeDestTargets.length > 0 ? changeDestTargets[changeDestTargets.length - 1] : null;
     const daysM = changeDestMatch[1].match(/(\d+)\s*(?:ngày|ngay|n)\b/i);
     const destName = chosen ? chosen.dest : changeDestMatch[1].replace(/\b\d+\s*(?:ngày|ngay|n\d*đ?|đêm).*$/i, '').trim();
     if (destName) {
@@ -361,10 +367,13 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
         ? `TravelVN đã cập nhật lại điểm đến sang **${destName}** (${patchArgs.duration_days} ngày) rồi ạ.`
         : `TravelVN đã cập nhật lại điểm đến sang **${destName}** rồi ạ.`;
     }
-  } else if (destChipMatch && destChipMatch[1] && !/^(?:máy bay|xe|tàu)/i.test(destChipMatch[1].trim())) {
-    const subNorm = normalizeVi(destChipMatch[1]);
-    const destEntry = DEST_MAP.find((d) => d.regex.test(subNorm));
-    const destName = destEntry ? destEntry.dest : destChipMatch[1].trim();
+  } else if (
+    destChipMatch &&
+    destChipMatch[1] &&
+    !/^(?:máy bay|xe|tàu)/i.test(destChipMatch[1].trim()) &&
+    (destChipEntry || (!prevDraft.destination && !isNonDestUpdate(destChipSubNorm)))
+  ) {
+    const destName = destChipEntry ? destChipEntry.dest : destChipMatch[1].trim();
     const daysNum = destChipMatch[2] ? Number(destChipMatch[2]) : undefined;
     patchArgs = { destination: destName };
     if (daysNum && daysNum > 0) patchArgs.duration_days = daysNum;
