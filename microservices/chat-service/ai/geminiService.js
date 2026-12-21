@@ -263,7 +263,7 @@ function enrichPrepareCustomTourArgs(args = {}, question = '', conversationHisto
   if (prev) {
     if (!nextArgs.destination && prev.destination) nextArgs.destination = prev.destination;
     if (!nextArgs.pickup_location && prev.pickup_location) nextArgs.pickup_location = prev.pickup_location;
-    if (!nextArgs.departure_date && prev.departure_date) nextArgs.departure_date = prev.departure_date;
+    if (!nextArgs.clearDepartureDate && !nextArgs.departure_date && prev.departure_date) nextArgs.departure_date = prev.departure_date;
     if (!nextArgs.departure_time && prev.departure_time) nextArgs.departure_time = prev.departure_time;
     if ((nextArgs.duration_days === undefined || nextArgs.duration_days === null) && prev.duration_days) {
       nextArgs.duration_days = prev.duration_days;
@@ -340,15 +340,47 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
 
   let patchArgs = null;
   let confirmText = '';
+  const updatedFields = new Set();
 
   const destChipMatch = q.match(/^(?:đi|đổi(?:\s+ý)?(?:\s+sang)?|chuyển(?:\s+sang)?)\s+(.+?)(?:\s+(\d+)\s*n\s*(\d+)\s*đ)?$/i);
   const changeDestMatch = q.match(/(?:không\s+đi\s+.+?\s+nữa\s*(?:,?\s*mà\s*|\s+chuyển\s+sang\s+|\s+đổi\s+sang\s+)?(?:đi\s+)?|đổi\s+(?:ý|sang|qua)\s+(?:đi\s+)?)(.+)$/i);
   const pickupMatch = q.match(/^(?:đón tại|xuất phát từ)\s+(.+)$/i);
   const budgetChipMatch = q.match(/^(?:ngân\s*sách|ngan\s*sach)\s+(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|k|nghìn|nghin)?(?:\s*\/\s*(?:khách|khach|người|nguoi))?$/i);
-  const hasStartNextMonth = /\b(?:dau thang sau|đầu tháng sau)\b/i.test(normQ);
-  const has15DaysLater = /\b(?:khoi hanh )?sau 15 ngay( nua)?\b/i.test(normQ);
+  const hasStartNextMonth = /\b(?:dau thang sau)\b/i.test(normQ);
+  const relDaysMatch = normQ.match(/(?:^|\b)(?:khoi hanh\s*)?(?:sau\s*)?(\d{1,3})\s*ngay\s*(?:nua|toi|sau)\b|\b(?:khoi hanh\s*)?sau\s*(\d{1,3})\s*ngay\b/i);
+  const relWeeksMatch = normQ.match(/\b(?:khoi hanh\s*)?sau\s*(\d{1,2})\s*tuan(?:\s*(?:nua|toi))?\b/i);
+  const hasThisWeekend = /\bcuoi tuan nay\b/i.test(normQ);
+  const hasNextWeekend = /\bcuoi tuan sau\b/i.test(normQ);
+  const hasRelDateExpr = Boolean(hasStartNextMonth || relDaysMatch || relWeeksMatch || hasThisWeekend || hasNextWeekend);
+
+  const resolveRelDateIso = () => {
+    const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    todayVN.setHours(0, 0, 0, 0);
+    let targetDate = null;
+    if (relDaysMatch) {
+      const daysAhead = Number(relDaysMatch[1] || relDaysMatch[2]);
+      targetDate = new Date(todayVN.getTime() + daysAhead * 86400000);
+    } else if (relWeeksMatch) {
+      const weeksAhead = Number(relWeeksMatch[1]);
+      targetDate = new Date(todayVN.getTime() + weeksAhead * 7 * 86400000);
+    } else if (hasThisWeekend || hasNextWeekend) {
+      const dow = todayVN.getDay();
+      let daysToSat = (6 - dow + 7) % 7;
+      if (daysToSat === 0) daysToSat = 7;
+      if (hasNextWeekend && daysToSat < 10) daysToSat += 7;
+      targetDate = new Date(todayVN.getTime() + daysToSat * 86400000);
+    } else if (hasStartNextMonth) {
+      targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 1, 1);
+      if (Math.ceil((targetDate.getTime() - todayVN.getTime()) / 86400000) < 10) {
+        targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 2, 1);
+      }
+    }
+    if (!targetDate) return '';
+    return `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+  };
+
   const isNonDestUpdate = (subNormStr) =>
-    /\b(\d+\s*(?:ngay|dem|n\d*d?|nguoi|khach|tre em|tre nho|em be|trieu|tr|cu|k|dong|vnd)|ngay\s+\d|diem don|don tai|xuat phat|ngan sach|huong dan vien|hdv|khach san|xe limousine|may bay)\b/.test(subNormStr) ||
+    /\b(\d+\s*(?:ngay|dem|n\d*d?|tuan|nguoi|khach|tre em|tre nho|em be|trieu|tr|cu|k|dong|vnd)|ngay\s+\d|diem don|don tai|xuat phat|ngan sach|huong dan vien|hdv|khach san|xe limousine|may bay|cuoi tuan|thang sau)\b/.test(subNormStr) ||
     /\b\d{1,2}[/-]\d{1,2}\b/.test(subNormStr);
 
   const changeDestSubNorm = changeDestMatch?.[1] ? normalizeVi(changeDestMatch[1]) : '';
@@ -362,10 +394,11 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     const destName = chosen ? chosen.dest : changeDestMatch[1].replace(/\b\d+\s*(?:ngày|ngay|n\d*đ?|đêm).*$/i, '').trim();
     if (destName) {
       patchArgs = { destination: destName };
-      if (daysM && Number(daysM[1]) > 0) patchArgs.duration_days = Number(daysM[1]);
-      confirmText = patchArgs.duration_days
-        ? `TravelVN đã cập nhật lại điểm đến sang **${destName}** (${patchArgs.duration_days} ngày) rồi ạ.`
-        : `TravelVN đã cập nhật lại điểm đến sang **${destName}** rồi ạ.`;
+      updatedFields.add('destination');
+      if (daysM && Number(daysM[1]) > 0) {
+        patchArgs.duration_days = Number(daysM[1]);
+        updatedFields.add('duration_days');
+      }
     }
   } else if (
     destChipMatch &&
@@ -376,57 +409,40 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     const destName = destChipEntry ? destChipEntry.dest : destChipMatch[1].trim();
     const daysNum = destChipMatch[2] ? Number(destChipMatch[2]) : undefined;
     patchArgs = { destination: destName };
-    if (daysNum && daysNum > 0) patchArgs.duration_days = daysNum;
-    confirmText = daysNum
-      ? `TravelVN đã ghi nhận điểm đến **${destName}** (${daysNum} ngày) rồi ạ.`
-      : `TravelVN đã ghi nhận điểm đến **${destName}** rồi ạ.`;
+    updatedFields.add('destination');
+    if (daysNum && daysNum > 0) {
+      patchArgs.duration_days = daysNum;
+      updatedFields.add('duration_days');
+    }
   } else if (pickupMatch && pickupMatch[1]) {
     let loc = pickupMatch[1].trim();
-    loc = loc.replace(/,?\s*(?:đi|khởi hành)?\s*(?:đầu tháng sau|sau \d+ ngày nữa|\d{1,2}\/\d{1,2}(?:\/\d{4})?).*$/i, '').trim();
+    loc = loc.replace(/,?\s*(?:đi|khởi hành)?\s*(?:đầu tháng sau|sau \d+ (?:ngày|tuần) nữa|\d+ ngày nữa|\d{1,2}\/\d{1,2}(?:\/\d{4})?).*$/i, '').trim();
     patchArgs = { pickup_location: loc };
-    confirmText = `TravelVN đã ghi nhận điểm đón tại **${loc}** rồi ạ.`;
-    if (hasStartNextMonth || has15DaysLater) {
-      const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-      todayVN.setHours(0, 0, 0, 0);
-      let targetDate = has15DaysLater
-        ? new Date(todayVN.getTime() + 15 * 86400000)
-        : new Date(todayVN.getFullYear(), todayVN.getMonth() + 1, 1);
-      if (!has15DaysLater && Math.ceil((targetDate.getTime() - todayVN.getTime()) / 86400000) < 10) {
-        targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 2, 1);
+    updatedFields.add('pickup_location');
+    if (hasRelDateExpr) {
+      const iso = resolveRelDateIso();
+      if (iso) {
+        patchArgs.departure_date = iso;
+        updatedFields.add('departure_date');
       }
-      const iso = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
-      const vnLabel = `${String(targetDate.getDate()).padStart(2, '0')}/${String(targetDate.getMonth() + 1).padStart(2, '0')}/${targetDate.getFullYear()}`;
-      patchArgs.departure_date = iso;
-      confirmText = `TravelVN đã ghi nhận điểm đón tại **${loc}** và ngày khởi hành dự kiến **${vnLabel}** rồi ạ.`;
     }
   } else if (/^(?:thu bay|chu nhat|thứ bảy|chủ nhật)\s+\d{1,2}\/\d{1,2}\/\d{4}$/i.test(q.trim())) {
     const m = q.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
     if (m) {
       const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
       patchArgs = { departure_date: iso };
-      confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${q}** rồi ạ.`;
+      updatedFields.add('departure_date');
     }
-  } else if (has15DaysLater || hasStartNextMonth) {
-    const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-    todayVN.setHours(0, 0, 0, 0);
-    let targetDate;
-    if (has15DaysLater) {
-      targetDate = new Date(todayVN.getTime() + 15 * 86400000);
-    } else {
-      targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 1, 1);
-      const diffDays = Math.ceil((targetDate.getTime() - todayVN.getTime()) / 86400000);
-      if (diffDays < 10) {
-        targetDate = new Date(todayVN.getFullYear(), todayVN.getMonth() + 2, 1);
+  } else if (hasRelDateExpr && !/\b(?:di|den|tu)\b/.test(normQ) && !/\b\d+\s*(?:trieu|tr|nguoi|khach)\b/.test(normQ)) {
+    const iso = resolveRelDateIso();
+    if (iso) {
+      patchArgs = { departure_date: iso };
+      updatedFields.add('departure_date');
+      if (/may bay|máy bay/i.test(q)) {
+        patchArgs.transportMode = 'select';
+        patchArgs.transportCategory = 'plane';
       }
     }
-    const iso = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
-    const vnLabel = `${String(targetDate.getDate()).padStart(2, '0')}/${String(targetDate.getMonth() + 1).padStart(2, '0')}/${targetDate.getFullYear()}`;
-    patchArgs = { departure_date: iso };
-    if (/may bay|máy bay/i.test(q)) {
-      patchArgs.transportMode = 'select';
-      patchArgs.transportCategory = 'plane';
-    }
-    confirmText = `TravelVN đã lưu ngày khởi hành dự kiến là **${vnLabel}** rồi ạ.`;
   } else if (budgetChipMatch) {
     const rawNum = parseFloat(budgetChipMatch[1].replace(',', '.'));
     const unit = (budgetChipMatch[2] || '').toLowerCase();
@@ -434,129 +450,155 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
     const vnd = Math.round(rawNum * (isK ? 1000 : 1000000));
     if (vnd > 0) {
       patchArgs = { budget_estimate: vnd };
+      updatedFields.add('budget_estimate');
       if (vnd < 500000) {
         patchArgs.feasibilityWarnings = [
           `Ngân sách ${vnd.toLocaleString('vi-VN')} ₫/khách là quá thấp so với chi phí vận chuyển, ăn uống và lưu trú thực tế (thường từ 800.000 ₫/khách/ngày trở lên).`
         ];
       }
-      confirmText = `TravelVN đã ghi nhận mức ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách** rồi ạ.`;
     }
   } else if (normQ === 'khach san 4 sao') {
     patchArgs = { hotelMode: 'select', hotelCategory: 'luxury' };
-    confirmText = 'TravelVN đã cập nhật tùy chọn **Khách sạn 4-5 sao (cao cấp)** vào bản nháp cho bạn rồi ạ.';
+    updatedFields.add('hotelCategory');
   } else if (normQ === 'xe limousine rieng') {
     patchArgs = { transportMode: 'select', transportCategory: 'limousine' };
-    confirmText = 'TravelVN đã cập nhật phương tiện **Xe Limousine riêng** vào bản nháp cho bạn rồi ạ.';
+    updatedFields.add('transportCategory');
   } else if (normQ === 'them huong dan vien rieng') {
     patchArgs = { guideMode: 'company' };
-    confirmText = 'TravelVN đã bổ sung **Hướng dẫn viên riêng theo đoàn** vào bản nháp cho bạn rồi ạ.';
+    updatedFields.add('guideMode');
   } else if (/^(?:khong|ko|k)\s*(?:yeu cau|can|co|thue)?\s*(?:huong dan vien|hdv)|tu tuc\s*(?:huong dan vien|hdv)/.test(normQ)) {
     patchArgs = { guideMode: 'self' };
-    confirmText = 'TravelVN đã cập nhật tùy chọn **Tự túc hướng dẫn viên** vào bản nháp cho bạn rồi ạ.';
+    updatedFields.add('guideMode');
   } else {
     // 2. Xử lý cập nhật giữa chừng hoặc đa thông tin (multi-slot) trong 1 câu
     const isOffTopicOrQuery = /(chinh sach|huy tour|hoan tien|thanh toan|don hang|booking|gia ve|giam gia|khuyen mai|mo ban|danh sach tour|co tour nao|tu van vien|nhan vien)/.test(normQ);
     const hasQuestionMark = q.includes('?');
     if (!isOffTopicOrQuery && !hasQuestionMark) {
       const multiPatch = {};
-      const confirmParts = [];
 
-      if (!prevDraft.destination) {
-        const destEntry = DEST_MAP.find((d) => d.regex.test(normQ));
+      // 2a. Tách cặp "từ/đón ở A" và "đi/đến B" trước khi fallback quét toàn câu
+      const explicitDest = q.match(/(?:đi|đến|tới|tham quan|du lịch)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|đón|từ|xuất phát|vào|ngày|lúc|\d+\s*(?:ngày|n\d*đ|người|khách|triệu|tr|k)|\.(?:\s|$)|!|\?|$))/i);
+      const explicitPickup = q.match(/(?:đón tại|đón ở|xuất phát từ|khởi hành từ|từ)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|vào|ngày|lúc|đi\s+|đến\s+|\d+\s*(?:ngày|n\d*đ|người|khách|triệu|tr|k)|\.(?:\s|$)|!|\?|$))/i);
+
+      if (explicitDest && explicitDest[1]) {
+        const dNorm = normalizeVi(explicitDest[1]);
+        const dEntry = DEST_MAP.find((d) => d.regex.test(dNorm));
+        if (dEntry) {
+          multiPatch.destination = dEntry.dest;
+          updatedFields.add('destination');
+        }
+      } else if (!prevDraft.destination) {
+        const withoutPickupNorm = explicitPickup ? normalizeVi(q.replace(explicitPickup[0], '')) : normQ;
+        const destEntry = DEST_MAP.find((d) => d.regex.test(withoutPickupNorm));
         const wordsCount = q.split(/\s+/).filter(Boolean).length;
         if (destEntry) {
           multiPatch.destination = destEntry.dest;
-          confirmParts.push(`điểm đến **${destEntry.dest}**`);
-        } else if (wordsCount <= 5 && !/^\d/.test(q)) {
+          updatedFields.add('destination');
+        } else if (wordsCount <= 5 && !/^\d/.test(q) && !isNonDestUpdate(normQ)) {
           const destText = q.replace(/\b\d+\s*(?:ngày|n|đêm|đ).*$/i, '').trim();
           if (destText) {
             multiPatch.destination = destText;
-            confirmParts.push(`điểm đến **${destText}**`);
+            updatedFields.add('destination');
           }
         }
       }
 
-      const durMatch = q.match(/\b(\d{1,2})\s*(?:n\s*\d{0,2}\s*đ?|ngày(?:\s*\d{1,2}\s*đêm)?)\b/i);
+      // 2b. Số ngày/đêm (loại trừ cụm ngày tương đối như "16 ngày nữa" / "sau 12 ngày")
+      const qWithoutRelDate = q
+        .replace(/(?:khởi hành\s*)?(?:sau\s*)?\d{1,3}\s*ngày\s*(?:nữa|tới|sau)\b/gi, '')
+        .replace(/(?:khởi hành\s*)?sau\s*\d{1,3}\s*ngày\b/gi, '');
+      const durMatch = qWithoutRelDate.match(/\b(\d{1,2})\s*(?:n\s*\d{1,2}\s*đ?\b|ngày(?:\s*\d{1,2}\s*đêm)?\b)/i);
       if (durMatch && Number(durMatch[1]) > 0) {
-        const dNum = Number(durMatch[1]);
-        multiPatch.duration_days = dNum;
-        confirmParts.push(`thời lượng **${dNum > 1 ? `${dNum}N${dNum - 1}Đ` : '1 ngày'}**`);
+        multiPatch.duration_days = Number(durMatch[1]);
+        updatedFields.add('duration_days');
       }
 
-      const explicitPickup = q.match(/(?:đón tại|đón ở|xuất phát từ|khởi hành từ)\s+([A-Za-zÀ-ỹ0-9.\s-]+?)(?=\s*(?:,|vào|ngày|lúc|\d|\.(?:\s|$)|!|\?|$))/i);
+      // 2c. Điểm đón khách
       if (explicitPickup && explicitPickup[1]) {
         const locClean = explicitPickup[1].trim();
         if (locClean) {
           multiPatch.pickup_location = locClean;
-          confirmParts.push(`điểm đón tại **${locClean}**`);
+          updatedFields.add('pickup_location');
         }
       } else if (!prevDraft.pickup_location && !multiPatch.destination) {
         const wordsCount = q.split(/\s+/).filter(Boolean).length;
-        const looksLikeDateOrBudgetOrDur = /^\d{1,2}[/-]\d{1,2}/.test(q) || /\d+\s*(trieu|tr|k|dong|vnd|ngay|n\d*d)\b/.test(normQ);
-        if (wordsCount <= 6 && !looksLikeDateOrBudgetOrDur) {
+        const looksLikeDateOrBudgetOrDur = /^\d{1,2}[/-]\d{1,2}/.test(q) || /\d+\s*(trieu|tr|k|dong|vnd|ngay|tuan|n\d*d)\b/.test(normQ) || hasRelDateExpr;
+        if (wordsCount <= 6 && !looksLikeDateOrBudgetOrDur && !/^\d+$/.test(q)) {
           const locClean = q.replace(/^(?:đón tại|đón ở|xuất phát từ|khởi hành từ|từ|ở)\s+/i, '').trim();
           if (locClean) {
             multiPatch.pickup_location = locClean;
-            confirmParts.push(`điểm đón tại **${locClean}**`);
+            updatedFields.add('pickup_location');
           }
         }
       }
 
-      const ymd = q.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
-      const dmy = q.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/);
-      if (ymd) {
-        const iso = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
-        const dow = getVietnameseWeekdayFromISO(iso);
-        multiPatch.departure_date = iso;
-        confirmParts.push(`ngày khởi hành **${dow ? `${dow} ` : ''}${formatIsoToVnDate(iso)}**`);
-      } else if (dmy) {
-        const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-        todayVN.setHours(0, 0, 0, 0);
-        let yr = dmy[3] ? Number(dmy[3]) : todayVN.getFullYear();
-        const mo = Number(dmy[2]);
-        const dy = Number(dmy[1]);
-        if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
-          if (!dmy[3]) {
-            const candidate = new Date(yr, mo - 1, dy);
-            if (candidate < todayVN) yr += 1;
-          }
-          const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
-          const dow = getVietnameseWeekdayFromISO(iso);
+      // 2d. Ngày khởi hành (hỗ trợ hủy ngày cũ, ngày tương đối, hoặc ngày cụ thể)
+      if (/(?:khong|ko|huy|bo)\s*(?:di\s*)?ngay\s*\d{1,2}(?:[/-]\d{1,2})?\s*(?:nua)?|huy ngay khoi hanh/.test(normQ)) {
+        multiPatch.clearDepartureDate = true;
+        updatedFields.add('clearDepartureDate');
+      } else if (hasRelDateExpr) {
+        const iso = resolveRelDateIso();
+        if (iso) {
           multiPatch.departure_date = iso;
-          confirmParts.push(`ngày khởi hành **${dow ? `${dow} ` : ''}${formatIsoToVnDate(iso)}**`);
+          updatedFields.add('departure_date');
+        }
+      } else {
+        const ymd = q.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+        const dmy = q.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/);
+        if (ymd) {
+          multiPatch.departure_date = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+          updatedFields.add('departure_date');
+        } else if (dmy) {
+          const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+          todayVN.setHours(0, 0, 0, 0);
+          let yr = dmy[3] ? Number(dmy[3]) : todayVN.getFullYear();
+          const mo = Number(dmy[2]);
+          const dy = Number(dmy[1]);
+          if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+            if (!dmy[3]) {
+              const candidate = new Date(yr, mo - 1, dy);
+              if (candidate < todayVN) yr += 1;
+            }
+            multiPatch.departure_date = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+            updatedFields.add('departure_date');
+          }
         }
       }
 
-      const adultsM = normQ.match(/(\d+)\s*(?:nguoi lon|lon)\b/);
-      const childrenM = normQ.match(/(\d+)\s*(?:tre em)\b/);
-      const toddlersM = normQ.match(/(\d+)\s*(?:tre nho)\b/);
-      const infantsM = normQ.match(/(\d+)\s*(?:em be|so sinh)\b/);
-      const genericPaxM = !adultsM ? normQ.match(/(\d+)\s*(?:nguoi|khach)\b/) : null;
-      if (adultsM || childrenM || toddlersM || infantsM || genericPaxM) {
-        const paxParts = [];
-        if (adultsM || genericPaxM) {
-          const aCount = Number((adultsM || genericPaxM)[1]);
-          multiPatch.adults = aCount;
-          paxParts.push(`${aCount} người lớn`);
+      // 2e. Số lượng khách (tuyệt đối hoặc thêm/bớt tương đối)
+      const relPaxM = normQ.match(/(them|bot|giam)\s*(\d+)\s*(nguoi lon|tre em|tre nho|em be|be|nguoi|khach)\b/);
+      if (relPaxM) {
+        const sign = relPaxM[1] === 'them' ? 1 : -1;
+        const delta = Number(relPaxM[2]) * sign;
+        const pRole = relPaxM[3];
+        const prevPax = prevDraft.participants || { adults: 1, children: 0, toddlers: 0, infants: 0 };
+        if (/tre em|be/.test(pRole) && !/em be/.test(pRole)) {
+          multiPatch.children = Math.max(0, Number(prevPax.children || 0) + delta);
+        } else if (/tre nho/.test(pRole)) {
+          multiPatch.toddlers = Math.max(0, Number(prevPax.toddlers || 0) + delta);
+        } else if (/em be/.test(pRole)) {
+          multiPatch.infants = Math.max(0, Number(prevPax.infants || 0) + delta);
+        } else {
+          multiPatch.adults = Math.max(1, Number(prevPax.adults || 1) + delta);
         }
-        if (childrenM) {
-          const cCount = Number(childrenM[1]);
-          multiPatch.children = cCount;
-          paxParts.push(`${cCount} trẻ em`);
+        updatedFields.add('participants');
+      } else {
+        const adultsM = normQ.match(/(\d+)\s*(?:nguoi lon|lon)\b/);
+        const childrenM = normQ.match(/(\d+)\s*(?:tre em)\b/);
+        const toddlersM = normQ.match(/(\d+)\s*(?:tre nho)\b/);
+        const infantsM = normQ.match(/(\d+)\s*(?:em be|so sinh)\b/);
+        const genericPaxM = !adultsM ? normQ.match(/(\d+)\s*(?:nguoi|khach)\b/) : null;
+        if (adultsM || childrenM || toddlersM || infantsM || genericPaxM) {
+          if (adultsM || genericPaxM) multiPatch.adults = Number((adultsM || genericPaxM)[1]);
+          if (childrenM) multiPatch.children = Number(childrenM[1]);
+          if (toddlersM) multiPatch.toddlers = Number(toddlersM[1]);
+          if (infantsM) multiPatch.infants = Number(infantsM[1]);
+          updatedFields.add('participants');
         }
-        if (toddlersM) {
-          const tCount = Number(toddlersM[1]);
-          multiPatch.toddlers = tCount;
-          paxParts.push(`${tCount} trẻ nhỏ`);
-        }
-        if (infantsM) {
-          const iCount = Number(infantsM[1]);
-          multiPatch.infants = iCount;
-          paxParts.push(`${iCount} em bé`);
-        }
-        confirmParts.push(`số lượng **${paxParts.join(', ')}**`);
       }
 
+      // 2f. Ngân sách (hỗ trợ tổng cả đoàn vs mỗi khách)
+      const isGroupBudget = /(?:tong|ca doan|ca nhom|cho ca nha)/.test(normQ);
       const bm = normQ.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|m)(?:\s*(\d))?(?=\s|$|\/|k)/);
       const rawNum = normQ.match(/^(\d{6,9})(?:\s*(?:d|dong|vnd))?$/);
       if (bm) {
@@ -565,27 +607,61 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
         const vnd = Math.round((baseM + decPart) * 1000000);
         if (vnd > 0) {
           multiPatch.budget_estimate = vnd;
-          confirmParts.push(`ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách**`);
+          if (isGroupBudget) multiPatch.budgetIsGroupTotal = true;
+          updatedFields.add('budget_estimate');
         }
       } else if (rawNum) {
         const vnd = Number(rawNum[1]);
         if (vnd > 0) {
           multiPatch.budget_estimate = vnd;
-          confirmParts.push(`ngân sách khoảng **${vnd.toLocaleString('vi-VN')} đ/khách**`);
+          if (isGroupBudget) multiPatch.budgetIsGroupTotal = true;
+          updatedFields.add('budget_estimate');
         }
       }
 
+      // 2g. Số trần ("4", "5") theo ngữ cảnh slot đang hỏi (missingFields[0])
+      if (Object.keys(multiPatch).length === 0 && /^\d{1,2}$/.test(q)) {
+        const numVal = Number(q);
+        const missingList = Array.isArray(currentCustomTourDraft.missingFields) ? currentCustomTourDraft.missingFields : [];
+        const firstMissing = missingList[0] || (!prevDraft.duration_days ? 'Số ngày/đêm' : (!prevDraft.budget_estimate ? 'Ngân sách' : ''));
+        if (firstMissing.includes('Số ngày') && numVal >= 1 && numVal <= 30) {
+          multiPatch.duration_days = numVal;
+          updatedFields.add('duration_days');
+        } else if (firstMissing.includes('Ngân sách') && numVal >= 1 && numVal <= 99) {
+          multiPatch.budget_estimate = numVal * 1000000;
+          updatedFields.add('budget_estimate');
+        }
+      }
+
+      // 2h. Hướng dẫn viên / Khách sạn / Xe trong câu tự do
       if (/(?:khong|ko|k)\s*(?:yeu cau|can|co|thue)?\s*(?:huong dan vien|hdv)|tu tuc\s*(?:huong dan vien|hdv)/.test(normQ)) {
         multiPatch.guideMode = 'self';
-        confirmParts.push('**Tự túc hướng dẫn viên**');
+        updatedFields.add('guideMode');
       } else if (/(?:them|can|co|thue)\s*(?:huong dan vien|hdv)/.test(normQ)) {
         multiPatch.guideMode = 'company';
-        confirmParts.push('**Hướng dẫn viên riêng**');
+        updatedFields.add('guideMode');
+      }
+      if (/(?:bo|huy|khong di|khong chon)\s*(?:xe\s*)?limousine|xe thuong|xe tieu chuan/.test(normQ)) {
+        multiPatch.transportMode = 'select';
+        multiPatch.transportCategory = 'standard';
+        updatedFields.add('transportCategory');
+      } else if (/xe limousine/.test(normQ)) {
+        multiPatch.transportMode = 'select';
+        multiPatch.transportCategory = 'limousine';
+        updatedFields.add('transportCategory');
+      }
+      if (/(?:khach san|ks)\s*(?:2|3)\s*sao|khach san tieu chuan|(?:bo|huy)\s*(?:khach san|ks)\s*4\s*sao/.test(normQ)) {
+        multiPatch.hotelMode = 'select';
+        multiPatch.hotelCategory = 'standard';
+        updatedFields.add('hotelCategory');
+      } else if (/(?:khach san|ks)\s*(?:4|5)\s*sao|khach san cao cap/.test(normQ)) {
+        multiPatch.hotelMode = 'select';
+        multiPatch.hotelCategory = 'luxury';
+        updatedFields.add('hotelCategory');
       }
 
       if (Object.keys(multiPatch).length > 0) {
         patchArgs = multiPatch;
-        confirmText = `TravelVN đã ghi nhận ${confirmParts.join(', ')} rồi ạ.`;
       }
     }
   }
@@ -595,6 +671,44 @@ async function tryFastPathCustomTourChip(pool, question, conversationHistory = [
   const mergedArgs = enrichPrepareCustomTourArgs(patchArgs, question, conversationHistory, currentCustomTourDraft);
   const draftResult = await prepareCustomTourDraft(pool, mergedArgs);
   const missing = Array.isArray(draftResult.missingFields) ? draftResult.missingFields : [];
+  const dOut = draftResult.draft || {};
+
+  // Single Source of Truth: luôn tạo confirmText từ draftResult.draft đã chuẩn hóa
+  if (!confirmText) {
+    const parts = [];
+    if (updatedFields.has('destination') && dOut.destination) parts.push(`điểm đến **${dOut.destination}**`);
+    if (updatedFields.has('duration_days') && dOut.duration_days) {
+      parts.push(`thời lượng **${dOut.duration_days > 1 ? `${dOut.duration_days}N${dOut.duration_days - 1}Đ` : '1 ngày'}**`);
+    }
+    if (updatedFields.has('pickup_location') && dOut.pickup_location) parts.push(`điểm đón tại **${dOut.pickup_location}**`);
+    if (updatedFields.has('clearDepartureDate')) parts.push('đã **xóa ngày khởi hành cũ**');
+    if (updatedFields.has('departure_date') && dOut.departure_date_vn) {
+      parts.push(`ngày khởi hành **${dOut.departure_weekday ? `${dOut.departure_weekday} ` : ''}${dOut.departure_date_vn}**`);
+    }
+    if (updatedFields.has('participants') && dOut.participants) {
+      const p = dOut.participants;
+      const paxList = [`${p.adults || 1} người lớn`];
+      if (p.children > 0) paxList.push(`${p.children} trẻ em`);
+      if (p.toddlers > 0) paxList.push(`${p.toddlers} trẻ nhỏ`);
+      if (p.infants > 0) paxList.push(`${p.infants} em bé`);
+      parts.push(`số lượng **${paxList.join(', ')}**`);
+    }
+    if (updatedFields.has('budget_estimate') && dOut.budget_estimate) {
+      parts.push(`ngân sách khoảng **${Number(dOut.budget_estimate).toLocaleString('vi-VN')} đ/khách**`);
+    }
+    if (updatedFields.has('hotelCategory')) {
+      parts.push(dOut.hotelCategory === 'luxury' ? '**Khách sạn 4-5 sao (cao cấp)**' : '**Khách sạn tiêu chuẩn**');
+    }
+    if (updatedFields.has('transportCategory')) {
+      parts.push(dOut.transportCategory === 'limousine' ? '**Xe Limousine riêng**' : '**Xe du lịch tiêu chuẩn**');
+    }
+    if (updatedFields.has('guideMode')) {
+      parts.push(dOut.guideMode === 'self' ? '**Tự túc hướng dẫn viên**' : '**Hướng dẫn viên riêng theo đoàn**');
+    }
+    confirmText = parts.length > 0
+      ? `TravelVN đã ghi nhận ${parts.join(', ')} rồi ạ.`
+      : 'TravelVN đã cập nhật bản nháp tour cho bạn rồi ạ.';
+  }
 
   if (draftResult.dateWarning) {
     const replyText = `${draftResult.dateWarning}\n\nBạn vui lòng chọn lại một **ngày khởi hành** hợp lệ (từ ngày **${draftResult.draft?.minValidDateVn || draftResult.draft?.minValidDateStr || ''}** trở đi) giúp TravelVN nhé!`;

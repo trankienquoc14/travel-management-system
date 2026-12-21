@@ -810,7 +810,9 @@ const CustomerAIChatWidget = () => {
                           <span>• 💰 {Number(m.customTourDraft.draft.budget_estimate).toLocaleString('vi-VN')}đ/khách</span>
                         )}
                         {m.customTourDraft.draft.hotelCategory === 'luxury' && <span>• 🏨 KS 4 sao</span>}
+                        {m.customTourDraft.draft.hotelCategory === 'standard' && <span>• 🏨 KS tiêu chuẩn</span>}
                         {m.customTourDraft.draft.transportCategory === 'limousine' && <span>• 🚘 Xe Limousine</span>}
+                        {m.customTourDraft.draft.transportCategory === 'standard' && <span>• 🚐 Xe tiêu chuẩn</span>}
                         {m.customTourDraft.draft.guideMode === 'company' && <span>• 🧑‍✈️ Có HDV riêng</span>}
                         {m.customTourDraft.draft.guideMode === 'self' && <span>• 🧭 Tự túc hướng dẫn viên</span>}
                       </div>
