@@ -654,9 +654,11 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
     const matchResult = compareFaceDescriptors(liveDescriptor, activeProfileDesc);
     const rawConf = matchResult.confidence;
 
-    // 🌟 BỘ LỌC LÀM MỊN ĐIỂM SỐ EMA
+    // 🌟 BỘ LỌC LÀM MỊN ĐIỂM SỐ EMA (không kéo trễ điểm dưới 75% khi vừa khớp lại)
     const prevSmoothed = smoothedScoreRef.current;
-    const smoothed = prevSmoothed > 0 ? (prevSmoothed * 0.65 + rawConf * 0.35) : rawConf;
+    const smoothed = (prevSmoothed > 0 && !(matchResult.matched && prevSmoothed < 75))
+      ? (prevSmoothed * 0.65 + rawConf * 0.35)
+      : rawConf;
     smoothedScoreRef.current = smoothed;
     const finalScore = parseFloat(smoothed.toFixed(1));
 
@@ -726,6 +728,7 @@ const GPSCheckInWidget = ({ compact = false, onCheckInSuccess }) => {
       }
       hasAutoTriggeredRef.current = false;
       consecutiveMatchesRef.current = 0;
+      smoothedScoreRef.current = 0;
       mismatchCountRef.current += 1;
       verifiedLockUntilRef.current = 0;
       setFaceVerified(false);
