@@ -3,6 +3,8 @@
  * All queries are strictly read-only, parameterized, bounded, and enforce JWT ownership for personal data.
  */
 
+const { sortPlacesByProximity } = require('./placesCoordinates');
+
 let Type = { OBJECT: 'OBJECT', STRING: 'STRING', NUMBER: 'NUMBER', BOOLEAN: 'BOOLEAN', ARRAY: 'ARRAY' };
 try {
   const genai = require('@google/genai');
@@ -761,14 +763,27 @@ async function prepareCustomTourDraft(pool, args = {}) {
     }
   }
 
-  // 2. Khớp các điểm tham quan với bảng places của tỉnh đó (hoặc tự gợi ý nếu khách chưa nêu tên cụ thể)
+  // 2. Khớp các điểm tham quan với bảng places của tỉnh đó (hoặc tự gợi ý có ràng buộc ngân sách + cự ly)
   const matchedPlaceIds = [];
   const matchedPlaceNames = [];
   const unmatchedActivities = [];
   const rawActivities = Array.isArray(args.activityKeywords) ? args.activityKeywords : [];
+
+  const adultsForBudget = Math.max(1, Math.round(Number(args.adults || 1)));
+  const childrenForBudget = Math.max(0, Math.round(Number(args.children || 0)));
+  const toddlersForBudget = Math.max(0, Math.round(Number(args.toddlers || 0)));
+  let effectiveBudgetPerPax = Number(args.budget_estimate || 0);
+  if (effectiveBudgetPerPax > 0 && args.budgetIsGroupTotal) {
+    effectiveBudgetPerPax = Math.round(effectiveBudgetPerPax / Math.max(1, adultsForBudget + childrenForBudget + toddlersForBudget));
+  }
+
   if (matchedDestinationId) {
     const [placeRows] = await pool.query(
-      `SELECT place_id, place_name AS name FROM places WHERE destination_id = ? AND LOWER(COALESCE(category, '')) NOT IN ('ăn uống', 'nhà hàng', 'ẩm thực', 'restaurant', 'dining') ORDER BY place_id ASC`,
+      `SELECT place_id, place_name AS name, COALESCE(estimated_price, 0) AS estimated_price
+       FROM places
+       WHERE destination_id = ?
+         AND LOWER(COALESCE(category, '')) NOT IN ('ăn uống', 'nhà hàng', 'ẩm thực', 'restaurant', 'dining')
+       ORDER BY place_id ASC`,
       [matchedDestinationId]
     );
     if (rawActivities.length > 0) {
@@ -791,9 +806,49 @@ async function prepareCustomTourDraft(pool, args = {}) {
     }
     if (matchedPlaceIds.length === 0 && placeRows && placeRows.length > 0) {
       const targetLimit = Math.min(5, Math.max(2, (Number(args.duration_days) || 3) + 1));
-      for (const p of placeRows.slice(0, targetLimit)) {
+      const ticketCap = effectiveBudgetPerPax > 0 ? Math.round(effectiveBudgetPerPax * 0.25) : 0;
+
+      // Ràng buộc ngân sách: lọc/ưu tiên các điểm có giá vé phù hợp với ~25% ngân sách/khách
+      let candidatePlaces = [...placeRows];
+      if (ticketCap > 0) {
+        const affordable = candidatePlaces.filter((p) => Number(p.estimated_price || 0) <= ticketCap);
+        if (affordable.length >= Math.min(2, candidatePlaces.length)) {
+          candidatePlaces = affordable;
+        } else {
+          candidatePlaces.sort((a, b) => Number(a.estimated_price || 0) - Number(b.estimated_price || 0));
+        }
+      }
+
+      // Ràng buộc cự ly: sắp xếp theo tuyến đường gần nhau (Nearest Neighbor từ hướng điểm đón)
+      const geoSorted = sortPlacesByProximity(
+        candidatePlaces,
+        matchedDestination,
+        false,
+        args.pickup_location ? String(args.pickup_location).trim() : ''
+      );
+
+      let accumulatedTicketCost = 0;
+      for (const p of geoSorted) {
+        if (matchedPlaceIds.length >= targetLimit) break;
+        const pCost = Number(p.estimated_price || 0);
+        if (ticketCap > 0 && matchedPlaceIds.length >= 2 && accumulatedTicketCost + pCost > ticketCap) {
+          continue;
+        }
         matchedPlaceIds.push(p.place_id);
         matchedPlaceNames.push(p.name);
+        accumulatedTicketCost += pCost;
+      }
+
+      // Đảm bảo tối thiểu 2 điểm nếu ngân sách quá hẹp khi duyệt theo cự ly
+      if (matchedPlaceIds.length < Math.min(2, geoSorted.length)) {
+        const byCheapest = [...geoSorted].sort((a, b) => Number(a.estimated_price || 0) - Number(b.estimated_price || 0));
+        for (const p of byCheapest) {
+          if (matchedPlaceIds.length >= Math.min(2, geoSorted.length)) break;
+          if (!matchedPlaceIds.includes(p.place_id)) {
+            matchedPlaceIds.push(p.place_id);
+            matchedPlaceNames.push(p.name);
+          }
+        }
       }
     }
   } else if (rawActivities.length > 0) {
