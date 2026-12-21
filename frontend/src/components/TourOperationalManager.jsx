@@ -675,7 +675,14 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                         driver_id: tourIsFlight ? null : ((dep.driver_id && drivers.some(drv => drv.user_id === Number(dep.driver_id))) ? Number(dep.driver_id) : null),
                         vehicle_number: tourIsFlight ? '' : (dep.vehicle_number || ''),
                         original_max_slots: dep.max_slots,
-                        original_available_slots: dep.available_slots
+                        original_available_slots: dep.available_slots,
+                        original_departure_date: dep.departure_date || '',
+                        original_return_date: dep.return_date || '',
+                        original_guide_id: (d.is_custom && d.custom_needs_guide === false)
+                            ? null
+                            : ((dep.guide_id && guides.some(g => g.user_id === Number(dep.guide_id))) ? Number(dep.guide_id) : null),
+                        original_driver_id: tourIsFlight ? null : ((dep.driver_id && drivers.some(drv => drv.user_id === Number(dep.driver_id))) ? Number(dep.driver_id) : null),
+                        original_vehicle_number: tourIsFlight ? '' : (dep.vehicle_number || '')
                     };
                 });
 
@@ -822,8 +829,20 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                 continue;
             }
 
+            // Chỉ kiểm tra trùng lịch / khoảng nghỉ cho đợt mới tạo hoặc đợt vừa được chỉnh sửa
+            const isGuideChanged = !dep.departure_id ||
+                String(dep.guide_id || '') !== String(dep.original_guide_id || '') ||
+                String(dep.departure_date || '') !== String(dep.original_departure_date || '') ||
+                String(dep.return_date || '') !== String(dep.original_return_date || '');
+
+            const isDriverChanged = !dep.departure_id ||
+                String(dep.driver_id || '') !== String(dep.original_driver_id || '') ||
+                String(dep.vehicle_number || '') !== String(dep.original_vehicle_number || '') ||
+                String(dep.departure_date || '') !== String(dep.original_departure_date || '') ||
+                String(dep.return_date || '') !== String(dep.original_return_date || '');
+
             // KIỂM TRA RÀNG BUỘC HƯỚNG DẪN VIÊN
-            if (dep.guide_id) {
+            if (dep.guide_id && isGuideChanged) {
                 const assignedGuideId = Number(dep.guide_id);
                 const guideName = guides.find(g => g.user_id === assignedGuideId)?.full_name || 'HDV';
                 
@@ -891,7 +910,7 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             }
 
             // ĐỐI VỚI TOUR KHÔNG PHẢI MÁY BAY: KIỂM TRA TÀI XẾ & XE NỘI BỘ
-            if (!isFlightTour) {
+            if (!isFlightTour && isDriverChanged) {
                 // KIỂM TRA RÀNG BUỘC TÀI XẾ (Rảnh trong vòng 2 ngày)
                 if (dep.driver_id) {
                     const assignedDriverId = Number(dep.driver_id);
