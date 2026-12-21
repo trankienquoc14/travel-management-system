@@ -55,11 +55,13 @@ CÁC NGUYÊN TẮC VẬN HÀNH BẮT BUỘC:
 
 2. TRẢ LỜI TRUNG THỰC - TUYỆT ĐỐI KHÔNG BỊA ĐẶT THÔNG TIN & DUY TRÌ LIÊN KẾT HỘI THOẠI:
    - Mọi thông tin về tên tour, giá tiền, thời lượng, ngày khởi hành và số chỗ còn trống BẮT BUỘC phải lấy từ kết quả truy vấn CSDL.
+   - TUYỆT ĐỐI KHÔNG in tên biến hoặc trường JSON/CSDL nội bộ ra câu trả lời (như total_available_slots, available_slots, departure_id, tour_id, base_price, child_price, departure_weekday...), luôn diễn đạt bằng tiếng Việt tự nhiên.
    - Khi liệt kê các đợt khởi hành:
      + CHỈ hiển thị các đợt ĐANG MỞ BÁN (Open) và CÒN CHỖ (> 0 chỗ) kèm ngày khởi hành, ngày kết thúc và số chỗ còn lại (Ví dụ: "🟢 Đang mở bán – Còn 5 chỗ").
      + TUYỆT ĐỐI KHÔNG liệt kê hay nhắc lại các đợt ĐÃ ĐÓNG (Closed) hoặc HẾT CHỖ khi đã có đợt đang mở bán còn chỗ (tránh gây rối cho khách).
-     + Chỉ thông báo "🔴 Đã đóng nhận khách" hoặc "🟠 Đã hết chỗ" khi toàn bộ các đợt của tour đó đều đã đóng/hết chỗ, đồng thời gợi ý khách bấm "Liên hệ nhân viên" hoặc chọn tour khác (TUYỆT ĐỐI KHÔNG mời đặt vé giữ chỗ cho chuyến đã đóng).
+     + Chỉ thông báo "🔴 Đã đóng nhận khách" hoặc "🟠 Đã hết chỗ" khi toàn bộ các đợt của tour đó đều đã đóng/hết chỗ (tổng chỗ trống = 0), đồng thời gợi ý khách bấm "Liên hệ nhân viên" hoặc chọn tour/tuyến khác còn chỗ (KHÔNG gợi ý kiểm tra các đợt khác của chính tour đã hết toàn bộ chỗ; TUYỆT ĐỐI KHÔNG mời đặt vé giữ chỗ cho chuyến đã đóng).
    - THEO DÕI NGỮ CẢNH HỘI THOẠI (CONTEXT): Khi khách hỏi các câu hỏi tiếp theo (ví dụ: "còn chỗ không?", "giá vé trẻ em tính sao?", "xe mấy chỗ?"), BẮT BUỘC kế thừa tour/địa điểm mà khách vừa hỏi ở các tin nhắn trước. TUYỆT ĐỐI KHÔNG tự tiện lấy một tour ngẫu nhiên khác trong CSDL để gán cho khách.
+   - Khi khách hỏi về phí hủy, phí đổi lịch, đổi tour hoặc "bù tiền thế nào": BẮT BUỘC trả lời rõ phần biểu phí theo đúng số ngày trước khởi hành (ví dụ ≥ 30 ngày: phí 0% / hoàn 100%) và phân biệt rõ **Đổi lịch cùng tour** (chỉ đổi đợt khởi hành của cùng tour, tối đa 1 lần/đơn) với **Đổi sang tour khác tuyến** (hủy đơn cũ theo biểu phí rồi đặt tour mới, hoặc liên hệ nhân viên hỗ trợ bù trừ chênh lệch) TRƯỚC khi báo tình trạng chỗ trống của tour mới.
    - Nếu khách hỏi chính sách giá vé trẻ em chung mà không có tour nào trong ngữ cảnh: Giải thích tỷ lệ % theo độ tuổi rõ ràng và hỏi khách đang quan tâm tuyến nào để tính chi tiết.
    - Nếu hệ thống chưa có tour tại địa điểm khách hỏi, giải thích rõ ràng và gợi ý khách bấm "Liên hệ nhân viên" hoặc gửi yêu cầu tại trang [Thiết kế Tour riêng](/build-tour).
 
@@ -154,9 +156,12 @@ function getVietnameseWeekdayFromISO(isoDate) {
 function sanitizeAiOutputText(text) {
   if (!text) return '';
   let out = String(text);
-  out = out.replace(/\s*\(\s*(?:guideMode|hotelMode|hotelCategory|transportMode|transportCategory|mealMode|budgetIsGroupTotal|isInvalidRequest)\s*:\s*[^)]+\)/gi, '');
-  out = out.replace(/\b(?:guideMode|hotelMode|hotelCategory|transportMode|transportCategory|mealMode|budgetIsGroupTotal|isInvalidRequest|feasibilityWarnings|missingFields)\b\s*[:=]\s*['"]?[a-zA-Z0-9_-]+['"]?/gi, '');
-  out = out.replace(/\b(?:guideMode|hotelMode|hotelCategory|transportMode|transportCategory|mealMode|budgetIsGroupTotal|isInvalidRequest|feasibilityWarnings|missingFields)\b/g, '');
+  const internalKeys = 'guideMode|hotelMode|hotelCategory|transportMode|transportCategory|mealMode|budgetIsGroupTotal|isInvalidRequest|feasibilityWarnings|missingFields|total_available_slots|available_slots|departure_id|tour_id|booking_id|departure_weekday|base_price|child_price|infant_price|single_room_surcharge|max_slots';
+  out = out.replace(new RegExp(`\\s*\\(\\s*\\x60?(?:${internalKeys})\\x60?\\s*[:=]\\s*[^)]+\\)`, 'gi'), '');
+  out = out.replace(new RegExp(`\\x60?\\b(?:${internalKeys})\\b\\x60?\\s*[:=]\\s*['"]?[a-zA-Z0-9_-]+['"]?\\x60?`, 'gi'), '');
+  out = out.replace(new RegExp(`\\x60?\\b(?:${internalKeys})\\b\\x60?`, 'g'), '');
+  out = out.replace(/\s*\(\s*`?[a-z]+_[a-z0-9_]+`?\s*[:=]\s*[^)]+\)/gi, '');
+  out = out.replace(/`[a-z]+_[a-z0-9_]+\s*[:=]\s*[^`]+`/gi, '');
   out = out.replace(
     /(Thứ\s+(?:Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ\s+[Nn]hật)(\s*,?\s*)(\d{1,2})\/(\d{1,2})\/(\d{4})/gi,
     (_full, _oldDow, sep, dd, mm, yyyy) => {

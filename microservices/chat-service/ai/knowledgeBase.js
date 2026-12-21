@@ -49,7 +49,8 @@ const KNOWLEDGE_CHUNKS = [
       '- Hủy trước từ 3 đến 6 ngày: Phí hủy 75% — Hoàn 25% tổng giá trị đơn hàng.',
       '- Hủy dưới 3 ngày (< 72 giờ) trước giờ khởi hành: Phí hủy 100% — Không hoàn tiền (0%).',
       '- Trường hợp hủy từ phía TravelVN (thiếu khách tại mốc T-30): Hoàn lại 100% chi phí đã thanh toán.',
-      '- Đổi lịch khởi hành (cùng tour hoặc tương đương khi đợt mới còn chỗ): Trước ≥ 30 ngày miễn phí 0% (tự động chuyển đợt mới ngay); từ 15–29 ngày phí 15%; từ 7–14 ngày phí 30%; từ 3–6 ngày phí 45%; dưới 3 ngày (< 72 giờ) không hỗ trợ (100%).',
+      '- Đổi lịch khởi hành (chỉ áp dụng đổi sang đợt khởi hành khác còn chỗ của CÙNG TOUR, tối đa 1 lần/đơn): Trước ≥ 30 ngày miễn phí 0% (tự động chuyển đợt mới ngay); từ 15–29 ngày phí 15%; từ 7–14 ngày phí 30%; từ 3–6 ngày phí 45%; dưới 3 ngày (< 72 giờ) không hỗ trợ (100%). Nếu giá đợt mới cao hơn thì bù phần chênh lệch.',
+      '- Đổi sang TOUR KHÁC TUYẾN (ví dụ từ tour này sang tour địa điểm khác): Hệ thống không hỗ trợ đổi trực tiếp sang tour khác trên nút Đổi lịch. Khách hàng thực hiện Hủy đơn cũ theo biểu phí hủy (trước ≥ 30 ngày: phí 0%, hoàn 100%) rồi đặt tour mới, hoặc bấm Liên hệ nhân viên để được hỗ trợ chuyển cọc/bù trừ chênh lệch thủ công.',
       '- Lưu ý thanh toán VietQR / SePay: Hệ thống giữ chỗ tạm thời trong vòng 10 phút. Nếu quá 10 phút chưa thanh toán thành công, đơn hàng sẽ tự động bị hủy để nhả chỗ cho khách hàng khác và hệ thống tự động gửi email thông báo hủy đơn về email khách hàng.'
     ].join('\n')
   },
