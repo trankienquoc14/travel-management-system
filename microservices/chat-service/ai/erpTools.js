@@ -801,12 +801,25 @@ async function prepareCustomTourDraft(pool, args = {}) {
   }
 
   // 3. Kiểm tra & chuẩn hóa ngày khởi hành (>= 10 ngày tính từ hôm nay VN)
+  const formatIsoToVnDate = (isoDate) => {
+    const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(isoDate || '');
+  };
+  const getVietnameseWeekdayFromISO = (isoDate) => {
+    const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return '';
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    const names = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+    return names[dt.getUTCDay()] || '';
+  };
+
   let cleanDate = '';
   let dateWarning = '';
   const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
   todayVN.setHours(0, 0, 0, 0);
   const minValidDate = new Date(todayVN.getTime() + 10 * 86400000);
   const minValidDateStr = `${minValidDate.getFullYear()}-${String(minValidDate.getMonth() + 1).padStart(2, '0')}-${String(minValidDate.getDate()).padStart(2, '0')}`;
+  const minValidDateVn = formatIsoToVnDate(minValidDateStr);
 
   if (args.departure_date && String(args.departure_date).trim()) {
     let rawDate = String(args.departure_date).trim().split('T')[0];
@@ -820,10 +833,12 @@ async function prepareCustomTourDraft(pool, args = {}) {
       parsed.setHours(0, 0, 0, 0);
       if (!Number.isNaN(parsed.getTime())) {
         const diffDays = Math.ceil((parsed.getTime() - todayVN.getTime()) / 86400000);
+        const normalizedIso = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+        const vnDate = formatIsoToVnDate(normalizedIso);
         if (diffDays < 10) {
-          dateWarning = `Ngày khởi hành (${rawDate}) chỉ còn ${diffDays} ngày. Tour thiết kế riêng yêu cầu đặt trước tối thiểu 10 ngày (từ ${minValidDateStr} trở đi).`;
+          dateWarning = `Ngày khởi hành (${vnDate}) chỉ còn ${diffDays} ngày. Tour thiết kế riêng yêu cầu đặt trước tối thiểu 10 ngày (từ ${minValidDateVn} trở đi).`;
         } else {
-          cleanDate = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+          cleanDate = normalizedIso;
         }
       }
     }
@@ -927,6 +942,8 @@ async function prepareCustomTourDraft(pool, args = {}) {
     destination: matchedDestination,
     pickup_location: args.pickup_location ? String(args.pickup_location).trim() : '',
     departure_date: cleanDate,
+    departure_date_vn: cleanDate ? formatIsoToVnDate(cleanDate) : '',
+    departure_weekday: cleanDate ? getVietnameseWeekdayFromISO(cleanDate) : '',
     departure_time: cleanTime,
     duration_days: durationDays,
     budget_estimate: budgetPerPax,
@@ -943,11 +960,13 @@ async function prepareCustomTourDraft(pool, args = {}) {
     dateWarning,
     warnings,
     isInvalidRequest: Boolean(args.isInvalidRequest),
-    minValidDateStr
+    minValidDateStr,
+    minValidDateVn
   };
 
   const missingFields = [];
   if (!draft.destination) missingFields.push('Điểm đến');
+  if (!draft.duration_days) missingFields.push('Số ngày/đêm');
   if (!draft.pickup_location) missingFields.push('Điểm đón khách');
   if (!draft.departure_date) missingFields.push('Ngày khởi hành (>= 10 ngày)');
   if (!draft.budget_estimate) missingFields.push('Ngân sách ước tính / khách');

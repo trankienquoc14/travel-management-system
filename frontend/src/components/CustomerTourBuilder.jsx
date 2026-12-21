@@ -808,6 +808,7 @@ const CustomerTourBuilder = () => {
 
         const missingList = [];
         if (!(draft.destination || formData.destination)) missingList.push('Điểm đến');
+        if (!(draft.duration_days || formData.duration_days)) missingList.push('Số ngày/đêm');
         if (!(draft.pickup_location || formData.pickup_location)) missingList.push('Điểm đón khách');
         if (!(draft.departure_date || formData.departure_date)) missingList.push('Ngày khởi hành (>= 10 ngày)');
         if (!(draft.budget_estimate || formData.budget_estimate)) missingList.push('Ngân sách/khách');
@@ -823,9 +824,10 @@ const CustomerTourBuilder = () => {
 
     // Tự động nhận bản nháp từ Chatbox AI (qua location.state hoặc sessionStorage sau khi đăng nhập)
     useEffect(() => {
-        if (aiDraftAppliedRef.current || destinationList.length === 0) return;
+        if (destinationList.length === 0) return;
 
         let draft = location.state?.aiDraft || null;
+        const draftKey = location.state?.draftAppliedAt || (draft ? 'state-draft' : null);
         if (!draft) {
             try {
                 const saved = sessionStorage.getItem('pending_custom_tour_draft');
@@ -833,14 +835,14 @@ const CustomerTourBuilder = () => {
             } catch (e) {}
         }
 
-        if (draft) {
-            aiDraftAppliedRef.current = true;
+        if (draft && aiDraftAppliedRef.current !== draftKey) {
+            aiDraftAppliedRef.current = draftKey || true;
             try {
                 sessionStorage.removeItem('pending_custom_tour_draft');
             } catch (e) {}
             applyAiDraftToForm(draft);
         }
-    }, [destinationList]);
+    }, [destinationList, location.state?.aiDraft, location.state?.draftAppliedAt]);
 
     const handleAiQuickFill = async () => {
         const text = aiPromptInput.trim();

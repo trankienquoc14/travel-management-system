@@ -203,7 +203,7 @@ const CustomerAIChatWidget = () => {
               setIsTyping(false);
               upsertAiMessage(streamedText);
             } else if (eventType === 'done') {
-              upsertAiMessage(streamedText, {
+              upsertAiMessage(payload.reply || streamedText, {
                 suggestions: payload.suggestions || [],
                 handoffSuggested: Boolean(payload.handoffSuggested),
                 customTourDraft: payload.customTourDraft || null
@@ -702,8 +702,11 @@ const CustomerAIChatWidget = () => {
               </div>
             )}
 
-            {messages.map((m) => {
-              const isAi = m.sender === 'ai';
+            {(() => {
+              const latestDraftMsgId = [...messages].reverse().find(item => item.customTourDraft?.draft)?.id;
+              return messages.map((m) => {
+                const isAi = m.sender === 'ai';
+                const isLatestDraft = m.id === latestDraftMsgId;
               return (
                 <div
                   key={m.id}
@@ -779,7 +782,14 @@ const CustomerAIChatWidget = () => {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', color: '#334155', marginBottom: '6px' }}>
                         {m.customTourDraft.draft.destination && <span>📍 {m.customTourDraft.draft.destination}</span>}
                         {m.customTourDraft.draft.pickup_location && <span>• 🚐 Đón tại {m.customTourDraft.draft.pickup_location}</span>}
-                        {m.customTourDraft.draft.duration_days && <span>• ⏱️ {m.customTourDraft.draft.duration_days} ngày</span>}
+                        {m.customTourDraft.draft.duration_days && (
+                          <span>
+                            • ⏱️{' '}
+                            {m.customTourDraft.draft.duration_days > 1
+                              ? `${m.customTourDraft.draft.duration_days}N${m.customTourDraft.draft.duration_days - 1}Đ`
+                              : '1 ngày'}
+                          </span>
+                        )}
                         {m.customTourDraft.draft.departure_date && (
                           <span>
                             • 📅{' '}
@@ -802,12 +812,13 @@ const CustomerAIChatWidget = () => {
                         {m.customTourDraft.draft.hotelCategory === 'luxury' && <span>• 🏨 KS 4 sao</span>}
                         {m.customTourDraft.draft.transportCategory === 'limousine' && <span>• 🚘 Xe Limousine</span>}
                         {m.customTourDraft.draft.guideMode === 'company' && <span>• 🧑‍✈️ Có HDV riêng</span>}
+                        {m.customTourDraft.draft.guideMode === 'self' && <span>• 🧭 Tự túc hướng dẫn viên</span>}
                       </div>
                       {m.customTourDraft.missingFields?.length > 0 ? (
                         <div style={{ color: '#b45309', fontSize: '11.5px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '7px 9px', lineHeight: '1.45' }}>
                           💬 Vui lòng nhắn bổ sung trong chat để AI điền đầy đủ: <strong>{m.customTourDraft.missingFields.join(', ')}</strong>
                         </div>
-                      ) : (
+                      ) : isLatestDraft ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -815,7 +826,7 @@ const CustomerAIChatWidget = () => {
                               sessionStorage.setItem('pending_custom_tour_draft', JSON.stringify(m.customTourDraft.draft));
                             } catch (e) {}
                             setIsOpen(false);
-                            navigate('/build-tour', { state: { aiDraft: m.customTourDraft.draft } });
+                            navigate('/build-tour', { state: { aiDraft: m.customTourDraft.draft, draftAppliedAt: Date.now() } });
                           }}
                           style={{
                             width: '100%',
@@ -836,6 +847,10 @@ const CustomerAIChatWidget = () => {
                           <Sparkles size={13} />
                           <span>Mở form Thiết kế Tour đã điền sẵn</span>
                         </button>
+                      ) : (
+                        <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>
+                          ✓ Đã cập nhật ở bản nháp mới nhất bên dưới
+                        </div>
                       )}
                     </div>
                   )}
@@ -890,7 +905,8 @@ const CustomerAIChatWidget = () => {
                   )}
                 </div>
               );
-            })}
+              });
+            })()}
 
             {/* TYPING INDICATOR */}
             {isTyping && (

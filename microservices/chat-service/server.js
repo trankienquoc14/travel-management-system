@@ -744,6 +744,7 @@ app.post('/api/chat/ai/stream', async (req, res) => {
     });
 
     sendEvent('done', {
+      reply: result.reply || '',
       suggestions: result.suggestions || [],
       handoffSuggested: Boolean(result.handoffSuggested),
       customTourDraft: result.customTourDraft || null,
