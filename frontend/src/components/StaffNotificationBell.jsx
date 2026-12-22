@@ -106,21 +106,20 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
           // Tìm các thông báo mới xuất hiện
           const newlyArrived = newNotifs.filter(n => !knownIdsRef.current.has(n.notification_id));
           if (newlyArrived.length > 0) {
-            // Phát âm thanh chuông ngân vang
-            soundService.playNotificationBell();
-
             // Rung chuông
             setIsShaking(true);
             setTimeout(() => setIsShaking(false), 1500);
 
-            // Bắn toast thông báo nổi màn hình cho thông báo mới nhất
+            // Bắn toast thông báo nổi màn hình (NotificationContext sẽ tự phát âm thanh 1 lần)
             const latest = newlyArrived[0];
             notifyBell(latest.title, latest.content, latest.action_url);
 
             // Cập nhật danh sách đã biết
             newlyArrived.forEach(n => knownIdsRef.current.add(n.notification_id));
           } else if (newUnread > prevUnreadCountRef.current && prevUnreadCountRef.current >= 0) {
-            soundService.playNotificationBell();
+            if (document.visibilityState === 'visible') {
+              soundService.playNotificationBell();
+            }
             setIsShaking(true);
             setTimeout(() => setIsShaking(false), 1500);
           }
@@ -138,13 +137,15 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
     }
   };
 
-  // Thiết lập Realtime Polling (4 giây / lần - đảm bảo phản hồi tức thì đúng lúc hành động)
+  // Thiết lập Realtime Polling (chỉ poll khi tab đang hiển thị để tránh tab nền kêu liên tục)
   useEffect(() => {
     fetchNotifications();
 
     const intervalId = setInterval(() => {
-      fetchNotifications(true);
-    }, 4000);
+      if (document.visibilityState === 'visible') {
+        fetchNotifications(true);
+      }
+    }, 8000);
 
     return () => clearInterval(intervalId);
   }, []);

@@ -4,6 +4,7 @@
 class SoundService {
   constructor() {
     this.ctx = null;
+    this.lastBellAt = 0;
     if (typeof window !== 'undefined') {
       const unlockAudio = () => {
         const ctx = this.getAudioContext();
@@ -33,8 +34,11 @@ class SoundService {
   // 1. ÂM THANH CHUÔNG THÔNG BÁO HỆ THỐNG / NGƯỜI DÙNG GỬI ĐẾN (3 nốt ngân vang keng-keng)
   playNotificationBell() {
     try {
+      const nowMs = Date.now();
+      if (nowMs - this.lastBellAt < 3000) return;
       const ctx = this.getAudioContext();
-      if (!ctx) return;
+      if (!ctx || ctx.state === 'suspended') return;
+      this.lastBellAt = nowMs;
 
       const now = ctx.currentTime;
       const notes = [

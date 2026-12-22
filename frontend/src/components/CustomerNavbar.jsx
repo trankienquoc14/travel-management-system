@@ -122,12 +122,13 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                 } else {
                     const newlyArrived = newNotifs.filter(n => !knownCustNotifIdsRef.current.has(n.notification_id));
                     if (newlyArrived.length > 0) {
-                        soundService.playNotificationBell();
                         const latest = newlyArrived[0];
                         notifyBell(latest.title, latest.content, latest.action_url || '/my-bookings');
                         newlyArrived.forEach(n => knownCustNotifIdsRef.current.add(n.notification_id));
                     } else if (newUnread > prevCustUnreadCountRef.current && prevCustUnreadCountRef.current >= 0) {
-                        soundService.playNotificationBell();
+                        if (document.visibilityState === 'visible') {
+                            soundService.playNotificationBell();
+                        }
                     }
                 }
 
@@ -149,13 +150,13 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
             fetchCustomerNotifications();
         }
 
-        // Thiết lập Realtime Polling 4s/lần cho thông báo khách hàng
+        // Thiết lập Realtime Polling cho thông báo khách hàng (chỉ poll khi tab đang hiển thị)
         const notifTimer = setInterval(() => {
             const token = localStorage.getItem('token');
-            if (token) {
+            if (token && document.visibilityState === 'visible') {
                 fetchCustomerNotifications();
             }
-        }, 4000);
+        }, 8000);
 
         const handleClickOutside = (event) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
