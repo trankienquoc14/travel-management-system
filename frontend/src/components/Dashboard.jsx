@@ -28,6 +28,7 @@ const HRCustomerManagement = lazy(() => import('./HRCustomerManagement'));
 const HRPerformanceReview = lazy(() => import('./HRPerformanceReview'));
 const HRAttendance = lazy(() => import('./HRAttendance'));
 const HRPayroll = lazy(() => import('./HRPayroll'));
+const HRDriverExpenseApproval = lazy(() => import('./HRDriverExpenseApproval'));
 const GuideWorkspace = lazy(() => import('./GuideWorkspace'));
 const IncidentManagement = lazy(() => import('./IncidentManagement'));
 const TourOperationalManager = lazy(() => import('./TourOperationalManager'));
@@ -772,6 +773,7 @@ const Dashboard = () => {
                       <li className={activeTab === 'hr_employees' ? 'active' : ''} onClick={() => setActiveTab('hr_employees')}>👥 Quản lý Nhân sự</li>
                       <li className={activeTab === 'hr_attendance' ? 'active' : ''} onClick={() => setActiveTab('hr_attendance')}>📅 Quản lý Chấm công</li>
                       <li className={activeTab === 'hr_payroll' ? 'active' : ''} onClick={() => setActiveTab('hr_payroll')}>💰 Tính lương Nhân sự</li>
+                      <li className={activeTab === 'hr_driver_expenses' ? 'active' : ''} onClick={() => setActiveTab('hr_driver_expenses')}>⛽ Duyệt Chi phí Tài xế</li>
                       <li className={activeTab === 'hr_performance' ? 'active' : ''} onClick={() => setActiveTab('hr_performance')}>⭐ Đánh giá Hiệu suất</li>
                     </>
                   )}
@@ -1223,6 +1225,9 @@ const Dashboard = () => {
           </KeepAliveTab>
           <KeepAliveTab tabKey="hr_payroll" currentTab={activeTab} visitedTabs={visitedTabs}>
             {(isHRManager || isAdmin) && <HRPayroll />}
+          </KeepAliveTab>
+          <KeepAliveTab tabKey="hr_driver_expenses" currentTab={activeTab} visitedTabs={visitedTabs}>
+            {(isHRManager || isAdmin) && <HRDriverExpenseApproval />}
           </KeepAliveTab>
           <KeepAliveTab tabKey="hr_performance" currentTab={activeTab} visitedTabs={visitedTabs}>
             {(isHRManager || isAdmin) && <HRPerformanceReview />}

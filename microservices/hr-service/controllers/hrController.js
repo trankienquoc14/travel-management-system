@@ -737,6 +737,7 @@ exports.getAttendance = async (req, res) => {
         FROM users u
         JOIN roles r ON u.role_id = r.role_id
         LEFT JOIN timekeeping t ON u.user_id = t.employee_id AND t.work_date = ?
+          AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
         WHERE u.role_id IN (2, 3, 4, 5) AND u.status = 'Active'
         ORDER BY u.user_id ASC
       `, { replacements: [date] });
@@ -768,6 +769,61 @@ exports.getAttendance = async (req, res) => {
     }
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Helper: Đồng bộ lại số ngày công thực tế vào bảng lương Nháp (Draft) khi có check-in/out, duyệt đơn hoặc HR cập nhật công
+const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
+  if (!employeeId || !yearMonth) return;
+  try {
+    const [empRows] = await sequelize.query(
+      `SELECT role_id FROM users WHERE user_id = ? LIMIT 1`,
+      { replacements: [employeeId] }
+    );
+    if (!empRows.length) return;
+    const roleId = Number(empRows[0].role_id);
+    if (roleId === 5 || roleId === 8) return; // HDV và Tài xế tính công theo tour/chuyến
+
+    const [calcRows] = await sequelize.query(`
+      SELECT LEAST(26.0, COALESCE(SUM(day_credit), 0)) AS calculated_days
+      FROM (
+        SELECT
+          DATE(work_date) AS work_day,
+          MAX(
+            CASE
+              WHEN status IN ('Present', 'Late')
+                AND DATE(work_date) <= CURDATE()
+                AND COALESCE(face_verified, 1) = 1
+                AND check_in IS NOT NULL AND check_in != ''
+                AND check_out IS NOT NULL AND check_out != ''
+              THEN 1.0
+              WHEN status IN ('Present', 'Late')
+                AND DATE(work_date) <= CURDATE()
+                AND COALESCE(face_verified, 1) = 1
+                AND check_in IS NOT NULL AND check_in != ''
+              THEN 0.5
+              WHEN status = 'Leave' THEN 0.5
+              ELSE 0.0
+            END
+          ) AS day_credit
+        FROM timekeeping
+        WHERE employee_id = ?
+          AND DATE_FORMAT(work_date, '%Y-%m') = ?
+          AND (DATE(work_date) <= CURDATE() OR status = 'Leave')
+          AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
+        GROUP BY DATE(work_date)
+      ) daily_work
+    `, { replacements: [employeeId, yearMonth] });
+
+    const calculatedDays = parseFloat(calcRows[0]?.calculated_days || 0);
+    await sequelize.query(`
+      UPDATE payroll
+      SET working_days = ?,
+          net_salary = GREATEST(0, ROUND((COALESCE(base_salary, 0) / 26.0) * ? + COALESCE(allowance, 0) + COALESCE(bonus, 0) - COALESCE(deductions, 0)))
+      WHERE employee_id = ? AND salary_month = ? AND status != 'Paid'
+    `, { replacements: [calculatedDays, calculatedDays, employeeId, yearMonth] });
+  } catch (err) {
+    console.warn('Lưu ý syncEmployeeDraftPayrollDays:', err.message);
   }
 };
 
@@ -823,6 +879,12 @@ exports.updateAttendance = async (req, res) => {
       }
 
       await transaction.commit();
+      const targetYearMonth = String(work_date).slice(0, 7);
+      for (const item of attendance) {
+        if (item.employee_id) {
+          await syncEmployeeDraftPayrollDays(item.employee_id, targetYearMonth);
+        }
+      }
       notifyHRChange('hr_attendance_updated');
       res.status(200).json({
         success: true,
@@ -884,13 +946,15 @@ exports.getPayroll = async (req, res) => {
               MAX(
                 CASE
                   WHEN status IN ('Present', 'Late')
+                    AND DATE(work_date) <= CURDATE()
                     AND COALESCE(face_verified, 1) = 1
-                    AND check_in IS NOT NULL
-                    AND check_out IS NOT NULL
+                    AND check_in IS NOT NULL AND check_in != ''
+                    AND check_out IS NOT NULL AND check_out != ''
                   THEN 1.0
                   WHEN status IN ('Present', 'Late')
+                    AND DATE(work_date) <= CURDATE()
                     AND COALESCE(face_verified, 1) = 1
-                    AND check_in IS NOT NULL
+                    AND check_in IS NOT NULL AND check_in != ''
                   THEN 0.5
                   WHEN status = 'Leave' THEN 0.5
                   ELSE 0.0
@@ -898,6 +962,8 @@ exports.getPayroll = async (req, res) => {
               ) AS day_credit
             FROM timekeeping
             WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
+              AND (DATE(work_date) <= CURDATE() OR status = 'Leave')
+              AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
             GROUP BY employee_id, DATE(work_date)
           ) daily_work
           GROUP BY employee_id
@@ -1307,7 +1373,8 @@ exports.getAttendanceHistory = async (req, res) => {
       FROM timekeeping t
       JOIN users u ON t.employee_id = u.user_id
       JOIN roles r ON u.role_id = r.role_id
-      WHERE 1=1
+      WHERE (DATE(t.work_date) <= CURDATE() OR t.status = 'Leave')
+        AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
     `;
     const replacements = [];
 
@@ -1626,6 +1693,7 @@ exports.gpsCheckIn = async (req, res) => {
         });
       }
 
+      await syncEmployeeDraftPayrollDays(userId, String(today).slice(0, 7));
       notifyHRChange('hr_gps_checkin', { userId });
       return res.status(200).json({
         success: true,
@@ -1695,6 +1763,7 @@ exports.gpsCheckIn = async (req, res) => {
         ]
       });
 
+      await syncEmployeeDraftPayrollDays(userId, String(today).slice(0, 7));
       notifyHRChange('hr_gps_checkout', { userId });
       return res.status(200).json({
         success: true,
@@ -2102,6 +2171,22 @@ exports.reviewLeaveRequest = async (req, res) => {
     }
 
     await transaction.commit();
+    if (status === 'Approved') {
+      const affectedMonths = new Set();
+      if (reqData.request_type === 'Future_Leave' && reqData.start_date && reqData.end_date) {
+        let curr = new Date(reqData.start_date);
+        const end = new Date(reqData.end_date);
+        while (curr <= end) {
+          affectedMonths.add(curr.toISOString().slice(0, 7));
+          curr.setDate(curr.getDate() + 1);
+        }
+      } else if (reqData.target_date) {
+        affectedMonths.add(String(reqData.target_date).slice(0, 7));
+      }
+      for (const ym of affectedMonths) {
+        await syncEmployeeDraftPayrollDays(reqData.employee_id, ym);
+      }
+    }
     notifyHRChange('hr_leave_reviewed', { requestId: id, status });
     res.status(200).json({
       success: true,

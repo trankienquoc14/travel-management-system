@@ -1,5 +1,6 @@
 const sequelize = require('../config/database');
 const { validateOperationalPermission } = require('../utils/operationGuard');
+const { broadcastRealtime } = require('../../shared/realtimeNotifier');
 
 const syncExpiredDeparturesStatus = async () => {
   try {
@@ -432,7 +433,7 @@ exports.updateTripStatus = async (req, res) => {
   }
 };
 
-// Tự động đảm bảo cột expense_date tồn tại trong bảng driver_expenses
+// Tự động đảm bảo các cột mở rộng tồn tại trong bảng driver_expenses
 let isExpenseSchemaChecked = false;
 const ensureDriverExpenseSchema = async () => {
   if (isExpenseSchemaChecked) return;
@@ -440,6 +441,22 @@ const ensureDriverExpenseSchema = async () => {
     const [cols] = await sequelize.query(`SHOW COLUMNS FROM driver_expenses LIKE 'expense_date'`);
     if (!cols || cols.length === 0) {
       await sequelize.query(`ALTER TABLE driver_expenses ADD COLUMN expense_date DATE NULL DEFAULT NULL`);
+    }
+    const extraCols = [
+      { name: 'reviewed_by', sql: 'ALTER TABLE driver_expenses ADD COLUMN reviewed_by INT NULL DEFAULT NULL' },
+      { name: 'reviewed_at', sql: 'ALTER TABLE driver_expenses ADD COLUMN reviewed_at DATETIME NULL DEFAULT NULL' },
+      { name: 'review_note', sql: 'ALTER TABLE driver_expenses ADD COLUMN review_note VARCHAR(500) NULL DEFAULT NULL' },
+      { name: 'paid_at', sql: 'ALTER TABLE driver_expenses ADD COLUMN paid_at DATETIME NULL DEFAULT NULL' }
+    ];
+    for (const col of extraCols) {
+      const [found] = await sequelize.query(`SHOW COLUMNS FROM driver_expenses LIKE '${col.name}'`);
+      if (!found || found.length === 0) {
+        await sequelize.query(col.sql);
+      }
+    }
+    const [statusCol] = await sequelize.query(`SHOW COLUMNS FROM driver_expenses LIKE 'status'`);
+    if (statusCol && statusCol[0] && String(statusCol[0].Type || '').toLowerCase().startsWith('enum(') && !String(statusCol[0].Type).includes('Paid')) {
+      await sequelize.query(`ALTER TABLE driver_expenses MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'Pending'`);
     }
     isExpenseSchemaChecked = true;
   } catch (err) {
@@ -463,10 +480,16 @@ exports.getTripExpenses = async (req, res) => {
         e.description,
         e.receipt_image,
         e.status,
+        e.reviewed_by,
+        e.reviewed_at,
+        e.review_note,
+        e.paid_at,
         e.created_at,
-        u.full_name as driver_name
+        u.full_name as driver_name,
+        ru.full_name as reviewed_by_name
       FROM driver_expenses e
       LEFT JOIN users u ON e.driver_id = u.user_id
+      LEFT JOIN users ru ON e.reviewed_by = ru.user_id
       WHERE e.departure_id = :departureId
       ORDER BY COALESCE(e.expense_date, DATE(e.created_at)) DESC, e.created_at DESC;
     `, {
@@ -480,6 +503,191 @@ exports.getTripExpenses = async (req, res) => {
   } catch (error) {
     console.error('Lỗi lấy danh sách chi phí:', error);
     return res.status(500).json({ success: false, message: 'Không thể lấy danh sách chi phí' });
+  }
+};
+
+// Lấy toàn bộ chi phí chuyến đi tài xế kê khai (dành riêng cho Admin & Quản lý Nhân sự)
+exports.getAllTripExpenses = async (req, res) => {
+  try {
+    await ensureDriverExpenseSchema();
+    const { status, month, search } = req.query;
+
+    let query = `
+      SELECT 
+        e.expense_id,
+        e.departure_id,
+        e.driver_id,
+        e.category,
+        e.amount,
+        e.expense_date,
+        e.description,
+        e.receipt_image,
+        e.status,
+        e.reviewed_by,
+        e.reviewed_at,
+        e.review_note,
+        e.paid_at,
+        e.created_at,
+        u.full_name AS driver_name,
+        u.phone AS driver_phone,
+        u.email AS driver_email,
+        ru.full_name AS reviewed_by_name,
+        d.departure_date,
+        d.return_date,
+        d.vehicle_number,
+        t.tour_name
+      FROM driver_expenses e
+      LEFT JOIN users u ON e.driver_id = u.user_id
+      LEFT JOIN users ru ON e.reviewed_by = ru.user_id
+      LEFT JOIN departures d ON e.departure_id = d.departure_id
+      LEFT JOIN tours t ON d.tour_id = t.tour_id
+      WHERE 1=1
+    `;
+    const replacements = {};
+
+    if (status && status !== 'All') {
+      query += ` AND e.status = :status`;
+      replacements.status = status;
+    }
+
+    if (month && /^\d{4}-\d{2}$/.test(month)) {
+      query += ` AND DATE_FORMAT(COALESCE(e.expense_date, DATE(e.created_at)), '%Y-%m') = :month`;
+      replacements.month = month;
+    }
+
+    if (search && search.trim()) {
+      query += ` AND (u.full_name LIKE :search OR t.tour_name LIKE :search OR d.vehicle_number LIKE :search OR e.description LIKE :search OR CAST(e.departure_id AS CHAR) LIKE :search)`;
+      replacements.search = `%${search.trim()}%`;
+    }
+
+    query += `
+      ORDER BY
+        CASE e.status
+          WHEN 'Pending' THEN 1
+          WHEN 'Approved' THEN 2
+          WHEN 'Paid' THEN 3
+          ELSE 4
+        END,
+        COALESCE(e.expense_date, DATE(e.created_at)) DESC,
+        e.expense_id DESC
+    `;
+
+    const [expenses] = await sequelize.query(query, { replacements });
+    return res.status(200).json({ success: true, data: expenses });
+  } catch (error) {
+    console.error('Lỗi getAllTripExpenses:', error);
+    return res.status(500).json({ success: false, message: 'Không thể tải danh sách kê khai chi phí tài xế' });
+  }
+};
+
+// Duyệt / Từ chối / Xác nhận chi trả chi phí chuyến đi (chỉ Admin & Quản lý Nhân sự)
+exports.reviewTripExpense = async (req, res) => {
+  try {
+    await ensureDriverExpenseSchema();
+    const { expenseId } = req.params;
+    const { status, review_note } = req.body;
+    const reviewerId = req.user?.user_id || req.user?.id || req.user?.userId;
+
+    if (!['Approved', 'Rejected', 'Paid'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Trạng thái xử lý không hợp lệ!' });
+    }
+
+    const [rows] = await sequelize.query(`
+      SELECT e.*, t.tour_name
+      FROM driver_expenses e
+      LEFT JOIN departures d ON e.departure_id = d.departure_id
+      LEFT JOIN tours t ON d.tour_id = t.tour_id
+      WHERE e.expense_id = :expenseId
+      LIMIT 1
+    `, { replacements: { expenseId } });
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy khoản kê khai chi phí!' });
+    }
+
+    const expense = rows[0];
+    if (expense.status === 'Paid' && status !== 'Paid') {
+      return res.status(400).json({ success: false, message: 'Khoản chi phí này đã được hoàn tiền/chi trả trước đó!' });
+    }
+
+    if (status === 'Paid') {
+      await sequelize.query(`
+        UPDATE driver_expenses
+        SET status = 'Paid',
+            reviewed_by = COALESCE(reviewed_by, :reviewerId),
+            reviewed_at = COALESCE(reviewed_at, NOW()),
+            review_note = COALESCE(NULLIF(:review_note, ''), review_note),
+            paid_at = NOW()
+        WHERE expense_id = :expenseId
+      `, {
+        replacements: {
+          expenseId,
+          reviewerId,
+          review_note: review_note ? String(review_note).trim() : ''
+        }
+      });
+    } else {
+      await sequelize.query(`
+        UPDATE driver_expenses
+        SET status = :status,
+            reviewed_by = :reviewerId,
+            reviewed_at = NOW(),
+            review_note = :review_note
+        WHERE expense_id = :expenseId
+      `, {
+        replacements: {
+          expenseId,
+          status,
+          reviewerId,
+          review_note: review_note ? String(review_note).trim() : null
+        }
+      });
+    }
+
+    // Gửi thông báo realtime cho tài xế
+    try {
+      const amtText = `${Number(expense.amount || 0).toLocaleString('vi-VN')} đ`;
+      const tourLabel = expense.tour_name ? ` (${expense.tour_name})` : '';
+      let notifTitle = '';
+      let notifContent = '';
+      if (status === 'Approved') {
+        notifTitle = '✅ Khoản chi phí chuyến đi đã được duyệt';
+        notifContent = `Khoản chi phí ${amtText} cho chuyến #${expense.departure_id}${tourLabel} đã được HR/Admin phê duyệt, đang chờ chi trả.${review_note ? ` Ghi chú: ${review_note}` : ''}`;
+      } else if (status === 'Paid') {
+        notifTitle = '💸 Đã hoàn tiền chi phí chuyến đi';
+        notifContent = `Khoản chi phí ${amtText} cho chuyến #${expense.departure_id}${tourLabel} đã được xác nhận chi trả/hoàn tiền.${review_note ? ` Ghi chú: ${review_note}` : ''}`;
+      } else {
+        notifTitle = '❌ Khoản chi phí chuyến đi bị từ chối';
+        notifContent = `Khoản chi phí ${amtText} cho chuyến #${expense.departure_id}${tourLabel} không được duyệt.${review_note ? ` Lý do: ${review_note}` : ''}`;
+      }
+
+      await sequelize.query(`
+        INSERT INTO notifications (user_id, type, target_role, title, content, departure_id, is_read, action_url, created_at)
+        VALUES (:driverId, 'DRIVER_EXPENSE_REVIEWED', 'Driver', :title, :content, :departureId, 0, 'driver_expenses', NOW())
+      `, {
+        replacements: {
+          driverId: expense.driver_id,
+          title: notifTitle,
+          content: notifContent,
+          departureId: expense.departure_id
+        }
+      });
+    } catch (notifErr) {
+      console.warn('Lỗi tạo thông báo duyệt chi phí tài xế:', notifErr.message);
+    }
+
+    broadcastRealtime('realtime:dashboard', { type: 'driver_expense_reviewed', expenseId, status });
+    broadcastRealtime('realtime:notification', { type: 'driver_expense_reviewed', expenseId, status });
+
+    const msgMap = {
+      Approved: '✅ Đã phê duyệt khoản chi phí chuyến đi!',
+      Paid: '💸 Đã xác nhận chi trả / hoàn tiền cho tài xế!',
+      Rejected: '❌ Đã từ chối khoản chi phí chuyến đi!'
+    };
+    return res.status(200).json({ success: true, message: msgMap[status] });
+  } catch (error) {
+    console.error('Lỗi reviewTripExpense:', error);
+    return res.status(500).json({ success: false, message: 'Không thể cập nhật trạng thái chi phí!' });
   }
 };
 
@@ -546,6 +754,7 @@ exports.createTripExpense = async (req, res) => {
       }
     });
 
+    broadcastRealtime('realtime:dashboard', { type: 'driver_expense_created', departure_id });
     return res.status(201).json({
       success: true,
       message: 'Kê khai chi phí thành công!',

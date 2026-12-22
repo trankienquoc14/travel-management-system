@@ -253,11 +253,8 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
     const rawAmount = String(expenseForm.amount ?? '').trim();
     if (rawAmount === '') {
       errors.amount = 'Vui lòng nhập số tiền chi phí';
-    } else {
-      const numAmount = Number(rawAmount);
-      if (isNaN(numAmount) || numAmount <= 0) {
-        errors.amount = 'Số tiền chi phí phải lớn hơn 0 VNĐ';
-      }
+    } else if (!/^[1-9]\d*$/.test(rawAmount) || Number(rawAmount) <= 0) {
+      errors.amount = 'Số tiền chi phí phải lớn hơn 0 VNĐ và không bắt đầu bằng số 0';
     }
 
     if (!expenseForm.expense_date) {
@@ -961,7 +958,7 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
             {activeTab === 'driver_expenses' && (() => {
               const totalExpenseAmount = expenses.reduce((sum, item) => sum + (item.status !== 'Rejected' ? Number(item.amount || 0) : 0), 0);
               const pendingExpenses = expenses.filter(item => item.status === 'Pending' || !item.status);
-              const approvedExpenses = expenses.filter(item => item.status === 'Approved');
+              const approvedExpenses = expenses.filter(item => item.status === 'Approved' || item.status === 'Paid');
               const pendingAmount = pendingExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
               const approvedAmount = approvedExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
@@ -1150,17 +1147,22 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                               </td>
                               <td style={{ padding: '12px 14px' }}>
                                 <span style={{
-                                  background: e.status === 'Approved' ? '#dcfce7' : e.status === 'Rejected' ? '#fee2e2' : '#fef3c7',
-                                  color: e.status === 'Approved' ? '#15803d' : e.status === 'Rejected' ? '#b91c1c' : '#d97706',
-                                  border: `1px solid ${e.status === 'Approved' ? '#bbf7d0' : e.status === 'Rejected' ? '#fecaca' : '#fde68a'}`,
+                                  background: e.status === 'Paid' ? '#dbeafe' : e.status === 'Approved' ? '#dcfce7' : e.status === 'Rejected' ? '#fee2e2' : '#fef3c7',
+                                  color: e.status === 'Paid' ? '#1d4ed8' : e.status === 'Approved' ? '#15803d' : e.status === 'Rejected' ? '#b91c1c' : '#d97706',
+                                  border: `1px solid ${e.status === 'Paid' ? '#bfdbfe' : e.status === 'Approved' ? '#bbf7d0' : e.status === 'Rejected' ? '#fecaca' : '#fde68a'}`,
                                   padding: '4px 10px',
                                   borderRadius: '12px',
                                   fontWeight: '700',
                                   fontSize: '11px',
                                   display: 'inline-block'
                                 }}>
-                                  {e.status === 'Approved' ? '✅ Đã phê duyệt' : e.status === 'Rejected' ? '❌ Từ chối' : '⏳ Chờ duyệt'}
+                                  {e.status === 'Paid' ? '💸 Đã chi trả' : e.status === 'Approved' ? '✅ Đã phê duyệt' : e.status === 'Rejected' ? '❌ Từ chối' : '⏳ Chờ duyệt'}
                                 </span>
+                                {e.review_note && (
+                                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontStyle: 'italic' }}>
+                                    Ghi chú: {e.review_note}
+                                  </div>
+                                )}
                               </td>
                             </tr>
                           );
@@ -1337,11 +1339,18 @@ const DriverWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, s
                     Số tiền (VNĐ) <span style={{ color: '#ef4444' }}>*</span>
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     placeholder="Ví dụ: 500000"
                     value={expenseForm.amount}
+                    onKeyDown={(e) => {
+                      if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
                     onChange={(e) => {
-                      setExpenseForm({ ...expenseForm, amount: e.target.value });
+                      const sanitized = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+                      setExpenseForm({ ...expenseForm, amount: sanitized });
                       if (expenseErrors.amount) {
                         setExpenseErrors(prev => { const n = { ...prev }; delete n.amount; return n; });
                       }

@@ -458,13 +458,17 @@ const HRAttendance = () => {
     return (diff / 60).toFixed(1);
   };
 
-  // KPI Calculations
+  // KPI Calculations (chỉ đếm các bản ghi đã thực sự có dữ liệu chấm công trong DB)
   const totalEmployees = attendanceList.length;
-  const markedCount = attendanceList.filter(item => item.timekeeping_id !== null).length;
-  const presentCount = attendanceList.filter(item => item.status === 'Present').length;
-  const lateCount = attendanceList.filter(item => item.status === 'Late').length;
-  const leaveCount = attendanceList.filter(item => item.status === 'Leave').length;
-  const absentCount = attendanceList.filter(item => item.status === 'Absent').length;
+  const markedRecords = attendanceList.filter(item => item.timekeeping_id !== null);
+  const markedCount = markedRecords.length;
+  const presentCount = markedRecords.filter(item => item.status === 'Present').length;
+  const lateCount = markedRecords.filter(item => item.status === 'Late').length;
+  const leaveCount = markedRecords.filter(item => item.status === 'Leave').length;
+  const absentCount = markedRecords.filter(item => item.status === 'Absent').length;
+  const missingInOutCount = markedRecords.filter(
+    item => (item.status === 'Present' || item.status === 'Late') && (!item.check_in || !item.check_out)
+  ).length;
 
   const totalPresentAndLate = presentCount + lateCount;
   const totalAbsentAndLeave = absentCount + leaveCount;
@@ -489,11 +493,17 @@ const HRAttendance = () => {
       };
     });
 
-    // Điền dữ liệu từ lịch sử tháng
+    // Điền dữ liệu từ lịch sử tháng (bỏ qua các ngày tương lai chưa tới trừ đơn nghỉ phép đã duyệt)
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     historyList.forEach(row => {
-      const day = new Date(row.work_date).getDate();
+      const workDateStr = String(row.work_date || '').split('T')[0];
+      if (!workDateStr) return;
+      if (workDateStr > todayStr && row.status !== 'Leave') return;
+      if (String(row.notes || '').startsWith('Tự động chốt công ngày đi tour')) return;
+      const day = Number(workDateStr.split('-')[2]);
       const empId = row.user_id;
-      if (map[empId]) {
+      if (map[empId] && day >= 1 && day <= 31) {
         map[empId].days[day] = row;
       }
     });
@@ -558,7 +568,7 @@ const HRAttendance = () => {
               ))}
             </select>
             <select value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value))} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: '600', color: '#334155', background: '#fff', outline: 'none' }}>
-              {[2024, 2025, 2026, 2027].map(yr => (
+              {[2024, 2025, 2026, 2027, 2028].map(yr => (
                 <option key={yr} value={yr}>{yr}</option>
               ))}
             </select>
@@ -619,7 +629,7 @@ const HRAttendance = () => {
         </div>
         <div style={{ background: '#fffbeb', padding: '20px', borderRadius: '12px', border: '1px solid #fde68a', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ fontSize: '13px', color: '#92400e', fontWeight: '600' }}>CHƯA ĐỦ VÀO/RA</div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#78350f', margin: '10px 0 2px 0' }}>{absentCount}</div>
+          <div style={{ fontSize: '28px', fontWeight: '800', color: '#78350f', margin: '10px 0 2px 0' }}>{missingInOutCount}</div>
           <div style={{ fontSize: '12px', color: '#b45309' }}>Thiếu giờ vào hoặc ra</div>
         </div>
         <div style={{ background: '#fef2f2', padding: '20px', borderRadius: '12px', border: '1px solid #fecaca', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>

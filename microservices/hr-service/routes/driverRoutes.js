@@ -48,6 +48,8 @@ router.get('/tours/:tourId/itinerary', protect, restrictTo(1, 2, 3, 4, 8), drive
 router.put('/departures/:departureId/status', protect, restrictTo(1, 3, 8), driverController.updateTripStatus);
 
 // Chi phí chuyến đi (xăng dầu, cầu đường, đỗ xe, rửa xe, sửa chữa...)
+router.get('/expenses/all', protect, restrictTo(1, 2), driverController.getAllTripExpenses);
+router.put('/expenses/:expenseId/status', protect, restrictTo(1, 2), driverController.reviewTripExpense);
 router.get('/departures/:departureId/expenses', protect, restrictTo(1, 2, 3, 4, 8), driverController.getTripExpenses);
 router.post('/expenses', protect, restrictTo(1, 3, 8), handleExpenseUpload, driverController.createTripExpense);
 
