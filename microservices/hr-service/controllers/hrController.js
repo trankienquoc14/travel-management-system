@@ -772,10 +772,13 @@ exports.getAttendance = async (req, res) => {
   }
 };
 
+const getTodayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
 // Helper: Đồng bộ lại số ngày công thực tế vào bảng lương Nháp (Draft) khi có check-in/out, duyệt đơn hoặc HR cập nhật công
 const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
   if (!employeeId || !yearMonth) return;
   try {
+    const todayVN = getTodayVN();
     const [empRows] = await sequelize.query(
       `SELECT role_id FROM users WHERE user_id = ? LIMIT 1`,
       { replacements: [employeeId] }
@@ -792,13 +795,13 @@ const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
           MAX(
             CASE
               WHEN status IN ('Present', 'Late')
-                AND DATE(work_date) <= CURDATE()
+                AND DATE(work_date) <= ?
                 AND COALESCE(face_verified, 1) = 1
                 AND check_in IS NOT NULL AND check_in != ''
                 AND check_out IS NOT NULL AND check_out != ''
               THEN 1.0
               WHEN status IN ('Present', 'Late')
-                AND DATE(work_date) <= CURDATE()
+                AND DATE(work_date) <= ?
                 AND COALESCE(face_verified, 1) = 1
                 AND check_in IS NOT NULL AND check_in != ''
               THEN 0.5
@@ -809,11 +812,11 @@ const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
         FROM timekeeping
         WHERE employee_id = ?
           AND DATE_FORMAT(work_date, '%Y-%m') = ?
-          AND (DATE(work_date) <= CURDATE() OR status = 'Leave')
+          AND (DATE(work_date) <= ? OR status = 'Leave')
           AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
         GROUP BY DATE(work_date)
       ) daily_work
-    `, { replacements: [employeeId, yearMonth] });
+    `, { replacements: [todayVN, todayVN, employeeId, yearMonth, todayVN] });
 
     const calculatedDays = parseFloat(calcRows[0]?.calculated_days || 0);
     await sequelize.query(`
@@ -935,6 +938,7 @@ exports.getPayroll = async (req, res) => {
       // 2. Lấy số ngày công thực tế tính từ bảng timekeeping của tháng này (nếu có)
       let workDaysMap = {};
       try {
+        const todayVN = getTodayVN();
         const [timekeepingDays] = await sequelize.query(`
           SELECT 
             employee_id,
@@ -946,13 +950,13 @@ exports.getPayroll = async (req, res) => {
               MAX(
                 CASE
                   WHEN status IN ('Present', 'Late')
-                    AND DATE(work_date) <= CURDATE()
+                    AND DATE(work_date) <= ?
                     AND COALESCE(face_verified, 1) = 1
                     AND check_in IS NOT NULL AND check_in != ''
                     AND check_out IS NOT NULL AND check_out != ''
                   THEN 1.0
                   WHEN status IN ('Present', 'Late')
-                    AND DATE(work_date) <= CURDATE()
+                    AND DATE(work_date) <= ?
                     AND COALESCE(face_verified, 1) = 1
                     AND check_in IS NOT NULL AND check_in != ''
                   THEN 0.5
@@ -962,12 +966,12 @@ exports.getPayroll = async (req, res) => {
               ) AS day_credit
             FROM timekeeping
             WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
-              AND (DATE(work_date) <= CURDATE() OR status = 'Leave')
+              AND (DATE(work_date) <= ? OR status = 'Leave')
               AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
             GROUP BY employee_id, DATE(work_date)
           ) daily_work
           GROUP BY employee_id
-        `, { replacements: [month] });
+        `, { replacements: [todayVN, todayVN, month, todayVN] });
 
         timekeepingDays.forEach(row => {
           workDaysMap[row.employee_id] = parseFloat(row.calculated_days || 0);
@@ -1361,6 +1365,7 @@ exports.getAttendanceHistory = async (req, res) => {
     const { startDate, endDate, status, search, role_name, lite, personal } = req.query;
     const isLite = lite === 'true';
     const isPersonal = personal === 'true';
+    const todayVN = getTodayVN();
 
     let query = `
       SELECT 
@@ -1373,10 +1378,10 @@ exports.getAttendanceHistory = async (req, res) => {
       FROM timekeeping t
       JOIN users u ON t.employee_id = u.user_id
       JOIN roles r ON u.role_id = r.role_id
-      WHERE (DATE(t.work_date) <= CURDATE() OR t.status = 'Leave')
+      WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave')
         AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
     `;
-    const replacements = [];
+    const replacements = [todayVN];
 
     // Nếu là xem cá nhân (personal=true) hoặc không phải Admin [1] / HR Manager [2], chỉ lấy công của chính mình
     const currentUserId = req.user?.user_id || req.user?.id || req.user?.userId;
