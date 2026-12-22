@@ -107,16 +107,26 @@ const HRDriverExpenseApproval = () => {
   const sumAmount = (arr) => arr.reduce((acc, item) => acc + Number(item.amount || 0), 0);
 
   const renderStatusBadge = (status) => {
+    const baseStyle = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '4px',
+      padding: '4px 10px',
+      borderRadius: '20px',
+      fontSize: '12px',
+      fontWeight: '700',
+      whiteSpace: 'nowrap'
+    };
     if (status === 'Paid') {
-      return <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', background: '#dbeafe', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>💸 Đã chi trả</span>;
+      return <span style={{ ...baseStyle, background: '#dbeafe', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>💸 Đã chi trả</span>;
     }
     if (status === 'Approved') {
-      return <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }}>✅ Đã duyệt (Chờ chi)</span>;
+      return <span style={{ ...baseStyle, background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }}>✅ Đã duyệt (Chờ chi)</span>;
     }
     if (status === 'Rejected') {
-      return <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>❌ Từ chối</span>;
+      return <span style={{ ...baseStyle, background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>❌ Từ chối</span>;
     }
-    return <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '700', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>⏳ Chờ duyệt</span>;
+    return <span style={{ ...baseStyle, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>⏳ Chờ duyệt</span>;
   };
 
   return (
@@ -229,65 +239,73 @@ const HRDriverExpenseApproval = () => {
       </div>
 
       {/* DATA TABLE */}
-      <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
+      <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}>
         {loading ? (
           <div style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>⏳ Đang tải dữ liệu chi phí chuyến đi...</div>
         ) : expenses.length === 0 ? (
           <div style={{ padding: '48px', textAlign: 'center', color: '#94a3b8' }}>Không có khoản kê khai chi phí nào phù hợp.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', textAlign: 'left' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '13.5px', textAlign: 'left' }}>
             <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
-                <th style={{ padding: '14px 16px' }}>Mã / Ngày chi</th>
-                <th style={{ padding: '14px 16px' }}>Tài xế</th>
-                <th style={{ padding: '14px 16px' }}>Chuyến xe & Tour</th>
-                <th style={{ padding: '14px 16px' }}>Loại & Diễn giải</th>
-                <th style={{ padding: '14px 16px' }}>Số tiền</th>
-                <th style={{ padding: '14px 16px' }}>Hóa đơn</th>
-                <th style={{ padding: '14px 16px' }}>Trạng thái</th>
-                <th style={{ padding: '14px 16px' }}>Xử lý / Chi trả</th>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '12.5px', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                <th style={{ padding: '13px 16px', width: '19%' }}>Mã & Tài xế</th>
+                <th style={{ padding: '13px 16px', width: '31%' }}>Chuyến xe & Chi phí</th>
+                <th style={{ padding: '13px 16px', width: '16%' }}>Số tiền & Hóa đơn</th>
+                <th style={{ padding: '13px 16px', width: '15%' }}>Trạng thái</th>
+                <th style={{ padding: '13px 16px', width: '19%', textAlign: 'right' }}>Xử lý / Chi trả</th>
               </tr>
             </thead>
             <tbody>
               {expenses.map((item) => (
-                <tr key={item.expense_id} style={{ borderBottom: '1px solid #f1f5f9', background: item.status === 'Pending' ? '#fffdf5' : '#fff' }}>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                    <div style={{ fontWeight: '800', color: '#0f172a' }}>#EXP-{item.expense_id}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>📅 {formatDate(item.expense_date || item.created_at)}</div>
+                <tr key={item.expense_id} style={{ borderBottom: '1px solid #f1f5f9', background: item.status === 'Pending' ? '#fffdf5' : '#fff', verticalAlign: 'top' }}>
+                  <td style={{ padding: '14px 16px', wordBreak: 'break-word' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: '800', color: '#0f172a' }}>#EXP-{item.expense_id}</span>
+                      <span style={{ fontSize: '12px', color: '#64748b' }}>📅 {formatDate(item.expense_date || item.created_at)}</span>
+                    </div>
+                    <div style={{ fontWeight: '700', color: '#1e293b', marginTop: '6px' }}>{item.driver_name || `Tài xế #${item.driver_id}`}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>📞 {item.driver_phone || 'N/A'}</div>
                   </td>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                    <div style={{ fontWeight: '700', color: '#1e293b' }}>{item.driver_name || `Tài xế #${item.driver_id}`}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>📞 {item.driver_phone || 'N/A'}</div>
-                  </td>
-                  <td style={{ padding: '14px 16px', maxWidth: '240px' }}>
-                    <div style={{ fontWeight: '700', color: '#0284c7' }}>
+
+                  <td style={{ padding: '14px 16px', wordBreak: 'break-word' }}>
+                    <div style={{ fontWeight: '700', color: '#0284c7', fontSize: '13px' }}>
                       Chuyến #{item.departure_id} {item.vehicle_number ? `• ${item.vehicle_number}` : ''}
                     </div>
-                    <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>{item.tour_name || 'Chưa gắn tên tour'}</div>
+                    <div style={{ fontSize: '12.5px', color: '#334155', marginTop: '2px', lineHeight: '1.4' }}>
+                      {item.tour_name || 'Chưa gắn tên tour'}
+                    </div>
+                    <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+                      <div style={{ fontWeight: '700', color: '#0f172a', fontSize: '13px' }}>
+                        {CATEGORY_LABELS[item.category] || item.category}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', lineHeight: '1.4' }}>
+                        {item.description || 'Không có mô tả'}
+                      </div>
+                    </div>
                   </td>
-                  <td style={{ padding: '14px 16px', maxWidth: '240px' }}>
-                    <div style={{ fontWeight: '700', color: '#0f172a' }}>{CATEGORY_LABELS[item.category] || item.category}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{item.description || 'Không có mô tả'}</div>
-                  </td>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', fontWeight: '800', fontSize: '15px', color: '#dc2626' }}>
-                    {formatMoney(item.amount)}
-                  </td>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                    {item.receipt_image ? (
-                      <button
-                        onClick={() => setPreviewReceipt(getImageUrl(item.receipt_image))}
-                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0284c7', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
-                      >
-                        🖼️ Xem hóa đơn
-                      </button>
-                    ) : (
-                      <span style={{ color: '#94a3b8', fontSize: '12px' }}>Không có</span>
-                    )}
-                  </td>
+
                   <td style={{ padding: '14px 16px' }}>
+                    <div style={{ fontWeight: '800', fontSize: '15px', color: '#dc2626', whiteSpace: 'nowrap' }}>
+                      {formatMoney(item.amount)}
+                    </div>
+                    <div style={{ marginTop: '8px' }}>
+                      {item.receipt_image ? (
+                        <button
+                          onClick={() => setPreviewReceipt(getImageUrl(item.receipt_image))}
+                          style={{ padding: '5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0284c7', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                        >
+                          🖼️ Xem hóa đơn
+                        </button>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontSize: '12px' }}>Không có hóa đơn</span>
+                      )}
+                    </div>
+                  </td>
+
+                  <td style={{ padding: '14px 16px', wordBreak: 'break-word' }}>
                     {renderStatusBadge(item.status)}
                     {item.reviewed_by_name && (
-                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>
                         Bởi: {item.reviewed_by_name}
                       </div>
                     )}
@@ -297,25 +315,26 @@ const HRDriverExpenseApproval = () => {
                       </div>
                     )}
                   </td>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+
+                  <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {(!item.status || item.status === 'Pending') && (
                         <>
                           <button
                             onClick={() => openActionModal(item, 'Approved')}
-                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                           >
                             ✓ Duyệt
                           </button>
                           <button
                             onClick={() => openActionModal(item, 'Paid')}
-                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                           >
                             💸 Duyệt & Chi
                           </button>
                           <button
                             onClick={() => openActionModal(item, 'Rejected')}
-                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                           >
                             ✕ Từ chối
                           </button>
@@ -325,13 +344,13 @@ const HRDriverExpenseApproval = () => {
                         <>
                           <button
                             onClick={() => openActionModal(item, 'Paid')}
-                            style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                           >
                             💸 Xác nhận đã chi trả
                           </button>
                           <button
                             onClick={() => openActionModal(item, 'Rejected')}
-                            style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                            style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                           >
                             ✕ Từ chối
                           </button>
