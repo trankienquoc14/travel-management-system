@@ -433,14 +433,18 @@ exports.saveTourOperationalSchedule = async (req, res) => {
       targetTourId = insertResult;
     }
 
-    // B. LƯU LỊCH TRÌNH VẬN HÀNH
+    // B. LƯU LỊCH TRÌNH VẬN HÀNH (Batch delete & batch insert để tránh N+1 query chậm)
     if (targetTourId) {
       const [oldItins] = await sequelize.query(`SELECT itinerary_id FROM itineraries WHERE tour_id=?`, { replacements: [targetTourId], transaction });
-      for (let old of oldItins) {
-        await sequelize.query(`DELETE FROM itinerary_activities WHERE itinerary_id=?`, { replacements: [old.itinerary_id], transaction });
+      if (oldItins.length > 0) {
+        await sequelize.query(`DELETE FROM itinerary_activities WHERE itinerary_id IN (?)`, {
+          replacements: [oldItins.map(o => o.itinerary_id)],
+          transaction
+        });
       }
       await sequelize.query(`DELETE FROM itineraries WHERE tour_id=?`, { replacements: [targetTourId], transaction });
 
+      const activityRows = [];
       for (let day of itineraryDays) {
         const [itinRes] = await sequelize.query(`
           INSERT INTO itineraries (tour_id, day_number, title, description) VALUES (?, ?, ?, ?)
@@ -468,12 +472,18 @@ exports.saveTourOperationalSchedule = async (req, res) => {
              }
              
              if (refId && !isNaN(refId)) {
-                await sequelize.query(`
-                  INSERT INTO itinerary_activities (itinerary_id, activity_type, reference_id, order_index, start_time) VALUES (?, ?, ?, ?, ?)
-                `, { replacements: [newItinId, activityType, refId, pl.order_index || pl.visit_order || idx + 1, pl.start_time || pl.visit_time || null], transaction });
+                activityRows.push([newItinId, activityType, refId, pl.order_index || pl.visit_order || idx + 1, pl.start_time || pl.visit_time || null]);
              }
           }
         }
+      }
+
+      if (activityRows.length > 0) {
+        const placeholders = activityRows.map(() => '(?, ?, ?, ?, ?)').join(', ');
+        await sequelize.query(
+          `INSERT INTO itinerary_activities (itinerary_id, activity_type, reference_id, order_index, start_time) VALUES ${placeholders}`,
+          { replacements: activityRows.flat(), transaction }
+        );
       }
 
       // C. LƯU ĐỢT KHỞI HÀNH & PHÂN CÔNG HƯỚNG DẪN VIÊN
@@ -507,23 +517,58 @@ exports.saveTourOperationalSchedule = async (req, res) => {
       minFixedDt.setUTCDate(minFixedDt.getUTCDate() + 45);
       const minFixedDepDateStr = minFixedDt.toISOString().split('T')[0];
 
-      const [tourMetaRows] = await sequelize.query(`SELECT is_custom FROM tours WHERE tour_id = ? LIMIT 1`, {
+      const [tourMetaRows] = await sequelize.query(`SELECT tour_name, is_custom FROM tours WHERE tour_id = ? LIMIT 1`, {
         replacements: [targetTourId],
         transaction
       });
       const isCustomTour = tourMetaRows.length > 0 && Boolean(tourMetaRows[0].is_custom === 1 || tourMetaRows[0].is_custom === true);
+      const savedTourName = tourMetaRows[0]?.tour_name || tour_name || 'Tour';
+
+      // Preload guides, vehicles, and existing departures in 3 batch queries instead of N*4 round-trips
+      const requestedGuideIds = [...new Set(departures.map(d => Number(d.guide_id)).filter(Boolean))];
+      const guideMap = new Map();
+      if (requestedGuideIds.length > 0) {
+        const [gRows] = await sequelize.query(
+          `SELECT guide_id, user_id FROM guides WHERE user_id IN (?) OR guide_id IN (?)`,
+          { replacements: [requestedGuideIds, requestedGuideIds], transaction }
+        );
+        for (const g of gRows) {
+          if (g.user_id) guideMap.set(Number(g.user_id), g);
+          if (g.guide_id) guideMap.set(Number(g.guide_id), g);
+        }
+      }
+
+      const requestedPlates = [...new Set(departures.map(d => d.vehicle_number && String(d.vehicle_number).trim()).filter(Boolean))];
+      const vehicleMap = new Map();
+      if (requestedPlates.length > 0) {
+        const [vRows] = await sequelize.query(
+          `SELECT vehicle_id, license_plate FROM vehicles WHERE license_plate IN (?)`,
+          { replacements: [requestedPlates], transaction }
+        );
+        for (const v of vRows) {
+          vehicleMap.set(String(v.license_plate).trim(), v.vehicle_id);
+        }
+      }
+
+      const oldDepMap = new Map();
+      if (keepDepIds.length > 0) {
+        const [oldDepRows] = await sequelize.query(
+          `SELECT departure_id, departure_date, return_date, status, guide_id, driver_id, vehicle_number, max_slots, available_slots FROM departures WHERE departure_id IN (?)`,
+          { replacements: [keepDepIds], transaction }
+        );
+        for (const od of oldDepRows) {
+          oldDepMap.set(Number(od.departure_id), od);
+        }
+      }
+
+      const processedDepIds = [];
+      const guideAssignmentRows = [];
+      const vehicleAssignmentRows = [];
+      const notificationRows = [];
 
       for (let dep of departures) {
-        let realGuideId = null;
-        if (dep.guide_id) {
-          const [gRow] = await sequelize.query(`SELECT guide_id FROM guides WHERE user_id = ? OR guide_id = ? LIMIT 1`, {
-            replacements: [dep.guide_id, dep.guide_id],
-            transaction
-          });
-          if (gRow.length > 0) {
-            realGuideId = gRow[0].guide_id;
-          }
-        }
+        const guideInfo = dep.guide_id ? guideMap.get(Number(dep.guide_id)) : null;
+        const realGuideId = guideInfo ? guideInfo.guide_id : null;
 
         let targetDepId = dep.departure_id;
 
@@ -532,15 +577,11 @@ exports.saveTourOperationalSchedule = async (req, res) => {
         const vehToSave = (dep.vehicle_number && String(dep.vehicle_number).trim()) ? String(dep.vehicle_number).trim() : null;
 
         if (targetDepId) {
-            const [oldDepRow] = await sequelize.query(`SELECT departure_date, return_date, status, guide_id, driver_id, vehicle_number, max_slots, available_slots FROM departures WHERE departure_id = ? LIMIT 1`, {
-              replacements: [targetDepId],
-              transaction
-            });
+            const oldDep = oldDepMap.get(Number(targetDepId)) || null;
             let newMaxSlots = Number(dep.max_slots || 30);
             let newAvailSlots = newMaxSlots;
 
-            if (oldDepRow.length > 0) {
-              const oldDep = oldDepRow[0];
+            if (oldDep) {
               const oldRetStr = oldDep.return_date ? String(oldDep.return_date).substring(0, 10) : '';
               const oldDepDate = oldDep.departure_date ? String(oldDep.departure_date).substring(0, 10) : '';
               const newDepDate = dep.departure_date ? String(dep.departure_date).substring(0, 10) : '';
@@ -647,92 +688,80 @@ exports.saveTourOperationalSchedule = async (req, res) => {
             targetDepId = insRes;
         }
 
-        // Luôn xóa sạch bản ghi phân công cũ cho đợt này trước khi chèn mới duy nhất 1 HDV
-        await sequelize.query(`DELETE FROM guide_assignments WHERE departure_id = ?`, {
-          replacements: [targetDepId],
-          transaction
-        });
+        if (targetDepId) {
+          processedDepIds.push(targetDepId);
+          const depDateStr = dep.departure_date ? new Date(dep.departure_date).toLocaleDateString('vi-VN') : 'Sắp tới';
 
-        if (realGuideId && targetDepId) {
-          await sequelize.query(`INSERT INTO guide_assignments (departure_id, guide_id, assigned_at) VALUES (?, ?, NOW())`, {
-            replacements: [targetDepId, realGuideId],
-            transaction
-          });
-
-          // Gửi thông báo phân công trực tiếp cho HDV
-          try {
-            const [gUser] = await sequelize.query(`
-              SELECT g.user_id, t.tour_name, d.departure_date
-              FROM guides g
-              JOIN departures d ON d.departure_id = ?
-              JOIN tours t ON d.tour_id = t.tour_id
-              WHERE g.guide_id = ?
-            `, { replacements: [targetDepId, realGuideId], transaction });
-
-            if (gUser.length > 0 && gUser[0].user_id) {
-              const u = gUser[0];
-              const depDateStr = u.departure_date ? new Date(u.departure_date).toLocaleDateString('vi-VN') : 'Sắp tới';
-              const title = `🚩 Phân công HDV: ${u.tour_name}`;
-              const content = `Bạn đã được phân công dẫn đoàn cho tour "${u.tour_name}" - Ngày khởi hành: ${depDateStr}. Vui lòng kiểm tra lịch trình và danh sách đoàn!`;
-
-              await sequelize.query(`
-                INSERT INTO notifications (user_id, type, target_role, title, content, departure_id, is_read, action_url, created_at)
-                VALUES (?, 'GUIDE_ASSIGNED', 'GUIDE', ?, ?, ?, 0, 'guide_assigned', NOW())
-              `, { replacements: [u.user_id, title, content, targetDepId], transaction });
+          if (realGuideId) {
+            guideAssignmentRows.push([targetDepId, realGuideId]);
+            if (guideInfo?.user_id) {
+              notificationRows.push([
+                guideInfo.user_id,
+                'GUIDE_ASSIGNED',
+                'GUIDE',
+                `🚩 Phân công HDV: ${savedTourName}`,
+                `Bạn đã được phân công dẫn đoàn cho tour "${savedTourName}" - Ngày khởi hành: ${depDateStr}. Vui lòng kiểm tra lịch trình và danh sách đoàn!`,
+                targetDepId,
+                'guide_assigned'
+              ]);
             }
-          } catch (gErr) {
-            console.warn("Lỗi tạo thông báo HDV:", gErr.message);
+          }
+
+          if (vehToSave && dIdToSave) {
+            const vehicleId = vehicleMap.get(vehToSave);
+            if (vehicleId) {
+              vehicleAssignmentRows.push([targetDepId, vehicleId, dIdToSave, dep.departure_date, dep.return_date]);
+            }
+            notificationRows.push([
+              dIdToSave,
+              'DRIVER_ASSIGNED',
+              'DRIVER',
+              `🚌 Phân công lái xe: ${savedTourName}`,
+              `Bạn được phân công phụ trách xe cho tour "${savedTourName}" (Xe: ${vehToSave}) - Ngày khởi hành: ${depDateStr}. Vui lòng kiểm tra phương tiện sẵn sàng!`,
+              targetDepId,
+              'driver_assigned'
+            ]);
           }
         }
+      }
 
-        if (targetDepId) {
-          if (vehToSave && dIdToSave) {
-            try {
-              await sequelize.query(`DELETE FROM tour_vehicle_assignments WHERE departure_id = ?`, {
-                replacements: [targetDepId],
-                transaction
-              });
-              const [vRows] = await sequelize.query(`SELECT vehicle_id FROM vehicles WHERE license_plate = ? LIMIT 1`, {
-                replacements: [vehToSave],
-                transaction
-              });
-              if (vRows.length > 0) {
-                await sequelize.query(`
-                  INSERT INTO tour_vehicle_assignments (departure_id, vehicle_id, driver_id, start_date, end_date, status)
-                  VALUES (?, ?, ?, ?, ?, 'ASSIGNED')
-                `, {
-                  replacements: [targetDepId, vRows[0].vehicle_id, dIdToSave, dep.departure_date, dep.return_date],
-                  transaction
-                });
-              }
-
-              // Gửi thông báo phân công trực tiếp cho tài xế
-              const [dInfo] = await sequelize.query(`
-                SELECT t.tour_name, d.departure_date
-                FROM departures d
-                JOIN tours t ON d.tour_id = t.tour_id
-                WHERE d.departure_id = ?
-              `, { replacements: [targetDepId], transaction });
-
-              if (dInfo.length > 0) {
-                const depDateStr = dInfo[0].departure_date ? new Date(dInfo[0].departure_date).toLocaleDateString('vi-VN') : 'Sắp tới';
-                const title = `🚌 Phân công lái xe: ${dInfo[0].tour_name}`;
-                const content = `Bạn được phân công phụ trách xe cho tour "${dInfo[0].tour_name}" (Xe: ${vehToSave}) - Ngày khởi hành: ${depDateStr}. Vui lòng kiểm tra phương tiện sẵn sàng!`;
-
-                await sequelize.query(`
-                  INSERT INTO notifications (user_id, type, target_role, title, content, departure_id, is_read, action_url, created_at)
-                  VALUES (?, 'DRIVER_ASSIGNED', 'DRIVER', ?, ?, ?, 0, 'driver_assigned', NOW())
-                `, { replacements: [dIdToSave, title, content, targetDepId], transaction });
-              }
-            } catch(ve) {
-              console.warn("Không thể đồng bộ tour_vehicle_assignments:", ve.message);
-            }
-          } else {
-            await sequelize.query(`DELETE FROM tour_vehicle_assignments WHERE departure_id = ?`, {
-              replacements: [targetDepId],
-              transaction
-            });
-          }
+      if (processedDepIds.length > 0) {
+        await sequelize.query(`DELETE FROM guide_assignments WHERE departure_id IN (?)`, {
+          replacements: [processedDepIds],
+          transaction
+        });
+        await sequelize.query(`DELETE FROM tour_vehicle_assignments WHERE departure_id IN (?)`, {
+          replacements: [processedDepIds],
+          transaction
+        });
+      }
+      if (guideAssignmentRows.length > 0) {
+        const gPh = guideAssignmentRows.map(() => '(?, ?, NOW())').join(', ');
+        await sequelize.query(
+          `INSERT INTO guide_assignments (departure_id, guide_id, assigned_at) VALUES ${gPh}`,
+          { replacements: guideAssignmentRows.flat(), transaction }
+        );
+      }
+      if (vehicleAssignmentRows.length > 0) {
+        const vPh = vehicleAssignmentRows.map(() => "(?, ?, ?, ?, ?, 'ASSIGNED')").join(', ');
+        try {
+          await sequelize.query(
+            `INSERT INTO tour_vehicle_assignments (departure_id, vehicle_id, driver_id, start_date, end_date, status) VALUES ${vPh}`,
+            { replacements: vehicleAssignmentRows.flat(), transaction }
+          );
+        } catch (ve) {
+          console.warn("Không thể đồng bộ tour_vehicle_assignments:", ve.message);
+        }
+      }
+      if (notificationRows.length > 0) {
+        const nPh = notificationRows.map(() => '(?, ?, ?, ?, ?, ?, 0, ?, NOW())').join(', ');
+        try {
+          await sequelize.query(
+            `INSERT INTO notifications (user_id, type, target_role, title, content, departure_id, is_read, action_url, created_at) VALUES ${nPh}`,
+            { replacements: notificationRows.flat(), transaction }
+          );
+        } catch (nErr) {
+          console.warn("Lỗi tạo thông báo phân công:", nErr.message);
         }
       }
     }

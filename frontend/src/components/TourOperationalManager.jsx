@@ -589,40 +589,40 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             const token = localStorage.getItem('token');
             const headers = { Authorization: `Bearer ${token}` };
 
-            // 1. Fetch Approved/Active Tours
-            const resTours = await axios.get('http://localhost:5000/api/tours/staff/tours', { headers });
-            if (resTours.data.success) {
-                const opsTours = (resTours.data.data || []).filter(t =>
+            // 1-3. Fetch Tours, Employees & Destinations in parallel
+            const [resToursRes, resEmployeesRes, resDestRes] = await Promise.allSettled([
+                axios.get('http://localhost:5000/api/tours/staff/tours', { headers }),
+                axios.get('http://localhost:5000/api/hr/employees', { headers }),
+                axios.get('http://localhost:5000/api/destinations')
+            ]);
+
+            if (resToursRes.status === 'fulfilled' && resToursRes.value.data?.success) {
+                const opsTours = (resToursRes.value.data.data || []).filter(t =>
                     (t.status === 'Approved' || t.status === 'Active') &&
                     (!t.is_custom || Number(t.custom_is_paid) === 1 || t.custom_is_paid === true)
                 );
                 setTours(opsTours);
             }
 
-            // 2. Fetch Guides & Drivers
-            const resEmployees = await axios.get('http://localhost:5000/api/hr/employees', { headers });
-            if (resEmployees.data.success) {
-                const guideList = (resEmployees.data.data || []).filter(e => 
-                    (e.role_id === 5 || e.role_name === 'Tour Guide' || e.role_name?.toLowerCase().includes('guide')) && 
+            if (resEmployeesRes.status === 'fulfilled' && resEmployeesRes.value.data?.success) {
+                const empData = resEmployeesRes.value.data.data || [];
+                const guideList = empData.filter(e =>
+                    (e.role_id === 5 || e.role_name === 'Tour Guide' || e.role_name?.toLowerCase().includes('guide')) &&
                     e.status === 'Active'
                 );
                 setGuides(guideList);
 
-                const driverList = (resEmployees.data.data || []).filter(e => 
-                    (e.role_id === 8 || e.role_name === 'Driver' || e.role_name === 'Tài xế' || e.role_name?.toLowerCase().includes('driver')) && 
+                const driverList = empData.filter(e =>
+                    (e.role_id === 8 || e.role_name === 'Driver' || e.role_name === 'Tài xế' || e.role_name?.toLowerCase().includes('driver')) &&
                     e.status === 'Active'
                 );
                 setDrivers(driverList);
             }
 
-            // 3. Fetch Master Destinations
-            try {
-                const resDest = await axios.get('http://localhost:5000/api/destinations');
-                if (resDest.data.success && Array.isArray(resDest.data.data)) {
-                    setDbDestinations(resDest.data.data.map(d => d.destination_name).filter(Boolean));
-                }
-            } catch (destErr) {
-                console.warn('Không thể tải bảng destinations từ server', destErr);
+            if (resDestRes.status === 'fulfilled' && resDestRes.value.data?.success && Array.isArray(resDestRes.value.data.data)) {
+                setDbDestinations(resDestRes.value.data.data.map(d => d.destination_name).filter(Boolean));
+            } else if (resDestRes.status === 'rejected') {
+                console.warn('Không thể tải bảng destinations từ server', resDestRes.reason);
             }
         } catch (error) { 
             console.error('Error fetching initial data', error); 
@@ -1049,13 +1049,13 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             }, { headers: { Authorization: `Bearer ${token}` } });
 
             if (res.data.success) {
-                alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
+                fetchInitialData();
                 await Promise.all([
-                    fetchInitialData(),
                     fetchGuideSchedules(),
                     fetchDriverSchedules(),
                     handleSelectTour(selectedTour)
                 ]);
+                alert(`🎉 Đã lưu cấu hình lịch trình & phân công nhân sự thành công cho Tour: ${selectedTour.tour_name}`);
 
                 // Tự động chuyển selectedMonth sang tháng của đợt vừa lưu nếu đang lọc theo tháng cụ thể
                 if (selectedMonth !== 'all' && departures.length > 0) {
@@ -1135,10 +1135,13 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
             if (candidateDate >= minAllowedDate) {
                 defaultDepDate = candidateDate;
             } else {
-                origM = Number(minAllowedDate.split('-')[1]);
+                const [minY, minM] = minAllowedDate.split('-');
+                origM = Number(minM);
+                setSelectedMonth(`${minY}-${minM}`);
             }
         } else {
-            origM = Number(minAllowedDate.split('-')[1]);
+            const [minY, minM] = minAllowedDate.split('-');
+            origM = Number(minM);
         }
 
         let defaultRetDate = defaultDepDate;
@@ -1614,9 +1617,9 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                                         : '📋 Thiết Lập Ngày Khởi Hành, Loại Xe & Phân Công Nhân Sự (HDV / Tài Xế):'}
                                                                 </div>
                                                                  {activeTourTab !== 'custom' && (
-                                                                    <button onClick={() => handleAddNewDeparture(selectedTour, `${currentYear}-${String(m).padStart(2, '0')}`)} disabled={loading} style={{ padding: '8px 16px', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                                    <button onClick={() => handleAddNewDeparture(selectedTour, `${currentYear}-${String(m).padStart(2, '0')}`)} disabled={loading} style={{ padding: '8px 16px', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '700', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '6px' }}>
                                                                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                                                        Thêm Đợt Mới
+                                                                        {loading ? 'Đang xử lý...' : 'Thêm Đợt Mới'}
                                                                     </button>
                                                                 )}
                                                             </div>
@@ -2175,8 +2178,8 @@ const TourOperationalManager = ({ setActiveTab, setNotificationDepartureId } = {
                                                             {/* ACTION BUTTONS LƯU LỊCH & MỞ BÁN */}
                                                             {departures.length > 0 && (
                                                                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '14px', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #e5e7eb' }}>
-                                                                    <button onClick={handleSaveDepartures} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', background: '#111827', color: '#fff', border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 12px rgba(17, 24, 39, 0.2)' }}>
-                                                                        💾 Lưu Lịch Trình
+                                                                    <button onClick={handleSaveDepartures} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', background: '#111827', color: '#fff', border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: '700', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.75 : 1, boxShadow: '0 4px 12px rgba(17, 24, 39, 0.2)' }}>
+                                                                        {loading ? '⏳ Đang lưu...' : '💾 Lưu Lịch Trình'}
                                                                     </button>
                                                                     {selectedTour.status === 'Approved' && (
                                                                         <button onClick={handleActivateTour} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', background: '#0194f3', color: '#fff', border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 12px rgba(1, 148, 243, 0.3)' }}>
