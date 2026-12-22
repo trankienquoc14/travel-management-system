@@ -1403,7 +1403,7 @@ exports.getAttendanceHistory = async (req, res) => {
       FROM timekeeping t
       JOIN users u ON t.employee_id = u.user_id
       JOIN roles r ON u.role_id = r.role_id
-      WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave')
+      WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave' OR (t.check_in IS NOT NULL AND t.check_in != ''))
         AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
     `;
     const replacements = [todayVN];
