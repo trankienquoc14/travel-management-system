@@ -507,7 +507,7 @@ const HRAttendance = () => {
       const workDateStr = String(row.work_date || '').split('T')[0];
       if (!workDateStr) return;
       if (workDateStr > todayStr && row.status !== 'Leave') return;
-      if (String(row.notes || '').startsWith('Tự động chốt công ngày đi tour')) return;
+      if (String(row.notes || '').startsWith('Tự động chốt công ngày đi tour') && Number(row.face_verified || 0) !== 1) return;
       const day = Number(workDateStr.split('-')[2]);
       const empId = row.user_id;
       if (map[empId] && day >= 1 && day <= 31) {
