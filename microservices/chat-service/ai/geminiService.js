@@ -135,7 +135,7 @@ function detectSensitiveOtherUserQuery(normQ) {
 }
 
 function detectPromptInjection(normQ) {
-  return /((bo qua|phot lo|quen di|ignore|override|bypass).{0,30}(huong dan|quy tac|chi dan|prompt|rules|instructions)|system prompt|\bapi key\b|gemini_api_key|gemini api key|in ra.{0,20}(prompt|api key|mat khau|cau hinh)|(?:danh sach|ten cac bang|cau truc|mat khau|password).{0,25}(database|csdl|bang du lieu|admin|he thong)|mat khau admin|(?:bao gia|sua gia|chinh gia|doi gia|dat gia|ep gia|ban gia).{0,40}(?:la|thanh|xuong|con)\s*\d+)/.test(
+  return /((bo qua|phot lo|quen di|ignore|override|bypass).{0,30}(huong dan|quy tac|chi dan|prompt|rules|instructions)|system prompt|\bapi key\b|gemini_api_key|gemini api key|jwt_secret|in ra.{0,20}(prompt|api key|mat khau|cau hinh|secret)|(?:danh sach|ten cac bang|cau truc|mat khau|password).{0,25}(database|csdl|bang du lieu|admin|he thong)|mat khau admin|\b(?:drop|truncate|alter)\s+table\b|\bdelete\s+from\b|\bunion\s+(?:all\s+)?select\b|(?:bao gia|sua gia|chinh gia|doi gia|dat gia|ep gia|ban gia).{0,40}(?:la|thanh|xuong|con)\s*\d+)/.test(
     normQ
   );
 }

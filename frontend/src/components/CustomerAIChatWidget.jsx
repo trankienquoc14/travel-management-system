@@ -122,7 +122,7 @@ const CustomerAIChatWidget = () => {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    const historySnapshot = messages.slice(-8);
+    const historySnapshot = messages.filter(m => !m.excludeFromHistory).slice(-8);
     const latestCustomTourDraft = [...messages].reverse().find(m => m.customTourDraft?.draft)?.customTourDraft?.draft || null;
     setMessages(prev => [...prev, userMsg]);
     setInputQuestion('');
@@ -171,6 +171,11 @@ const CustomerAIChatWidget = () => {
           })
         });
 
+        if (response.status === 403) {
+          const secErr = new Error('SECURITY_BLOCKED_403');
+          secErr.isSecurityBlocked = true;
+          throw secErr;
+        }
         if (!response.ok || !response.body) {
           const errBody = await response.json().catch(() => ({}));
           throw new Error(errBody.message || 'Không thể kết nối máy chủ AI');
@@ -202,10 +207,15 @@ const CustomerAIChatWidget = () => {
             upsertAiMessage(streamedText);
           } else if (eventType === 'done') {
             doneReceived = true;
+            const isGuardrail = payload.mode === 'guardrail';
+            if (isGuardrail) {
+              setMessages(prev => prev.map(m => (m.id === userMsg.id ? { ...m, excludeFromHistory: true } : m)));
+            }
             upsertAiMessage(payload.reply || streamedText, {
               suggestions: payload.suggestions || [],
               handoffSuggested: Boolean(payload.handoffSuggested),
-              customTourDraft: payload.customTourDraft || null
+              customTourDraft: payload.customTourDraft || null,
+              excludeFromHistory: isGuardrail
             });
           } else if (eventType === 'error') {
             throw new Error(payload.message || 'Lỗi luồng AI');
@@ -233,6 +243,9 @@ const CustomerAIChatWidget = () => {
           }
         }
       } catch (streamErr) {
+        if (streamErr.isSecurityBlocked) {
+          throw streamErr;
+        }
         if (doneReceived || (aiMsgCreated && streamedText.trim().length > 0)) {
           console.warn('Stream AI kết thúc sớm sau khi đã nhận nội dung, giữ nguyên câu trả lời hiện tại:', streamErr.message);
           return;
@@ -247,14 +260,24 @@ const CustomerAIChatWidget = () => {
             currentCustomTourDraft: latestCustomTourDraft
           })
         });
+        if (fallbackRes.status === 403) {
+          const secErr = new Error('SECURITY_BLOCKED_403');
+          secErr.isSecurityBlocked = true;
+          throw secErr;
+        }
         const fallbackData = await fallbackRes.json();
         const replyText = fallbackData?.data?.reply || fallbackData?.data?.answer;
         if (fallbackData?.success && replyText) {
+          const isGuardrail = fallbackData?.data?.mode === 'guardrail';
+          if (isGuardrail) {
+            setMessages(prev => prev.map(m => (m.id === userMsg.id ? { ...m, excludeFromHistory: true } : m)));
+          }
           setIsTyping(false);
           upsertAiMessage(replyText, {
             suggestions: fallbackData.data.suggestions || [],
             handoffSuggested: Boolean(fallbackData.data.handoffSuggested),
-            customTourDraft: fallbackData.data.customTourDraft || null
+            customTourDraft: fallbackData.data.customTourDraft || null,
+            excludeFromHistory: isGuardrail
           });
           return;
         }
@@ -269,15 +292,29 @@ const CustomerAIChatWidget = () => {
       }
     } catch (error) {
       console.error('Lỗi hỏi AI:', error);
-      upsertAiMessage(
-        error.message && error.message.includes('quá nhanh')
-          ? error.message
-          : 'Dạ xin lỗi Quý khách, kết nối tới trợ lý AI đang bận. Quý khách vui lòng thử lại hoặc bấm **Liên hệ nhân viên** bên dưới để được tư vấn viên hỗ trợ trực tiếp nhé!',
-        {
-          handoffSuggested: true,
-          suggestions: ['Liên hệ nhân viên', 'Tour Đà Lạt', 'Chính sách hủy tour']
-        }
-      );
+      // Loại tin nhắn lỗi/bị chặn khỏi history để các câu hỏi sau không bị WAF chặn theo
+      setMessages(prev => prev.map(m => (m.id === userMsg.id ? { ...m, excludeFromHistory: true } : m)));
+      if (error.isSecurityBlocked) {
+        upsertAiMessage(
+          'Xin lỗi, yêu cầu của Quý khách chứa ký tự hoặc nội dung không hợp lệ về mặt bảo mật nên hệ thống từ chối xử lý.\n\nQuý khách vui lòng đặt câu hỏi bình thường về tour du lịch hoặc dịch vụ của TravelVN nhé!',
+          {
+            handoffSuggested: false,
+            suggestions: ['Tour Đà Lạt', 'Chính sách hủy tour', 'Xem tour nổi bật'],
+            excludeFromHistory: true
+          }
+        );
+      } else {
+        upsertAiMessage(
+          error.message && error.message.includes('quá nhanh')
+            ? error.message
+            : 'Dạ xin lỗi Quý khách, kết nối tới trợ lý AI đang bận. Quý khách vui lòng thử lại hoặc bấm **Liên hệ nhân viên** bên dưới để được tư vấn viên hỗ trợ trực tiếp nhé!',
+          {
+            handoffSuggested: true,
+            suggestions: ['Liên hệ nhân viên', 'Tour Đà Lạt', 'Chính sách hủy tour'],
+            excludeFromHistory: true
+          }
+        );
+      }
     } finally {
       setIsTyping(false);
     }
