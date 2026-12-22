@@ -1,6 +1,34 @@
 const sequelize = require('../config/database');
 const { validateOperationalPermission } = require('../utils/operationGuard');
 
+// Đảm bảo lấy đúng guide_id từ bảng guides; nếu tài khoản có role_id = 5 (HDV) nhưng chưa có bản ghi guides thì tự động khởi tạo
+const resolveOrEnsureGuideId = async (reqUser) => {
+  const userId = reqUser?.user_id || reqUser?.id || reqUser?.userId;
+  if (!userId) return null;
+
+  const [existing] = await sequelize.query(
+    'SELECT guide_id FROM guides WHERE user_id = ? LIMIT 1',
+    { replacements: [userId] }
+  );
+  if (existing.length > 0) return existing[0].guide_id;
+
+  let userRole = Number(reqUser?.role_id || reqUser?.role || 0);
+  if (userRole !== 5) {
+    const [uRows] = await sequelize.query(
+      'SELECT role_id FROM users WHERE user_id = ? LIMIT 1',
+      { replacements: [userId] }
+    );
+    userRole = Number(uRows[0]?.role_id || 0);
+  }
+  if (userRole !== 5) return null;
+
+  const [insRes] = await sequelize.query(
+    `INSERT INTO guides (user_id, license_number, experience_years) VALUES (?, ?, 1)`,
+    { replacements: [userId, `HDV-${String(userId).padStart(3, '0')}`] }
+  );
+  return insRes || null;
+};
+
 let isCheckinColumnVerified = false;
 const ensurePassengerCheckinSchema = async () => {
   if (isCheckinColumnVerified) return;
@@ -698,17 +726,12 @@ exports.reportIncident = async (req, res) => {
       }
     }
 
-    // Lấy guide_id của tài khoản đăng nhập
-    const [guide] = await sequelize.query(
-      'SELECT guide_id FROM guides WHERE user_id = ?',
-      { replacements: [userId] }
-    );
+    // Lấy guide_id của tài khoản đăng nhập (tự đồng bộ nếu là role HDV = 5)
+    const guideId = await resolveOrEnsureGuideId(req.user);
 
-    if (guide.length === 0) {
+    if (!guideId) {
       return res.status(403).json({ success: false, message: 'Chỉ hướng dẫn viên mới có quyền báo cáo sự cố!' });
     }
-
-    const guideId = guide[0].guide_id;
     const image_url = req.file ? '/uploads/' + req.file.filename : null;
 
     await sequelize.query(`
@@ -969,13 +992,10 @@ exports.createDepartureUpdate = async (req, res) => {
       return res.status(guard.statusCode).json({ success: false, error_code: guard.errorCode, message: guard.message });
     }
 
-    const [guide] = await sequelize.query('SELECT guide_id FROM guides WHERE user_id = ?', {
-      replacements: [userId]
-    });
-    if (guide.length === 0) {
+    const guideId = await resolveOrEnsureGuideId(req.user);
+    if (!guideId) {
       return res.status(403).json({ success: false, message: 'Chỉ hướng dẫn viên mới có quyền cập nhật!' });
     }
-    const guideId = guide[0].guide_id;
     const image_url = req.file ? '/uploads/' + req.file.filename : null;
 
     await sequelize.query(`
@@ -1041,10 +1061,10 @@ exports.submitTripReport = async (req, res) => {
     } = req.body;
     const userId = req.user.user_id;
 
-    const [guide] = await sequelize.query('SELECT guide_id FROM guides WHERE user_id = ?', {
-      replacements: [userId]
-    });
-    const guideId = guide.length > 0 ? guide[0].guide_id : 1;
+    const guideId = await resolveOrEnsureGuideId(req.user);
+    if (!guideId) {
+      return res.status(403).json({ success: false, message: 'Chỉ hướng dẫn viên mới có quyền nộp báo cáo tổng kết!' });
+    }
 
     await sequelize.query(`
       INSERT INTO trip_reports (

@@ -273,12 +273,21 @@ exports.createEmployee = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Chỉ Administrator mới có quyền tạo tài khoản Admin!' });
     }
 
-    await sequelize.query(`
+    const [insUser] = await sequelize.query(`
       INSERT INTO users (role_id, full_name, email, password_hash, phone, gender, date_of_birth, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
     `, {
       replacements: [targetRoleId, cleanName, cleanEmail, password_hash, cleanPhone || null, gender || null, date_of_birth || null, status]
     });
+
+    if (targetRoleId === 5 && insUser) {
+      await sequelize.query(
+        `INSERT INTO guides (user_id, license_number, experience_years)
+         SELECT ?, ?, 1 FROM DUAL
+         WHERE NOT EXISTS (SELECT 1 FROM guides WHERE user_id = ?)`,
+        { replacements: [insUser, `HDV-${String(insUser).padStart(3, '0')}`, insUser] }
+      );
+    }
 
     notifyHRChange('hr_employee_created');
     res.status(201).json({
@@ -372,6 +381,15 @@ exports.updateEmployee = async (req, res) => {
       `, {
         replacements: [role_id || null, cleanName, cleanEmail, cleanPhone || null, gender || null, date_of_birth || null, status, id]
       });
+    }
+
+    if (Number(role_id) === 5) {
+      await sequelize.query(
+        `INSERT INTO guides (user_id, license_number, experience_years)
+         SELECT ?, ?, 1 FROM DUAL
+         WHERE NOT EXISTS (SELECT 1 FROM guides WHERE user_id = ?)`,
+        { replacements: [id, `HDV-${String(id).padStart(3, '0')}`, id] }
+      );
     }
 
     notifyHRChange('hr_employee_updated', { employeeId: id });
