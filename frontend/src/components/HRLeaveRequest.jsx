@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl } from '../utils/imageUrl';
 
-const GATEWAY_URL = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const GATEWAY_URL = getBaseApiUrl();
 
 const HRLeaveRequest = ({ mode = 'my_requests' }) => {
   const [user, setUser] = useState(null);

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl } from '../utils/imageUrl';
 import { Search, UserPlus, Filter, Shield, Edit, Lock, Unlock, Users, UserCheck, UserX, UserPlus2, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../styles/partner.css';
 
 const HRCustomerManagement = () => {
+  const API_BASE = getBaseApiUrl();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -18,7 +20,7 @@ const HRCustomerManagement = () => {
     try {
       setLoadingBookings(true);
       const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/bookings/admin/all-bookings', {
+      const res = await axios.get(`${API_BASE}/api/bookings/admin/all-bookings`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -62,7 +64,7 @@ const HRCustomerManagement = () => {
     try {
       if (!silent) setLoading(true);
       const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/hr/customers', {
+      const res = await axios.get(`${API_BASE}/api/hr/customers`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -123,7 +125,7 @@ const HRCustomerManagement = () => {
           date_of_birth: cust.date_of_birth,
           status: newStatus
       };
-      const res = await axios.put(`http://localhost:5000/api/hr/customers/${cust.user_id}`, payload, {
+      const res = await axios.put(`${API_BASE}/api/hr/customers/${cust.user_id}`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -155,7 +157,7 @@ const HRCustomerManagement = () => {
       if (editData) {
         // Cập nhật
         const res = await axios.put(
-          `http://localhost:5000/api/hr/customers/${editData.user_id}`,
+          `${API_BASE}/api/hr/customers/${editData.user_id}`,
           formData,
           { headers: { Authorization: `Bearer ${token}` } }
         );
@@ -167,7 +169,7 @@ const HRCustomerManagement = () => {
       } else {
         // Thêm mới
         const res = await axios.post(
-          'http://localhost:5000/api/hr/customers',
+          `${API_BASE}/api/hr/customers`,
           formData,
           { headers: { Authorization: `Bearer ${token}` } }
         );

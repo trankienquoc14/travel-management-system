@@ -5,10 +5,12 @@ import HRLeaveRequest from './HRLeaveRequest';
 import { getBaseApiUrl, getImageUrl } from '../utils/imageUrl';
 import { useRealtime } from '../services/realtimeService';
 
+const getTodayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
 const HRAttendance = () => {
   const API_BASE = getBaseApiUrl();
   const [activeSubTab, setActiveSubTab] = useState('summary'); // Mặc định là 'summary' (Tổng hợp theo nhân viên dạng lưới tháng)
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(getTodayVN);
   const [attendanceList, setAttendanceList] = useState([]);
   
   // States chọn Tháng/Năm để thống kê tháng giống ảnh
@@ -500,8 +502,7 @@ const HRAttendance = () => {
     });
 
     // Điền dữ liệu từ lịch sử tháng (bỏ qua các ngày tương lai chưa tới trừ đơn nghỉ phép đã duyệt)
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStr = getTodayVN();
     historyList.forEach(row => {
       const workDateStr = String(row.work_date || '').split('T')[0];
       if (!workDateStr) return;

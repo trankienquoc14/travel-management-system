@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import '../styles/partner.css';
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl } from '../utils/imageUrl';
 
 const HRPerformanceReview = () => {
+  const API_BASE = getBaseApiUrl();
   const [reviews, setReviews] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ const HRPerformanceReview = () => {
   const fetchReviews = async () => {
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/hr/performance', {
+      const res = await axios.get(`${API_BASE}/api/hr/performance`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -47,7 +49,7 @@ const HRPerformanceReview = () => {
   const fetchEmployees = async () => {
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/hr/employees', {
+      const res = await axios.get(`${API_BASE}/api/hr/employees`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -85,7 +87,7 @@ const HRPerformanceReview = () => {
     try {
       const token = localStorage.getItem('token');
       const res = await axios.post(
-        'http://localhost:5000/api/hr/performance',
+        `${API_BASE}/api/hr/performance`,
         formData,
         { headers: { Authorization: `Bearer ${token}` } }
       );

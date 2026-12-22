@@ -3,8 +3,10 @@ import axios from 'axios';
 import { Search, RefreshCw, Plus, Edit2, Trash2, RotateCcw, Users, LayoutGrid, List } from 'lucide-react';
 import '../styles/partner.css'; // Tái sử dụng CSS Form chung của Partner/Service Management
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl } from '../utils/imageUrl';
 
 const HREmployeeManagement = () => {
+  const API_BASE = getBaseApiUrl();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -38,7 +40,7 @@ const HREmployeeManagement = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/hr/employees', {
+      const res = await axios.get(`${API_BASE}/api/hr/employees`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -88,7 +90,7 @@ const HREmployeeManagement = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.delete(`http://localhost:5000/api/hr/employees/${id}`, {
+      const res = await axios.delete(`${API_BASE}/api/hr/employees/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -107,7 +109,7 @@ const HREmployeeManagement = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.put(`http://localhost:5000/api/hr/employees/${emp.user_id}/reset-face`, {}, {
+      const res = await axios.put(`${API_BASE}/api/hr/employees/${emp.user_id}/reset-face`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.success) {
@@ -183,7 +185,7 @@ const HREmployeeManagement = () => {
       if (editData) {
         // Cập nhật
         const res = await axios.put(
-          `http://localhost:5000/api/hr/employees/${editData.user_id}`,
+          `${API_BASE}/api/hr/employees/${editData.user_id}`,
           submitPayload,
           { headers: { Authorization: `Bearer ${token}` } }
         );
@@ -195,7 +197,7 @@ const HREmployeeManagement = () => {
       } else {
         // Thêm mới
         const res = await axios.post(
-          'http://localhost:5000/api/hr/employees',
+          `${API_BASE}/api/hr/employees`,
           submitPayload,
           { headers: { Authorization: `Bearer ${token}` } }
         );
