@@ -737,7 +737,7 @@ exports.getAttendance = async (req, res) => {
         FROM users u
         JOIN roles r ON u.role_id = r.role_id
         LEFT JOIN timekeeping t ON u.user_id = t.employee_id AND t.work_date = ?
-          AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
+          AND NOT (COALESCE(t.notes, '') LIKE 'Tự động chốt công ngày đi tour%' AND COALESCE(t.face_verified, 0) = 0)
         WHERE u.role_id IN (2, 3, 4, 5, 8) AND u.status = 'Active'
         ORDER BY u.user_id ASC
       `, { replacements: [date] });
@@ -811,7 +811,7 @@ const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
         WHERE employee_id = ?
           AND DATE_FORMAT(work_date, '%Y-%m') = ?
           AND (DATE(work_date) <= ? OR status = 'Leave')
-          AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
+          AND NOT (COALESCE(notes, '') LIKE 'Tự động chốt công ngày đi tour%' AND COALESCE(face_verified, 0) = 0)
         GROUP BY DATE(work_date)
       ) daily_work
     `, { replacements: [todayVN, todayVN, employeeId, yearMonth, todayVN] });
@@ -963,7 +963,7 @@ exports.getPayroll = async (req, res) => {
             FROM timekeeping
             WHERE DATE_FORMAT(work_date, '%Y-%m') = ?
               AND (DATE(work_date) <= ? OR status = 'Leave')
-              AND COALESCE(notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
+              AND NOT (COALESCE(notes, '') LIKE 'Tự động chốt công ngày đi tour%' AND COALESCE(face_verified, 0) = 0)
             GROUP BY employee_id, DATE(work_date)
           ) daily_work
           GROUP BY employee_id
@@ -1404,7 +1404,7 @@ exports.getAttendanceHistory = async (req, res) => {
       JOIN users u ON t.employee_id = u.user_id
       JOIN roles r ON u.role_id = r.role_id
       WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave' OR (t.check_in IS NOT NULL AND t.check_in != ''))
-        AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
+        AND NOT (COALESCE(t.notes, '') LIKE 'Tự động chốt công ngày đi tour%' AND COALESCE(t.face_verified, 0) = 0)
     `;
     const replacements = [todayVN];
 
