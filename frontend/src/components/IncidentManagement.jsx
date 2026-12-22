@@ -182,125 +182,148 @@ const IncidentManagement = () => {
         />
       </div>
 
-      {/* BẢNG DANH SÁCH SỰ CỐ */}
-      <div className="table-responsive">
-        <table className="data-table">
+      {/* DANH SÁCH SỰ CỐ (Gọn gàng 5 cột, không cuộn ngang) */}
+      <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
           <thead>
-            <tr>
-              <th>Mã sự cố</th>
-              <th>Đoàn & Tour</th>
-              <th>Hướng dẫn viên</th>
-              <th>Thông tin Sự cố (Vị trí & Ảnh)</th>
-              <th>Mô tả chi tiết</th>
-              <th>Giải quyết (Phản hồi)</th>
-              <th>Trạng thái</th>
-              <th>Hành động</th>
+            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+              <th style={{ padding: '14px 16px', width: '27%' }}>Đoàn, Tour & HDV</th>
+              <th style={{ padding: '14px 16px', width: '29%' }}>Sự cố & Chi tiết</th>
+              <th style={{ padding: '14px 16px', width: '20%' }}>Giải quyết (Phản hồi)</th>
+              <th style={{ padding: '14px 12px', width: '12%', textAlign: 'center' }}>Trạng thái</th>
+              <th style={{ padding: '14px 16px', width: '12%', textAlign: 'right' }}>Hành động</th>
             </tr>
           </thead>
           <tbody>
             {filteredIncidents.length === 0 ? (
               <tr>
-                <td colSpan="8" style={{ textAlign: 'center', padding: '20px' }}>
+                <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: '#64748b', fontSize: '14px' }}>
                   Không tìm thấy sự cố nào.
                 </td>
               </tr>
             ) : (
               filteredIncidents.map(inc => (
-                <tr key={inc.incident_id} style={{ backgroundColor: inc.status === 'Open' ? '#fff5f5' : '#fff' }}>
-                  <td>#{inc.incident_id}</td>
-                  <td>
-                    <div style={{ fontWeight: '600' }}>{inc.tour_name}</div>
-                    <div style={{ fontSize: '11px', color: '#64748b' }}>Đoàn: #{inc.departure_id} - Khởi hành: {new Date(inc.departure_date).toLocaleDateString('vi-VN')}</div>
-                  </td>
-                  <td>
-                    <div>{inc.guide_name}</div>
-                    <div style={{ fontSize: '11px', color: '#64748b' }}>SĐT: {inc.guide_phone} (Mã thẻ: {inc.license_number})</div>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 'bold', color: '#b91c1c', marginBottom: '4px' }}>{inc.title}</div>
-                    
-                    {inc.location && (
-                      <div style={{ fontSize: '12px', color: '#dc2626', marginBottom: '6px' }}>
-                        📍 Vị trí: <strong>{inc.location}</strong>
+                <tr
+                  key={inc.incident_id}
+                  style={{
+                    backgroundColor: inc.status === 'Open' ? '#fff7f7' : '#fff',
+                    borderBottom: '1px solid #f1f5f9',
+                    verticalAlign: 'top'
+                  }}
+                >
+                  <td style={{ padding: '16px', wordBreak: 'break-word' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#475569', background: '#f1f5f9', padding: '2px 7px', borderRadius: '6px', flexShrink: 0 }}>
+                        #{inc.incident_id}
+                      </span>
+                      <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '14px', lineHeight: '1.35' }}>
+                        {inc.tour_name}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
+                      Đoàn: <strong>#{inc.departure_id}</strong> • Khởi hành: <strong>{new Date(inc.departure_date).toLocaleDateString('vi-VN')}</strong>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '6px 9px' }}>
+                      👤 <strong>{inc.guide_name}</strong>
+                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                        SĐT: {inc.guide_phone || '—'} • Mã thẻ: {inc.license_number || '—'}
                       </div>
-                    )}
-                    
-                    {inc.image_url ? (
-                      <div style={{ marginTop: '4px' }}>
-                        <a 
-                          href={resolveAssetUrl(inc.image_url)} 
-                          target="_blank" 
+                    </div>
+                  </td>
+
+                  <td style={{ padding: '16px', wordBreak: 'break-word' }}>
+                    <div style={{ fontWeight: '700', color: '#b91c1c', fontSize: '14px', marginBottom: '6px' }}>
+                      {inc.title}
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#334155', whiteSpace: 'pre-line', lineHeight: '1.45', marginBottom: '8px' }}>
+                      {inc.description}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                      {inc.location && (
+                        <span style={{ fontSize: '12px', color: '#dc2626', background: '#fef2f2', padding: '3px 8px', borderRadius: '6px', border: '1px solid #fecaca' }}>
+                          📍 {inc.location}
+                        </span>
+                      )}
+                      {inc.image_url ? (
+                        <a
+                          href={resolveAssetUrl(inc.image_url)}
+                          target="_blank"
                           rel="noreferrer"
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px',
-                            padding: '4px 8px',
+                            padding: '3px 9px',
                             background: '#eff6ff',
                             border: '1px solid #bfdbfe',
-                            borderRadius: '4px',
+                            borderRadius: '6px',
                             fontSize: '11px',
                             color: '#1d4ed8',
                             textDecoration: 'none',
                             fontWeight: '600'
                           }}
                         >
-                          📷 Xem ảnh hiện trường
+                          📷 Xem ảnh
                         </a>
-                      </div>
-                    ) : (
-                      <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>Không có ảnh đính kèm</span>
-                    )}
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>Không có ảnh đính kèm</span>
+                      )}
+                    </div>
                   </td>
-                  <td style={{ maxWidth: '240px', fontSize: '13px', whiteSpace: 'pre-line' }}>
-                    {inc.description}
-                  </td>
-                  <td style={{ maxWidth: '240px', fontSize: '13px', whiteSpace: 'pre-line' }}>
+
+                  <td style={{ padding: '16px', fontSize: '13px', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
                     {inc.resolution_notes ? (
-                      <div style={{ padding: '6px 10px', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '6px', color: '#334155' }}>
+                      <div style={{ padding: '8px 10px', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '8px', color: '#334155', lineHeight: '1.45' }}>
                         {inc.resolution_notes}
                       </div>
                     ) : (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa có phản hồi</span>
                     )}
                   </td>
-                  <td>
-                    <span className={`status-badge ${inc.status === 'Resolved' ? 'success' : 'danger'}`}>
-                      {inc.status === 'Resolved' ? 'Đã giải quyết' : 'Đang chờ xử lý'}
+
+                  <td style={{ padding: '16px 12px', textAlign: 'center' }}>
+                    <span
+                      className={`status-badge ${inc.status === 'Resolved' ? 'success' : 'danger'}`}
+                      style={{ whiteSpace: 'nowrap', display: 'inline-block' }}
+                    >
+                      {inc.status === 'Resolved' ? 'Đã giải quyết' : 'Chờ xử lý'}
                     </span>
                   </td>
-                  <td>
+
+                  <td style={{ padding: '16px', textAlign: 'right' }}>
                     {inc.status === 'Open' ? (
-                      <button 
+                      <button
                         onClick={() => handleOpenResolveModal(inc)}
                         style={{
-                          padding: '6px 12px',
+                          padding: '7px 12px',
                           fontSize: '12px',
                           backgroundColor: '#dcfce7',
                           color: '#15803d',
                           border: '1px solid #bbf7d0',
-                          borderRadius: '6px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
+                          borderRadius: '8px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap'
                         }}
                       >
-                        ✔️ Giải quyết & Phản hồi
+                        ✔️ Giải quyết
                       </button>
                     ) : (
-                      <button 
+                      <button
                         onClick={() => handleReopenIncident(inc.incident_id)}
                         style={{
-                          padding: '6px 12px',
+                          padding: '7px 12px',
                           fontSize: '12px',
                           backgroundColor: '#f1f5f9',
                           color: '#475569',
                           border: '1px solid #e2e8f0',
-                          borderRadius: '6px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
+                          borderRadius: '8px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap'
                         }}
                       >
-                        🔄 Mở lại sự cố
+                        🔄 Mở lại
                       </button>
                     )}
                   </td>
