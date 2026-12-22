@@ -796,12 +796,12 @@ const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
             CASE
               WHEN status IN ('Present', 'Late')
                 AND DATE(work_date) <= ?
-                AND check_in IS NOT NULL AND check_in != ''
-                AND check_out IS NOT NULL AND check_out != ''
+                AND check_in IS NOT NULL
+                AND check_out IS NOT NULL
               THEN 1.0
               WHEN status IN ('Present', 'Late')
                 AND DATE(work_date) <= ?
-                AND check_in IS NOT NULL AND check_in != ''
+                AND check_in IS NOT NULL
               THEN 0.5
               WHEN status = 'Leave' THEN 0.5
               ELSE 0.0
@@ -949,12 +949,12 @@ exports.getPayroll = async (req, res) => {
                 CASE
                   WHEN status IN ('Present', 'Late')
                     AND DATE(work_date) <= ?
-                    AND check_in IS NOT NULL AND check_in != ''
-                    AND check_out IS NOT NULL AND check_out != ''
+                    AND check_in IS NOT NULL
+                    AND check_out IS NOT NULL
                   THEN 1.0
                   WHEN status IN ('Present', 'Late')
                     AND DATE(work_date) <= ?
-                    AND check_in IS NOT NULL AND check_in != ''
+                    AND check_in IS NOT NULL
                   THEN 0.5
                   WHEN status = 'Leave' THEN 0.5
                   ELSE 0.0
@@ -1057,7 +1057,7 @@ exports.getPayroll = async (req, res) => {
               WHERE tk.employee_id = u.user_id
                 AND tk.status IN ('Present', 'Late')
                 AND tk.face_verified = 1
-                AND tk.check_in IS NOT NULL AND tk.check_in != ''
+                AND tk.check_in IS NOT NULL
                 AND DATE(tk.work_date) BETWEEN DATE(d.departure_date) AND DATE(COALESCE(d.return_date, d.departure_date))
             )
           ORDER BY d.departure_date ASC
@@ -1403,7 +1403,7 @@ exports.getAttendanceHistory = async (req, res) => {
       FROM timekeeping t
       JOIN users u ON t.employee_id = u.user_id
       JOIN roles r ON u.role_id = r.role_id
-      WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave' OR (t.check_in IS NOT NULL AND t.check_in != ''))
+      WHERE (DATE(t.work_date) <= ? OR t.status = 'Leave' OR t.check_in IS NOT NULL)
         AND NOT (COALESCE(t.notes, '') LIKE 'Tự động chốt công ngày đi tour%' AND COALESCE(t.face_verified, 0) = 0)
     `;
     const replacements = [todayVN];
