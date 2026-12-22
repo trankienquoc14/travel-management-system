@@ -3612,14 +3612,15 @@ Trả về duy nhất JSON hợp lệ:
     let prioritizedTransports = [...(availableTransports || [])];
 
     if (budgetNum > 0) {
-      const maxPerNightPerRoom = Math.max(300000, Math.round((budgetNum * 0.35 * 2) / nightsCount));
+      const roomShare = paxCount >= 2 ? 2 : 1;
+      const maxPerNightPerRoom = Math.max(300000, Math.round((budgetNum * 0.28 * roomShare) / nightsCount));
       prioritizedHotels.sort((a, b) => {
         const pa = Number(a.base_cost || a.price || 0);
         const pb = Number(b.base_cost || b.price || 0);
         const aFit = pa <= maxPerNightPerRoom ? 0 : 1;
         const bFit = pb <= maxPerNightPerRoom ? 0 : 1;
         if (aFit !== bFit) return aFit - bFit;
-        return budgetNum <= 4000000 ? pa - pb : Math.abs(pa - maxPerNightPerRoom) - Math.abs(pb - maxPerNightPerRoom);
+        return budgetNum <= 6000000 ? pa - pb : Math.abs(pa - maxPerNightPerRoom) - Math.abs(pb - maxPerNightPerRoom);
       });
       if (budgetNum <= 3500000) {
         prioritizedPlaces.sort((a, b) => Number(a.estimated_price || 0) - Number(b.estimated_price || 0));
@@ -4214,6 +4215,18 @@ async function parseCustomTourDraftFromText(pool, promptText) {
           nextArgs.children = explicitPax.children;
           nextArgs.toddlers = explicitPax.toddlers;
           nextArgs.infants = explicitPax.infants;
+        }
+        const estBudget = Number(nextArgs.budget_estimate || 0);
+        const estDays = Math.max(1, Number(nextArgs.duration_days || 1));
+        const estDaily = estBudget > 0 ? estBudget / estDays : 0;
+        const userMentionedFlight = /(may bay|hang khong|flight|\bbay\b)/.test(normClean);
+        const userMentionedLuxuryHotel = /(?:khach san|ks)\s*(?:4|5)\s*sao|cao cap|resort/.test(normClean);
+        if (nextArgs.transportCategory === 'flight' && !userMentionedFlight && estDaily > 0 && estDaily < 1400000) {
+          nextArgs.transportCategory = 'standard';
+          nextArgs.transportMode = 'select';
+        }
+        if (nextArgs.hotelCategory === 'luxury' && !userMentionedLuxuryHotel && estDaily > 0 && estDaily < 1400000) {
+          nextArgs.hotelCategory = 'standard';
         }
         return await prepareCustomTourDraft(pool, nextArgs);
       }

@@ -939,11 +939,11 @@ async function prepareCustomTourDraft(pool, args = {}) {
   const hotelCategory = validHotelCats.includes(args.hotelCategory) ? args.hotelCategory : 'all';
 
   const validTransportModes = ['company', 'select', 'custom'];
-  const transportMode = validTransportModes.includes(args.transportMode)
+  let transportMode = validTransportModes.includes(args.transportMode)
     ? args.transportMode
     : (args.transportCategory ? 'select' : '');
   const validTransportCats = ['standard', 'limousine', 'flight'];
-  const transportCategory = validTransportCats.includes(args.transportCategory) ? args.transportCategory : '';
+  let transportCategory = validTransportCats.includes(args.transportCategory) ? args.transportCategory : '';
 
   const guideMode = ['self', 'company'].includes(args.guideMode) ? args.guideMode : '';
   const mealMode = ['self', 'company'].includes(args.mealMode) ? args.mealMode : '';
@@ -958,6 +958,14 @@ async function prepareCustomTourDraft(pool, args = {}) {
   const budgetNum = Number(budgetPerPax || 0);
   const daysForBudget = Math.max(1, durationDays || 1);
   const dailyBudget = budgetNum > 0 ? budgetNum / daysForBudget : 0;
+
+  if (transportCategory === 'flight' && dailyBudget > 0 && dailyBudget < 1200000) {
+    transportCategory = 'standard';
+    transportMode = 'select';
+    warnings.push(
+      `Ngân sách dự kiến (${budgetNum.toLocaleString('vi-VN')} đ/khách) chưa phù hợp với vé máy bay khứ hồi, hệ thống tạm đề xuất Xe tiêu chuẩn để cân đối chi phí.`
+    );
+  }
   const minReasonableDaily =
     hotelCategory === 'luxury' && transportCategory === 'flight'
       ? 2000000

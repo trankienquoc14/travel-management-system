@@ -582,7 +582,8 @@ const CustomerTourBuilder = () => {
             overrideHotelMode = null,
             overrideHotelCategory = 'all',
             overrideBudget = null,
-            overrideDuration = null
+            overrideDuration = null,
+            overrideAdults = null
         } = options;
         setFormData(prev => ({ ...prev, destination: destName }));
         const selectedDest = destinationList.find(d => d.destination_name === destName);
@@ -679,10 +680,12 @@ const CustomerTourBuilder = () => {
                             const pool = catMatches.length > 0 ? catMatches : loadedHotels;
                             const effectiveBudget = Number(overrideBudget ?? formData.budget_estimate ?? 0);
                             const effectiveDays = Math.max(1, Number(overrideDuration ?? formData.duration_days ?? 3));
+                            const effectiveAdults = Math.max(1, Number(overrideAdults ?? participants.adults ?? 1));
                             let chosen = pool[0];
                             if (effectiveBudget > 0 && pool.length > 1) {
                                 const nightsCount = Math.max(1, effectiveDays - 1);
-                                const maxPerNightPerRoom = Math.max(300000, Math.round((effectiveBudget * 0.35 * 2) / nightsCount));
+                                const roomShare = effectiveAdults >= 2 ? 2 : 1;
+                                const maxPerNightPerRoom = Math.max(300000, Math.round((effectiveBudget * 0.28 * roomShare) / nightsCount));
                                 const getHotelPrice = (h) => Number(h.selling_price || h.price || h.base_cost || 0);
                                 const sortedPool = [...pool].sort((a, b) => {
                                     const pa = getHotelPrice(a);
@@ -690,7 +693,7 @@ const CustomerTourBuilder = () => {
                                     const aFit = pa > 0 && pa <= maxPerNightPerRoom ? 0 : 1;
                                     const bFit = pb > 0 && pb <= maxPerNightPerRoom ? 0 : 1;
                                     if (aFit !== bFit) return aFit - bFit;
-                                    if (aFit === 0 && effectiveBudget > 4000000) {
+                                    if (aFit === 0 && effectiveBudget > 6000000) {
                                         return Math.abs(pa - maxPerNightPerRoom) - Math.abs(pb - maxPerNightPerRoom);
                                     }
                                     return pa - pb;
@@ -794,7 +797,8 @@ const CustomerTourBuilder = () => {
                 overrideHotelMode: draft.hotelMode,
                 overrideHotelCategory: draft.hotelCategory || 'all',
                 overrideBudget: draft.budget_estimate,
-                overrideDuration: draft.duration_days
+                overrideDuration: draft.duration_days,
+                overrideAdults: draft.participants?.adults
             });
         } else if (finalNote) {
             setPreferences(prev => ({ ...prev, note: finalNote }));
@@ -826,16 +830,26 @@ const CustomerTourBuilder = () => {
 
         if (draft.transportCategory === 'flight') {
             const destSupportsFlight = (loadedTransportsForDest || []).some(t => isFlightVehicle(t));
-            if (destSupportsFlight) {
+            const draftBudget = Number(draft.budget_estimate || formData.budget_estimate || 0);
+            const draftDays = Math.max(1, Number(draft.duration_days || formData.duration_days || 1));
+            const flightDailyOk = draftBudget <= 0 || (draftBudget / draftDays) >= 1200000;
+            if (destSupportsFlight && flightDailyOk) {
                 setTransportMode(draft.transportMode || 'select');
                 setTransportCategory('flight');
             } else {
                 setTransportMode(draft.transportMode || 'select');
                 setTransportCategory('standard');
-                setPreferences(prev => ({
-                    ...prev,
-                    note: prev.note ? `${prev.note}\n(Khách mong muốn di chuyển bằng máy bay nếu khả dụng)` : 'Khách mong muốn di chuyển bằng máy bay nếu khả dụng'
-                }));
+                if (destSupportsFlight && !flightDailyOk) {
+                    setPreferences(prev => ({
+                        ...prev,
+                        note: prev.note ? `${prev.note}\n(Ngân sách hiện tại ưu tiên Xe tiêu chuẩn để cân đối chi phí)` : 'Ngân sách hiện tại ưu tiên Xe tiêu chuẩn để cân đối chi phí'
+                    }));
+                } else {
+                    setPreferences(prev => ({
+                        ...prev,
+                        note: prev.note ? `${prev.note}\n(Khách mong muốn di chuyển bằng máy bay nếu khả dụng)` : 'Khách mong muốn di chuyển bằng máy bay nếu khả dụng'
+                    }));
+                }
             }
         } else {
             if (draft.transportMode) setTransportMode(draft.transportMode);
