@@ -1503,6 +1503,7 @@ exports.makeOperationalDecision = async (req, res) => {
         
         if (action === 'Xác nhận vận hành') {
             newOperationalStatus = 'Confirmed';
+            newStatus = 'Closed';
         } else if (action === 'Tiếp tục xem xét' || action === 'Tiếp tục vận hành') {
             newOperationalStatus = 'Reviewing';
         } else if (action === 'Đóng tour' || action === 'Hủy tour' || action === 'Đóng / Hủy tour') {

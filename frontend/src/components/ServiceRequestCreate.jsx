@@ -78,9 +78,29 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         };
     };
 
+    const getEffectiveBookingStatus = (d) => {
+        if (!d) return 'Open';
+        if (d.status === 'Completed') return 'Completed';
+        if (
+            d.status === 'Closed' ||
+            d.operational_status === 'Confirmed' ||
+            d.operational_status === 'Cancelled' ||
+            (!d.is_custom && d.days_until !== undefined && d.days_until !== null && Number(d.days_until) < 30)
+        ) {
+            return 'Closed';
+        }
+        return 'Open';
+    };
+
     // Filter logic
     const filteredDepartures = useMemo(() => {
-        let result = departures.filter(d => !d.is_custom || d.custom_is_paid === true || Number(d.custom_is_paid) === 1);
+        let result = departures.filter(d => {
+            if (d.is_custom && d.custom_is_paid !== true && Number(d.custom_is_paid) !== 1) return false;
+            // Loại bỏ các đợt đã hoàn thành, đã hủy, hoặc đã đóng booking nhưng không ở trạng thái xác nhận vận hành
+            if (d.status === 'Completed' || d.operational_status === 'Cancelled') return false;
+            if (d.status === 'Closed' && d.operational_status !== 'Confirmed') return false;
+            return true;
+        });
         if (searchTerm) {
             const lowerSearch = searchTerm.toLowerCase();
             result = result.filter(d => 
@@ -93,8 +113,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         if (filterMonth === 'UPCOMING') {
             const today = new Date();
             today.setHours(0,0,0,0);
-            const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-            result = result.filter(d => new Date(d.departure_date) >= currentMonthStart);
+            result = result.filter(d => new Date(d.departure_date) >= today);
         } else if (filterMonth !== 'ALL') {
             result = result.filter(d => {
                 const m = new Date(d.departure_date).getMonth() + 1;
@@ -103,7 +122,7 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
         }
         
         if (filterStatus !== 'ALL') {
-            result = result.filter(d => d.status === filterStatus);
+            result = result.filter(d => getEffectiveBookingStatus(d) === filterStatus);
         }
 
         if (filterTourType !== 'ALL') {
@@ -646,7 +665,8 @@ const ServiceRequestCreate = ({ setActiveTab, initialDepartureId }) => {
                                                     ) : (
                                                         <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: '600' }}>Tour Cố Định</span>
                                                     )}
-                                                    {renderBadge(d.status, 'booking')}
+                                                    {renderBadge(getEffectiveBookingStatus(d), 'booking')}
+                                                    {d.operational_status === 'Confirmed' && renderBadge('Confirmed', 'ops')}
                                                 </div>
                                             </td>
                                             <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>{new Date(d.departure_date).toLocaleDateString('vi-VN')}</td>
