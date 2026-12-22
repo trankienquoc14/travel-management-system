@@ -394,7 +394,9 @@ const readMyBookingsCache = () => {
     try {
         const key = getMyBookingsCacheKey();
         if (!key) return null;
-        const raw = localStorage.getItem(key);
+        // Dọn cache cũ nếu từng lưu ở localStorage
+        localStorage.removeItem(key);
+        const raw = sessionStorage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.data)) {
@@ -666,7 +668,7 @@ const MyBookings = () => {
                 try {
                     const cacheKey = getMyBookingsCacheKey();
                     if (cacheKey) {
-                        localStorage.setItem(cacheKey, JSON.stringify({ data: list, fetchedAt: nowTime }));
+                        sessionStorage.setItem(cacheKey, JSON.stringify({ data: list, fetchedAt: nowTime }));
                     }
                 } catch (e) {}
 

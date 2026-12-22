@@ -56,10 +56,19 @@ const StaffProtectedRoute = ({ children }) => {
   
   if (!userStr || !token) return <Navigate to="/login" replace />;
 
-  const payload = parseJwtPayload(token);
-  if (!payload || (payload.exp && payload.exp * 1000 < Date.now())) {
+  const clearSession = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    for (const store of [localStorage, sessionStorage]) {
+      Object.keys(store).forEach((k) => {
+        if (k.startsWith('cached_my_bookings_')) store.removeItem(k);
+      });
+    }
+  };
+
+  const payload = parseJwtPayload(token);
+  if (!payload || (payload.exp && payload.exp * 1000 < Date.now())) {
+    clearSession();
     return <Navigate to="/login" replace />;
   }
 
@@ -67,8 +76,7 @@ const StaffProtectedRoute = ({ children }) => {
   try {
     user = JSON.parse(userStr);
   } catch (e) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearSession();
     return <Navigate to="/login" replace />;
   }
 

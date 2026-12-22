@@ -184,6 +184,11 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         sessionStorage.removeItem(NOTIF_CACHE_KEY);
+        for (const store of [localStorage, sessionStorage]) {
+            Object.keys(store).forEach((k) => {
+                if (k.startsWith('cached_my_bookings_')) store.removeItem(k);
+            });
+        }
         clearChatSessionOnLogout();
         setUser(null);
         setNotifications([]);
