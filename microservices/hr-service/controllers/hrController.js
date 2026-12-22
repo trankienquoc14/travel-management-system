@@ -1274,8 +1274,9 @@ exports.savePayroll = async (req, res) => {
 // 16. Lấy lịch sử chấm công chi tiết có bộ lọc (Từ ngày, Đến ngày, Trạng thái, Tìm kiếm)
 exports.getAttendanceHistory = async (req, res) => {
   try {
-    const { startDate, endDate, status, search, role_name, lite } = req.query;
+    const { startDate, endDate, status, search, role_name, lite, personal } = req.query;
     const isLite = lite === 'true';
+    const isPersonal = personal === 'true';
 
     let query = `
       SELECT 
@@ -1292,10 +1293,10 @@ exports.getAttendanceHistory = async (req, res) => {
     `;
     const replacements = [];
 
-    // Nếu người dùng không phải Admin [1] hay HR Manager [2], chỉ cho phép xem lịch sử của chính mình
+    // Nếu là xem cá nhân (personal=true) hoặc không phải Admin [1] / HR Manager [2], chỉ lấy công của chính mình
     const currentUserId = req.user?.user_id || req.user?.id || req.user?.userId;
     const currentUserRole = req.user?.role_id || req.user?.role;
-    if (![1, 2].includes(Number(currentUserRole))) {
+    if (isPersonal || ![1, 2].includes(Number(currentUserRole))) {
       query += ` AND t.employee_id = ?`;
       replacements.push(currentUserId);
     }

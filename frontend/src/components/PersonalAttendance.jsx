@@ -45,12 +45,14 @@ const PersonalAttendance = () => {
       const startDate = `${selectedYear}-${formattedMonth}-01`;
       const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
       const endDate = `${selectedYear}-${formattedMonth}-${daysInMonth}`;
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
       const res = await axios.get(`${API_BASE}/api/hr/attendance/history`, {
         headers: { Authorization: `Bearer ${token}` },
         params: {
           startDate,
-          endDate
+          endDate,
+          personal: 'true'
         }
       });
 
@@ -62,14 +64,16 @@ const PersonalAttendance = () => {
         const myId = Number(userObj?.id || userObj?.user_id || userObj?.userId);
         let list = res.data.data || [];
         if (myId) {
-          const matching = list.filter(item => {
+          list = list.filter(item => {
             const itemUserId = Number(item.user_id || item.employee_id);
             return itemUserId === myId;
           });
-          if (matching.length > 0) {
-            list = matching;
-          }
         }
+        // Không hiển thị các bản ghi ngày tương lai trong bảng lịch sử chấm công cá nhân
+        list = list.filter(item => {
+          const workDateStr = String(item.work_date || '').slice(0, 10);
+          return !workDateStr || workDateStr <= todayStr;
+        });
         setMyHistory(list);
       }
     } catch (err) {
