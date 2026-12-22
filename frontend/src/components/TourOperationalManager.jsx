@@ -230,6 +230,8 @@ const DriverTimelineCalendar = ({ drivers, driverSchedules, selectedMonth, curre
 
 const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedMonth, currentYear, onYearChange, tours = [], activeTourTab = 'fixed', uniqueDestinations = [], selectedDestination = 'all', setSelectedDestination, getCustomTourMeta }) => {
     const monthsArray = Array.from({ length: 12 }, (_, i) => i + 1);
+    const [isCustomYearInput, setIsCustomYearInput] = useState(false);
+    const [customYearValue, setCustomYearValue] = useState(String(currentYear));
 
     // Dynamic available years list
     const yearSet = new Set([new Date().getFullYear(), currentYear]);
@@ -237,16 +239,25 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
         guideSchedules.forEach(sch => {
             if (sch.departure_date) {
                 const y = new Date(sch.departure_date).getFullYear();
-                if (y >= 2020 && y <= 2035) yearSet.add(y);
+                if (y >= 2000 && y <= 2100) yearSet.add(y);
             }
         });
     }
     const thisYear = new Date().getFullYear();
-    yearSet.add(thisYear - 1);
-    yearSet.add(thisYear);
-    yearSet.add(thisYear + 1);
-    yearSet.add(thisYear + 2);
+    for (let offset = -2; offset <= 5; offset++) {
+        yearSet.add(thisYear + offset);
+    }
     const availableYears = Array.from(yearSet).sort((a, b) => a - b);
+
+    const handleApplyCustomYear = () => {
+        const parsed = parseInt(customYearValue, 10);
+        if (Number.isNaN(parsed) || parsed < 2000 || parsed > 2100) {
+            alert('Vui lòng nhập năm hợp lệ từ 2000 đến 2100!');
+            return;
+        }
+        onYearChange && onYearChange(parsed);
+        setIsCustomYearInput(false);
+    };
 
     const activeTourIds = new Set(
         tours
@@ -335,28 +346,80 @@ const MasterOperationalTimeline = ({ guideSchedules, selectedMonth, setSelectedM
                         <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
                             📅 QUẢN LÝ LỊCH VẬN HÀNH 12 THÁNG
                         </h3>
-                        <select
-                            value={currentYear}
-                            onChange={(e) => onYearChange && onYearChange(Number(e.target.value))}
-                            style={{
-                                padding: '6px 14px',
-                                fontSize: '15px',
-                                fontWeight: '800',
-                                color: '#1e3a8a',
-                                background: '#eff6ff',
-                                border: '2px solid #3b82f6',
-                                borderRadius: '10px',
-                                cursor: 'pointer',
-                                outline: 'none',
-                                boxShadow: '0 2px 6px rgba(59, 130, 246, 0.15)'
-                            }}
-                        >
-                            {availableYears.map(y => (
-                                <option key={y} value={y}>
-                                    Năm {y}{yearCounts[y] > 0 ? ` (${yearCounts[y]} đợt)` : ''}
-                                </option>
-                            ))}
-                        </select>
+                        {isCustomYearInput ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#eff6ff', border: '2px solid #3b82f6', borderRadius: '10px', padding: '4px 8px' }}>
+                                <input
+                                    type="number"
+                                    min={2000}
+                                    max={2100}
+                                    value={customYearValue}
+                                    onChange={(e) => setCustomYearValue(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') handleApplyCustomYear();
+                                        if (e.key === 'Escape') setIsCustomYearInput(false);
+                                    }}
+                                    autoFocus
+                                    placeholder="VD: 2030"
+                                    style={{
+                                        width: '82px',
+                                        padding: '4px 8px',
+                                        fontSize: '14px',
+                                        fontWeight: '700',
+                                        color: '#1e3a8a',
+                                        border: '1px solid #93c5fd',
+                                        borderRadius: '6px',
+                                        outline: 'none',
+                                        background: '#fff'
+                                    }}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleApplyCustomYear}
+                                    style={{ padding: '4px 10px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
+                                >
+                                    Chọn
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCustomYearInput(false)}
+                                    style={{ padding: '4px 8px', background: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
+                                    title="Hủy"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        ) : (
+                            <select
+                                value={currentYear}
+                                onChange={(e) => {
+                                    if (e.target.value === '__custom__') {
+                                        setCustomYearValue(String(currentYear));
+                                        setIsCustomYearInput(true);
+                                    } else {
+                                        onYearChange && onYearChange(Number(e.target.value));
+                                    }
+                                }}
+                                style={{
+                                    padding: '6px 14px',
+                                    fontSize: '15px',
+                                    fontWeight: '800',
+                                    color: '#1e3a8a',
+                                    background: '#eff6ff',
+                                    border: '2px solid #3b82f6',
+                                    borderRadius: '10px',
+                                    cursor: 'pointer',
+                                    outline: 'none',
+                                    boxShadow: '0 2px 6px rgba(59, 130, 246, 0.15)'
+                                }}
+                            >
+                                {availableYears.map(y => (
+                                    <option key={y} value={y}>
+                                        Năm {y}{yearCounts[y] > 0 ? ` (${yearCounts[y]} đợt)` : ''}
+                                    </option>
+                                ))}
+                                <option value="__custom__">✏️ Nhập năm khác...</option>
+                            </select>
+                        )}
                         <select
                             value={selectedDestination}
                             onChange={(e) => setSelectedDestination && setSelectedDestination(e.target.value)}
