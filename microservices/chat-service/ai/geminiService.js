@@ -4142,8 +4142,43 @@ async function probeGeminiHealth() {
   return results;
 }
 
+function extractExplicitParticipantGroups(rawText = '', normText = '') {
+  const norm = normText || normalizeVi(rawText);
+  const family = extractFamilyComposition(rawText, norm);
+  let adults = family.adultCount;
+  let children = 0;
+  let toddlers = 0;
+  let infants = 0;
+
+  if (Array.isArray(family.children) && family.children.length > 0) {
+    for (const item of family.children) {
+      if (item.age < 2) infants += item.count;
+      else if (item.age <= 4) toddlers += item.count;
+      else if (item.age <= 11) children += item.count;
+      else adults = (adults || 0) + item.count;
+    }
+  } else {
+    const chM = norm.match(/\b(\d+)\s*tre\s*em\b/);
+    const tdM = norm.match(/\b(\d+)\s*tre\s*nho\b/);
+    const infM = norm.match(/\b(\d+)\s*em\s*be\b/);
+    if (chM) children = Number(chM[1]);
+    if (tdM) toddlers = Number(tdM[1]);
+    if (infM) infants = Number(infM[1]);
+  }
+
+  return {
+    adults,
+    children,
+    toddlers,
+    infants,
+    hasExplicitChildren: children > 0 || toddlers > 0 || infants > 0
+  };
+}
+
 async function parseCustomTourDraftFromText(pool, promptText) {
   const cleanText = String(promptText || '').trim();
+  const normClean = normalizeVi(cleanText);
+  const explicitPax = extractExplicitParticipantGroups(cleanText, normClean);
   const todayVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
   const todayStr = `${todayVN.getFullYear()}-${String(todayVN.getMonth() + 1).padStart(2, '0')}-${String(todayVN.getDate()).padStart(2, '0')}`;
 
@@ -4165,7 +4200,7 @@ async function parseCustomTourDraftFromText(pool, promptText) {
         ],
         config: {
           systemInstruction:
-            'Bạn là bộ trích xuất và kiểm tra tính hợp lý cho nhu cầu thiết kế tour du lịch. Luôn gọi công cụ prepareCustomTourDraft ngay lập tức. Nếu khách nêu tổng ngân sách cả đoàn, đặt budgetIsGroupTotal: true; nếu nêu ngân sách mỗi người, đặt budgetIsGroupTotal: false. Quy đổi ngày khởi hành tương đối theo ngày hôm nay. Đồng thời tự kiểm tra toàn diện xem mô tả có điểm nào vô lý, mâu thuẫn hay bất khả thi không (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa như TP.HCM-Hà Nội/Đà Lạt, đi xe đường bộ ra đảo Phú Quốc/Côn Đảo, số đêm khách sạn lớn hơn số ngày đi, không có người lớn đi cùng, điểm đến ngoài hệ thống hoặc hư cấu, hoặc ngân sách quá thấp phi thực tế dưới 500.000 VNĐ/người/ngày với tour có lưu trú hay quá thấp so với yêu cầu máy bay/resort 5 sao — lưu ý mức từ 800.000 VNĐ/người/ngày trở lên cho tour nội địa thông thường là hoàn toàn hợp lý, TUYỆT ĐỐI KHÔNG cảnh báo) và ghi rõ từng cảnh báo tiếng Việt ngắn gọn vào feasibilityWarnings (hoặc đặt isInvalidRequest: true nếu mô tả hoàn toàn vô nghĩa/spam/bất khả thi).',
+            'Bạn là bộ trích xuất và kiểm tra tính hợp lý cho nhu cầu thiết kế tour du lịch. Luôn gọi công cụ prepareCustomTourDraft ngay lập tức. Quy ước phân loại hành khách tiếng Việt bắt buộc: "người lớn" (>=12 tuổi) -> adults; "trẻ em" (5-11 tuổi, kể cả khi không ghi số tuổi) -> children; "trẻ nhỏ" (2-4 tuổi) -> toddlers; "em bé" (<2 tuổi) -> infants (chỉ phân loại lại theo tuổi nếu khách ghi rõ số tuổi). Nếu khách nêu tổng ngân sách cả đoàn, đặt budgetIsGroupTotal: true; nếu nêu ngân sách mỗi người, đặt budgetIsGroupTotal: false. Quy đổi ngày khởi hành tương đối theo ngày hôm nay. Đồng thời tự kiểm tra toàn diện xem mô tả có điểm nào vô lý, mâu thuẫn hay bất khả thi không (ví dụ: đi >15 ngày, đi 1 ngày cho chặng quá xa như TP.HCM-Hà Nội/Đà Lạt, đi xe đường bộ ra đảo Phú Quốc/Côn Đảo, số đêm khách sạn lớn hơn số ngày đi, không có người lớn đi cùng, điểm đến ngoài hệ thống hoặc hư cấu, hoặc ngân sách quá thấp phi thực tế dưới 500.000 VNĐ/người/ngày với tour có lưu trú hay quá thấp so với yêu cầu máy bay/resort 5 sao — lưu ý mức từ 800.000 VNĐ/người/ngày trở lên cho tour nội địa thông thường là hoàn toàn hợp lý, TUYỆT ĐỐI KHÔNG cảnh báo) và ghi rõ từng cảnh báo tiếng Việt ngắn gọn vào feasibilityWarnings (hoặc đặt isInvalidRequest: true nếu mô tả hoàn toàn vô nghĩa/spam/bất khả thi).',
           temperature: 0.1,
           tools: [{ functionDeclarations: [prepareDecl] }]
         }
@@ -4173,7 +4208,14 @@ async function parseCustomTourDraftFromText(pool, promptText) {
 
       const fnCall = response.functionCalls?.find((c) => c.name === 'prepareCustomTourDraft');
       if (fnCall) {
-        return await prepareCustomTourDraft(pool, fnCall.args || {});
+        const nextArgs = { ...(fnCall.args || {}) };
+        if (explicitPax.adults !== null) nextArgs.adults = explicitPax.adults;
+        if (explicitPax.hasExplicitChildren) {
+          nextArgs.children = explicitPax.children;
+          nextArgs.toddlers = explicitPax.toddlers;
+          nextArgs.infants = explicitPax.infants;
+        }
+        return await prepareCustomTourDraft(pool, nextArgs);
       }
     } catch (err) {
       console.warn('[AI_PARSE_TOUR_DRAFT_FALLBACK]', err.message);
@@ -4181,9 +4223,7 @@ async function parseCustomTourDraftFromText(pool, promptText) {
   }
 
   // Fallback nhẹ bằng parser rule-based nếu AI không gọi tool
-  const normClean = normalizeVi(cleanText);
   const parsed = parseCustomerTourQuery(cleanText, normClean, []);
-  const family = extractFamilyComposition(cleanText, normClean);
   const sanityWarnings = detectUnreasonableTravelQuery(normClean, cleanText);
 
   // Tách cặp "từ/đón ở A" và "đi/đến B" chuẩn xác
@@ -4277,10 +4317,10 @@ async function parseCustomTourDraftFromText(pool, promptText) {
     pickup_location: explicitPickup ? explicitPickup[1].trim() : undefined,
     departure_date: extractedDate,
     duration_days: extractedDuration,
-    adults: family.adultCount !== null ? family.adultCount : undefined,
-    children: family.childCount || undefined,
-    toddlers: family.toddlerCount || undefined,
-    infants: family.infantCount || undefined,
+    adults: explicitPax.adults !== null ? explicitPax.adults : undefined,
+    children: explicitPax.children || 0,
+    toddlers: explicitPax.toddlers || 0,
+    infants: explicitPax.infants || 0,
     budget_estimate: parsed.budget || undefined,
     budgetIsGroupTotal: isGroupBudget || undefined,
     hotelMode,
