@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useRealtime } from '../services/realtimeService';
+import { getBaseApiUrl } from '../utils/imageUrl';
 
 const HRPayroll = () => {
+  const API_BASE = getBaseApiUrl();
   const [month, setMonth] = useState(() => {
     const today = new Date();
     const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -10,6 +12,7 @@ const HRPayroll = () => {
     return `${yyyy}-${mm}`;
   });
   const [payrollList, setPayrollList] = useState([]);
+  const [moneyInputs, setMoneyInputs] = useState({}); // Lưu chuỗi hiển thị đang nhập để giữ nguyên dấu phẩy (,)
   const [loading, setLoading] = useState(false);
   const [syncingAttendance, setSyncingAttendance] = useState(false);
   const [message, setMessage] = useState(null);
@@ -37,12 +40,13 @@ const HRPayroll = () => {
       const query = syncAttendance
         ? `month=${month}&sync_attendance=true`
         : `month=${month}`;
-      const res = await axios.get(`http://localhost:5000/api/hr/payroll?${query}`, {
+      const res = await axios.get(`${API_BASE}/api/hr/payroll?${query}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (res.data.success) {
         setPayrollList(res.data.data);
+        setMoneyInputs({});
         setNeedsMigration(res.data.needs_db_migration);
         if (syncAttendance) {
           setMessage(`✅ Đã nạp dữ liệu ngày công (tối đa 26 ngày, không cộng dồn) và thù lao tour HDV tháng ${month}. Nhấn "Lưu bảng lương" để lưu thay đổi.`);
@@ -56,6 +60,35 @@ const HRPayroll = () => {
     } finally {
       setLoading(false);
       setSyncingAttendance(false);
+    }
+  };
+
+  const getMoneyDisplayValue = (item, field) => {
+    const key = `${item.employee_id}_${field}`;
+    if (Object.prototype.hasOwnProperty.call(moneyInputs, key)) {
+      return moneyInputs[key];
+    }
+    const num = Number(item[field] || 0);
+    return num > 0 ? String(num) : '';
+  };
+
+  const handleMoneyChange = (empId, field, rawInput) => {
+    // Chỉ cho phép số 0-9 và dấu phẩy (,), loại bỏ số 0 đứng đầu và dấu âm
+    const sanitized = String(rawInput || '')
+      .replace(/[^\d,]/g, '')
+      .replace(/^[0,]+/, '');
+
+    setMoneyInputs(prev => ({ ...prev, [`${empId}_${field}`]: sanitized }));
+
+    const cleanDigits = sanitized.replace(/,/g, '');
+    const numericVal = cleanDigits === '' ? 0 : Number(cleanDigits);
+    const safeVal = Number.isFinite(numericVal) ? Math.max(0, numericVal) : 0;
+    handleNumericChange(empId, field, safeVal);
+  };
+
+  const handleMoneyKeyDown = (e) => {
+    if (['-', '+', 'e', 'E', '.'].includes(e.key)) {
+      e.preventDefault();
     }
   };
 
@@ -123,7 +156,7 @@ const HRPayroll = () => {
         }))
       };
 
-      const res = await axios.post('http://localhost:5000/api/hr/payroll', payload, {
+      const res = await axios.post(`${API_BASE}/api/hr/payroll`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
@@ -346,11 +379,13 @@ const HRPayroll = () => {
                     </td>
                     <td style={{ padding: '12px' }}>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
                         disabled={isLocked}
-                        value={item.base_salary}
-                        onChange={(e) => handleNumericChange(item.employee_id, 'base_salary', e.target.value)}
+                        value={getMoneyDisplayValue(item, 'base_salary')}
+                        onKeyDown={handleMoneyKeyDown}
+                        onChange={(e) => handleMoneyChange(item.employee_id, 'base_salary', e.target.value)}
                         style={{ 
                           padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', 
                           fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box',
@@ -391,11 +426,13 @@ const HRPayroll = () => {
                     </td>
                     <td style={{ padding: '12px' }}>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
                         disabled={isLocked}
-                        value={item.allowance}
-                        onChange={(e) => handleNumericChange(item.employee_id, 'allowance', e.target.value)}
+                        value={getMoneyDisplayValue(item, 'allowance')}
+                        onKeyDown={handleMoneyKeyDown}
+                        onChange={(e) => handleMoneyChange(item.employee_id, 'allowance', e.target.value)}
                         style={{ 
                           padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', 
                           fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box',
@@ -415,21 +452,25 @@ const HRPayroll = () => {
                     </td>
                     <td style={{ padding: '12px' }}>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
                         disabled={isLocked}
-                        value={item.bonus}
-                        onChange={(e) => handleNumericChange(item.employee_id, 'bonus', e.target.value)}
+                        value={getMoneyDisplayValue(item, 'bonus')}
+                        onKeyDown={handleMoneyKeyDown}
+                        onChange={(e) => handleMoneyChange(item.employee_id, 'bonus', e.target.value)}
                         style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box', background: isLocked ? '#f1f5f9' : '#fff' }}
                       />
                     </td>
                     <td style={{ padding: '12px' }}>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
                         disabled={isLocked}
-                        value={item.deductions}
-                        onChange={(e) => handleNumericChange(item.employee_id, 'deductions', e.target.value)}
+                        value={getMoneyDisplayValue(item, 'deductions')}
+                        onKeyDown={handleMoneyKeyDown}
+                        onChange={(e) => handleMoneyChange(item.employee_id, 'deductions', e.target.value)}
                         style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', width: '100%', outline: 'none', boxSizing: 'border-box', background: isLocked ? '#f1f5f9' : '#fff' }}
                       />
                     </td>

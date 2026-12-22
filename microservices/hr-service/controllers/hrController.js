@@ -796,13 +796,11 @@ const syncEmployeeDraftPayrollDays = async (employeeId, yearMonth) => {
             CASE
               WHEN status IN ('Present', 'Late')
                 AND DATE(work_date) <= ?
-                AND COALESCE(face_verified, 1) = 1
                 AND check_in IS NOT NULL AND check_in != ''
                 AND check_out IS NOT NULL AND check_out != ''
               THEN 1.0
               WHEN status IN ('Present', 'Late')
                 AND DATE(work_date) <= ?
-                AND COALESCE(face_verified, 1) = 1
                 AND check_in IS NOT NULL AND check_in != ''
               THEN 0.5
               WHEN status = 'Leave' THEN 0.5
@@ -951,13 +949,11 @@ exports.getPayroll = async (req, res) => {
                 CASE
                   WHEN status IN ('Present', 'Late')
                     AND DATE(work_date) <= ?
-                    AND COALESCE(face_verified, 1) = 1
                     AND check_in IS NOT NULL AND check_in != ''
                     AND check_out IS NOT NULL AND check_out != ''
                   THEN 1.0
                   WHEN status IN ('Present', 'Late')
                     AND DATE(work_date) <= ?
-                    AND COALESCE(face_verified, 1) = 1
                     AND check_in IS NOT NULL AND check_in != ''
                   THEN 0.5
                   WHEN status = 'Leave' THEN 0.5
@@ -1113,6 +1109,35 @@ exports.getPayroll = async (req, res) => {
           needsMigration = true;
         } else {
           throw err;
+        }
+      }
+
+      // Nếu bấm "Nạp dữ liệu ngày công" (sync_attendance=true), đồng bộ thẳng vào các dòng Nháp (Draft) trong bảng payroll để không bị mất khi reload
+      if (syncAttendance && !needsMigration) {
+        for (const emp of employees) {
+          const saved = payrollMap[emp.user_id];
+          if (!saved || saved.status === 'Paid') continue;
+          const isGuide = emp.role_id === 5 || emp.role_name === 'Tour Guide';
+          const isDriver = emp.role_id === 8 || emp.role_name === 'Driver';
+          if (isGuide) {
+            const myTours = guideToursMap[emp.user_id] || [];
+            const gDays = myTours.reduce((acc, t) => acc + t.duration_days, 0);
+            const gPay = myTours.reduce((acc, t) => acc + t.tour_pay, 0);
+            const gAllow = myTours.reduce((acc, t) => acc + (t.guide_allowance || 0), 0);
+            const gNet = Math.max(0, Math.round(gPay + gAllow + parseFloat(saved.bonus || 0) - parseFloat(saved.deductions || 0)));
+            await sequelize.query(`
+              UPDATE payroll SET base_salary = ?, working_days = ?, allowance = ?, net_salary = ?
+              WHERE payroll_id = ? AND status != 'Paid'
+            `, { replacements: [gPay, gDays, gAllow, gNet, saved.payroll_id] });
+          } else if (!isDriver) {
+            const wDays = Math.min(26, parseFloat(workDaysMap[emp.user_id] || 0));
+            const baseSal = parseFloat(saved.base_salary || 0);
+            const oNet = Math.max(0, Math.round((baseSal / 26.0) * wDays + parseFloat(saved.allowance || 0) + parseFloat(saved.bonus || 0) - parseFloat(saved.deductions || 0)));
+            await sequelize.query(`
+              UPDATE payroll SET working_days = ?, net_salary = ?
+              WHERE payroll_id = ? AND status != 'Paid'
+            `, { replacements: [wDays, oNet, saved.payroll_id] });
+          }
         }
       }
 

@@ -20,9 +20,15 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 } // Tối đa 5MB theo đặc tả
 });
 
+// Lưu ảnh hóa đơn chi phí vào bộ nhớ để chuyển thành Base64 Data URL lưu bền vững trong DB (tránh mất file khi Render restart)
+const expenseMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }
+});
+
 // Middleware xử lý lỗi upload vượt quá 5MB
 const handleExpenseUpload = (req, res, next) => {
-  upload.single('receipt_image')(req, res, (err) => {
+  expenseMemoryUpload.single('receipt_image')(req, res, (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(400).json({

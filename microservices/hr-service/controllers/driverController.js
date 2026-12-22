@@ -458,6 +458,10 @@ const ensureDriverExpenseSchema = async () => {
     if (statusCol && statusCol[0] && String(statusCol[0].Type || '').toLowerCase().startsWith('enum(') && !String(statusCol[0].Type).includes('Paid')) {
       await sequelize.query(`ALTER TABLE driver_expenses MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'Pending'`);
     }
+    const [imgCol] = await sequelize.query(`SHOW COLUMNS FROM driver_expenses LIKE 'receipt_image'`);
+    if (imgCol && imgCol[0] && !String(imgCol[0].Type || '').toLowerCase().includes('longtext')) {
+      await sequelize.query(`ALTER TABLE driver_expenses MODIFY COLUMN receipt_image LONGTEXT NULL`);
+    }
     isExpenseSchemaChecked = true;
   } catch (err) {
     console.error('Lỗi kiểm tra schema driver_expenses:', err.message);
@@ -736,7 +740,9 @@ exports.createTripExpense = async (req, res) => {
       });
     }
 
-    const receipt_image = `/uploads/${req.file.filename}`;
+    const receipt_image = req.file.buffer
+      ? `data:${req.file.mimetype || 'image/jpeg'};base64,${req.file.buffer.toString('base64')}`
+      : `/uploads/${req.file.filename}`;
     const validExpenseDate = expense_date && String(expense_date).trim() ? String(expense_date).trim() : new Date().toISOString().split('T')[0];
 
     const [result] = await sequelize.query(`

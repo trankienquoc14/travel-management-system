@@ -22,6 +22,7 @@ const HRDriverExpenseApproval = () => {
   const [bannerMsg, setBannerMsg] = useState(null);
 
   const [previewReceipt, setPreviewReceipt] = useState(null);
+  const [previewImgError, setPreviewImgError] = useState(false);
   const [actionModal, setActionModal] = useState(null); // { expense, targetStatus }
   const [reviewNote, setReviewNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -291,7 +292,7 @@ const HRDriverExpenseApproval = () => {
                     <div style={{ marginTop: '8px' }}>
                       {item.receipt_image ? (
                         <button
-                          onClick={() => setPreviewReceipt(getImageUrl(item.receipt_image))}
+                          onClick={() => { setPreviewImgError(false); setPreviewReceipt(getImageUrl(item.receipt_image)); }}
                           style={{ padding: '5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0284c7', fontWeight: '700', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                         >
                           🖼️ Xem hóa đơn
@@ -386,7 +387,18 @@ const HRDriverExpenseApproval = () => {
               <strong style={{ color: '#0f172a' }}>🖼️ Ảnh hóa đơn / chứng từ</strong>
               <button onClick={() => setPreviewReceipt(null)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer', fontWeight: '700' }}>Đóng</button>
             </div>
-            <img src={previewReceipt} alt="Hóa đơn chi phí" style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }} />
+            {previewImgError ? (
+              <div style={{ padding: '32px 16px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', color: '#b91c1c', fontSize: '13.5px', fontWeight: '600' }}>
+                ⚠️ Không thể tải ảnh hóa đơn này (tệp ảnh cũ lưu trên ổ đĩa tạm của server đã bị xóa sau khi khởi động lại/deploy). Các hóa đơn kê khai mới sẽ được lưu trực tiếp vào cơ sở dữ liệu và luôn xem được.
+              </div>
+            ) : (
+              <img
+                src={previewReceipt}
+                alt="Hóa đơn chi phí"
+                onError={() => setPreviewImgError(true)}
+                style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }}
+              />
+            )}
           </div>
         </div>
       )}
