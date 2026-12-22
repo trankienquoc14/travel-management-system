@@ -4095,8 +4095,8 @@ const autoSyncCustomerInitialNotifications = async (userId) => {
 
     // 2. Quét các yêu cầu đổi/hủy lịch đã duyệt của khách hàng
     const [changeReqs] = await sequelize.query(`
-      SELECT cr.change_id, cr.booking_id, cr.request_type, cr.status, cr.refund_amount, cr.created_at,
-             COALESCE(t.tour_name, 'Tour du lịch') AS tour_name
+      SELECT cr.change_id, cr.booking_id, cr.request_type, cr.status, cr.reason, cr.staff_note, cr.refund_amount, cr.created_at,
+             b.departure_id, COALESCE(t.tour_name, 'Tour du lịch') AS tour_name
       FROM booking_change_requests cr
       JOIN bookings b ON cr.booking_id = b.booking_id
       LEFT JOIN departures d ON b.departure_id = d.departure_id
@@ -4107,6 +4107,64 @@ const autoSyncCustomerInitialNotifications = async (userId) => {
     `, { replacements: [userId] });
 
     for (const cr of changeReqs) {
+      const reasonLower = (cr.reason || '').toLowerCase();
+      const staffNoteLower = (cr.staff_note || '').toLowerCase();
+      const isCompanyCancel = cr.request_type === 'Cancel' && (
+        reasonLower.includes('mốc t-30') ||
+        reasonLower.includes('thiếu khách') ||
+        reasonLower.includes('công ty hủy') ||
+        reasonLower.includes('không đủ số khách') ||
+        staffNoteLower.includes('hệ thống tự động duyệt hủy') ||
+        staffNoteLower.includes('tour thiếu khách')
+      );
+      const isStaffDirectCancel = cr.request_type === 'Cancel' && !isCompanyCancel && (
+        reasonLower.includes('nhân viên hủy đơn') ||
+        staffNoteLower.includes('nhân viên hủy đơn')
+      );
+
+      if (isCompanyCancel || isStaffDirectCancel) {
+        // Xóa thông báo đồng bộ nhầm cũ (nếu từng lỡ tạo câu "Yêu cầu Hủy tour đã được chấp thuận!")
+        await sequelize.query(`
+          DELETE FROM notifications
+          WHERE user_id = ? AND type = 'CHANGE_REQUEST_RESULT' AND content LIKE ?
+        `, { replacements: [userId, `Yêu cầu cho đơn tour #${cr.booking_id} %`] });
+
+        // Kiểm tra xem đã có thông báo hủy từ phía công ty / nhân viên chưa
+        const [existsCompanyNotif] = await sequelize.query(`
+          SELECT notification_id FROM notifications
+          WHERE user_id = ?
+            AND (
+              (type = 'TOUR_CANCELLED_REFUND' AND (departure_id = ? OR content LIKE ?))
+              OR (type = 'COMPANY_TOUR_CANCELLED' AND content LIKE ?)
+            )
+          LIMIT 1
+        `, { replacements: [userId, cr.departure_id || 0, `%#${cr.booking_id}%`, `%#${cr.booking_id}%`] });
+
+        if (existsCompanyNotif.length === 0) {
+          const title = isCompanyCancel
+            ? `📢 Thông báo hủy tour từ công ty: ${cr.tour_name}`
+            : `📢 Thông báo hủy đơn tour #${cr.booking_id}`;
+          const content = isCompanyCancel
+            ? `Rất tiếc, đợt khởi hành cho đơn tour #${cr.booking_id} (${cr.tour_name}) đã bị hủy do công ty ngừng vận hành (không đủ số lượng khách tối thiểu).${cr.refund_amount ? ` Công ty cam kết hoàn lại 100% số tiền: ${new Intl.NumberFormat('vi-VN').format(cr.refund_amount)}đ.` : ''} CSKH sẽ chủ động liên hệ hỗ trợ quý khách.`
+            : `Đơn tour #${cr.booking_id} (${cr.tour_name}) đã được nhân viên hỗ trợ hủy trên hệ thống.${cr.refund_amount ? ` Số tiền hoàn lại: ${new Intl.NumberFormat('vi-VN').format(cr.refund_amount)}đ.` : ''}`;
+
+          await sequelize.query(`
+            INSERT INTO notifications (user_id, title, content, type, target_role, departure_id, is_read, action_url, created_at)
+            VALUES (?, ?, ?, ?, 'CUSTOMER', ?, 0, '/my-bookings', ?)
+          `, {
+            replacements: [
+              userId,
+              title,
+              content,
+              isCompanyCancel ? 'TOUR_CANCELLED_REFUND' : 'COMPANY_TOUR_CANCELLED',
+              cr.departure_id || null,
+              cr.created_at || new Date()
+            ]
+          });
+        }
+        continue;
+      }
+
       const [existsCr] = await sequelize.query(`
         SELECT notification_id FROM notifications 
         WHERE user_id = ? AND content LIKE ? 

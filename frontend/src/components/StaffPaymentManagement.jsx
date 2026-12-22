@@ -85,6 +85,7 @@ const StaffPaymentManagement = () => {
 
   const formatMoney = (amount) => Number(amount || 0).toLocaleString('vi-VN') + ' đ';
   const formatDate = (dateStr) => dateStr ? new Date(dateStr).toLocaleString('vi-VN') : 'Chưa cập nhật';
+  const isPaidStatus = (status) => status === 'Success' || status === 'Paid';
 
   // Process and filter
   const processedPayments = payments.map(item => {
@@ -290,9 +291,13 @@ const StaffPaymentManagement = () => {
                 <div style={{ color: '#64748b', fontSize: '15px', fontWeight: '600' }}>Booking #BKG-{selectedPayment.booking_id.toString().padStart(4, '0')}</div>
               </div>
               <div>
-                {selectedPayment.payment_status === 'Paid' ? (
+                {isPaidStatus(selectedPayment.payment_status) ? (
                   <span style={{ padding: '6px 14px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }}>
                     🟢 Đã thanh toán
+                  </span>
+                ) : selectedPayment.payment_status === 'Refunded' ? (
+                  <span style={{ padding: '6px 14px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', backgroundColor: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe' }}>
+                    🟣 Đã hoàn tiền
                   </span>
                 ) : (
                   <span style={{ padding: '6px 14px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
@@ -317,15 +322,15 @@ const StaffPaymentManagement = () => {
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px dashed #e2e8f0', marginBottom: '12px' }}>
                     <span style={{ color: '#64748b', fontSize: '14px' }}>Đã thanh toán</span>
-                    <span style={{ fontWeight: '700', color: selectedPayment.payment_status === 'Paid' ? '#15803d' : '#0f172a' }}>
-                      {selectedPayment.payment_status === 'Paid' ? formatMoney(selectedPayment.amount) : '0 đ'}
+                    <span style={{ fontWeight: '700', color: isPaidStatus(selectedPayment.payment_status) ? '#15803d' : '#0f172a' }}>
+                      {isPaidStatus(selectedPayment.payment_status) ? formatMoney(selectedPayment.amount) : '0 đ'}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: '#64748b', fontSize: '14px' }}>Còn phải thu</span>
-                    <span style={{ fontWeight: '700', color: selectedPayment.payment_status === 'Paid' ? '#0f172a' : '#ef4444' }}>
-                      {selectedPayment.payment_status === 'Paid' ? '0 đ' : formatMoney(selectedPayment.amount)}
+                    <span style={{ fontWeight: '700', color: isPaidStatus(selectedPayment.payment_status) ? '#0f172a' : '#ef4444' }}>
+                      {isPaidStatus(selectedPayment.payment_status) ? '0 đ' : formatMoney(selectedPayment.amount)}
                     </span>
                   </div>
                 </div>
@@ -364,8 +369,10 @@ const StaffPaymentManagement = () => {
                     <div>
                       <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '2px' }}>Trạng thái:</div>
                       <div style={{ fontWeight: '600', color: '#0f172a' }}>
-                        {selectedPayment.payment_status === 'Paid' ? (
+                        {isPaidStatus(selectedPayment.payment_status) ? (
                           <span style={{ color: '#15803d' }}>🟢 Đã thanh toán</span>
+                        ) : selectedPayment.payment_status === 'Refunded' ? (
+                          <span style={{ color: '#3730a3' }}>🟣 Đã hoàn tiền</span>
                         ) : selectedPayment.payment_method === 'Cash' ? (
                           <span style={{ color: '#b45309' }}>🟡 Chờ xác nhận (Tiền mặt)</span>
                         ) : (

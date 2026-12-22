@@ -1565,7 +1565,7 @@ exports.makeOperationalDecision = async (req, res) => {
 
                     // Gửi thông báo đến CHUÔNG THÔNG BÁO CỦA KHÁCH HÀNG
                     const custNotifTitle = `📢 Thông báo hủy tour & Hoàn tiền 100%: ${dep.tour_name}`;
-                    const custNotifContent = `Chào ${custName}, rất tiếc đợt khởi hành ngày ${depDateStr} của tour "${dep.tour_name}" đã bị hủy do chưa đạt đủ số lượng khách tối thiểu. Công ty cam kết HOÀN LẠI 100% số tiền (${totalAmt.toLocaleString('vi-VN')} ₫) cho quý khách (miễn mọi chi phí hủy). Nhân viên CSKH sẽ chủ động liên hệ qua SĐT ${custPhone ? custPhone : 'của bạn'} để xác nhận số tài khoản và chuyển khoản hoàn tiền ngay.`;
+                    const custNotifContent = `Chào ${custName}, rất tiếc đợt khởi hành ngày ${depDateStr} của tour "${dep.tour_name}" (đơn #${bk.booking_id}) đã bị hủy do chưa đạt đủ số lượng khách tối thiểu. Công ty cam kết HOÀN LẠI 100% số tiền (${totalAmt.toLocaleString('vi-VN')} ₫) cho quý khách (miễn mọi chi phí hủy). Nhân viên CSKH sẽ chủ động liên hệ qua SĐT ${custPhone ? custPhone : 'của bạn'} để xác nhận số tài khoản và chuyển khoản hoàn tiền ngay.`;
 
                     await sequelize.query(`
                         INSERT INTO notifications (user_id, type, target_role, title, content, departure_id, tour_id, is_read, action_url, created_at)
