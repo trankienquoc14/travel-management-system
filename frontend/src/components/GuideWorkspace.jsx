@@ -1929,8 +1929,8 @@ const GuideWorkspace = ({ activeTab, selectedDeparture, setSelectedDeparture, se
                 </div>
               )}
 
-              {/* CHI TIẾT: Bản đồ & Định vị */}
-              {activeTab === 'guide_map' && (
+              {/* CHI TIẾT: Bản đồ & Định vị (Đã ẩn) */}
+              {false && activeTab === 'guide_map' && (
                 <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
                     <div>

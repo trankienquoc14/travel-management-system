@@ -810,7 +810,7 @@ const Dashboard = () => {
                       <li className={activeTab === 'guide_assigned' ? 'active' : ''} onClick={() => setActiveTab('guide_assigned')}>📋 Các tour được phân công</li>
                       <li className={activeTab === 'guide_passengers' ? 'active' : ''} onClick={() => setActiveTab('guide_passengers')}>📋 Điểm danh khách hàng</li>
                       <li className={activeTab === 'guide_itinerary' ? 'active' : ''} onClick={() => setActiveTab('guide_itinerary')}>🗺️ Lịch trình chi tiết</li>
-                      <li className={activeTab === 'guide_map' ? 'active' : ''} onClick={() => setActiveTab('guide_map')}>📍 Bản đồ & Định vị</li>
+                      {/* Ẩn tab Bản đồ & Định vị theo yêu cầu */}
                       <li className={activeTab === 'guide_updates' ? 'active' : ''} onClick={() => setActiveTab('guide_updates')}>📝 Cập nhật hành trình</li>
                       <li className={activeTab === 'guide_incidents' ? 'active' : ''} onClick={() => setActiveTab('guide_incidents')}>🚨 Báo cáo sự cố</li>
                     </>
