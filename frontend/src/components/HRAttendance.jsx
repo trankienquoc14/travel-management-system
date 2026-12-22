@@ -587,9 +587,11 @@ const HRAttendance = () => {
           <button onClick={exportToCSV} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: '#334155' }}>
             📥 Xuất Excel (CSV)
           </button>
+          {/* Ẩn nút Thứ 7 đi làm theo yêu cầu
           <button onClick={() => alert('Thiết lập: Thứ 7 làm nửa ngày (Sáng từ 08:00 đến 12:00)')} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: '#334155' }}>
             📅 Thứ 7 đi làm
           </button>
+          */}
           {/* Ẩn nút Thiết lập ca làm theo yêu cầu
           <button onClick={() => setShowShiftModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: '#1e3a8a', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: '#fff', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.2)' }}>
             ⚙️ Thiết lập ca làm
