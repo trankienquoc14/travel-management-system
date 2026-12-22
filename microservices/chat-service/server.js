@@ -386,6 +386,10 @@ app.post('/api/chat/conversations/:id/read', async (req, res) => {
         "UPDATE chat_messages SET is_read = 1 WHERE conversation_id = ? AND sender_type = 'customer'",
         [convId]
       );
+      io.to('staff_room').emit('conversation_updated', {
+        conversation_id: Number(convId),
+        unread_staff_count: 0
+      });
     } else {
       await pool.query(
         'UPDATE chat_conversations SET unread_customer_count = 0 WHERE conversation_id = ?',

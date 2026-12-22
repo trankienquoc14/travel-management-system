@@ -103,14 +103,26 @@ const StaffLiveChat = () => {
 
     // Lắng nghe sự kiện cập nhật hội thoại mới
     socket.on('conversation_updated', (updatedConv) => {
+      const current = selectedConvRef.current;
+      const isViewingThisConv = Boolean(current && Number(current.conversation_id) === Number(updatedConv.conversation_id));
+      const normalizedConv = isViewingThisConv
+        ? { ...updatedConv, unread_staff_count: 0 }
+        : updatedConv;
+
+      if (isViewingThisConv && Number(updatedConv.unread_staff_count || 0) > 0) {
+        axios.post(`${CHAT_API_URL}/conversations/${updatedConv.conversation_id}/read`, {
+          reader: 'staff'
+        }).catch(e => console.error(e));
+      }
+
       setConversations(prev => {
-        const idx = prev.findIndex(c => c.conversation_id === updatedConv.conversation_id);
+        const idx = prev.findIndex(c => Number(c.conversation_id) === Number(normalizedConv.conversation_id));
         if (idx !== -1) {
           const list = [...prev];
-          list[idx] = { ...list[idx], ...updatedConv };
+          list[idx] = { ...list[idx], ...normalizedConv };
           return list.sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
         } else {
-          return [updatedConv, ...prev];
+          return [normalizedConv, ...prev];
         }
       });
     });
@@ -118,11 +130,18 @@ const StaffLiveChat = () => {
     // Lắng nghe tin nhắn mới
     socket.on('new_message', (newMsg) => {
       const current = selectedConvRef.current;
-      if (current && current.conversation_id === newMsg.conversation_id) {
+      if (current && Number(current.conversation_id) === Number(newMsg.conversation_id)) {
         setMessages(prev => {
           if (prev.some(m => m.message_id === newMsg.message_id)) return prev;
           return [...prev, newMsg];
         });
+        setConversations(prev =>
+          prev.map(c =>
+            Number(c.conversation_id) === Number(current.conversation_id)
+              ? { ...c, unread_staff_count: 0 }
+              : c
+          )
+        );
         axios.post(`${CHAT_API_URL}/conversations/${current.conversation_id}/read`, {
           reader: 'staff'
         }).catch(e => console.error(e));
