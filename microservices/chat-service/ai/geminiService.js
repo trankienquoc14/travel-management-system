@@ -990,27 +990,58 @@ function parseCustomerTourQuery(rawQuestion = '', normQ = '', conversationHistor
   }
 
   // Regions
-  let region = null;
-  let regionTitle = '';
-  if (/(mien bac|phia bac|vung bac)/.test(normQ)) {
-    region = 'north';
-    regionTitle = 'MIỀN BẮC';
-  } else if (/(mien trung)/.test(normQ)) {
-    region = 'central';
-    regionTitle = 'MIỀN TRUNG';
-  } else if (/(tay nguyen)/.test(normQ)) {
-    region = 'highland';
-    regionTitle = 'TÂY NGUYÊN';
-  } else if (/(mien nam|mien tay|song nuoc)/.test(normQ)) {
-    region = 'south';
-    regionTitle = 'MIỀN TÂY / MIỀN NAM';
-  } else if (/(bien|dao|tam bien|nghi duong bien)/.test(normQ)) {
-    region = 'beach';
-    regionTitle = 'BIỂN ĐẢO';
-  }
+  const detectRegionFromNorm = (textNorm = '') => {
+    if (/(mien bac|phia bac|vung bac)/.test(textNorm)) {
+      return { region: 'north', regionTitle: 'MIỀN BẮC' };
+    }
+    if (/(mien trung)/.test(textNorm)) {
+      return { region: 'central', regionTitle: 'MIỀN TRUNG' };
+    }
+    if (/(tay nguyen)/.test(textNorm)) {
+      return { region: 'highland', regionTitle: 'TÂY NGUYÊN' };
+    }
+    if (/(len nui|di nui|mien nui|vung nui|du lich nui|san may|cao nguyen)/.test(textNorm)) {
+      return { region: 'mountain', regionTitle: 'MIỀN NÚI' };
+    }
+    if (/(mien nam|mien tay|song nuoc)/.test(textNorm)) {
+      return { region: 'south', regionTitle: 'MIỀN TÂY / MIỀN NAM' };
+    }
+    if (/(bien|dao|tam bien|nghi duong bien)/.test(textNorm)) {
+      return { region: 'beach', regionTitle: 'BIỂN ĐẢO' };
+    }
+    return { region: null, regionTitle: '' };
+  };
+
+  let { region, regionTitle } = detectRegionFromNorm(normQ);
 
   let matchedDest = DEST_MAP.find((d) => d.regex.test(normQ));
-  if (!matchedDest && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
+  const isShortFollowUp =
+    /(goi y|tu van|chon tour|tour nao|xem tour|gioi thieu|de xuat)/.test(normQ) ||
+    normQ.split(/\s+/).filter(Boolean).length <= 6;
+
+  if (!matchedDest && !region && isShortFollowUp && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
+    for (let i = conversationHistory.length - 1; i >= 0; i--) {
+      const item = conversationHistory[i];
+      const isUser = item && (item.sender === 'user' || item.role === 'user');
+      if (!isUser) continue;
+      const text = item.text || item.message || item.content || '';
+      if (!text) continue;
+      const normMsg = normalizeVi(text);
+      const foundDest = DEST_MAP.find((d) => d.regex.test(normMsg));
+      if (foundDest) {
+        matchedDest = foundDest;
+        break;
+      }
+      const foundRegion = detectRegionFromNorm(normMsg);
+      if (foundRegion.region) {
+        region = foundRegion.region;
+        regionTitle = foundRegion.regionTitle;
+        break;
+      }
+    }
+  }
+
+  if (!matchedDest && !region && Array.isArray(conversationHistory) && conversationHistory.length > 0) {
     matchedDest = extractContextDestination(conversationHistory);
   }
 
@@ -2045,7 +2076,8 @@ async function runDeterministicFallback(pool, question, conversationHistory = []
       } else if (parsed.duration.isNear) {
         title = `🚗 **CÁC TOUR DU LỊCH GẦN / NGẮN NGÀY CUỐI TUẦN ĐANG MỞ BÁN:**`;
       } else if (parsed.regionTitle) {
-        title = `🏝️ **CÁC TOUR DU LỊCH ${parsed.regionTitle} ĐANG MỞ BÁN:**`;
+        const regionIcon = parsed.region === 'mountain' || parsed.region === 'highland' ? '⛰️' : '🏝️';
+        title = `${regionIcon} **CÁC TOUR DU LỊCH ${parsed.regionTitle} ĐANG MỞ BÁN:**`;
       } else if (parsed.isCheapQuery) {
         title = `💰 **CÁC TOUR DU LỊCH GIÁ TIẾT KIỆM NHẤT HIỆN CÓ TẠI TRAVELVN:**`;
       }

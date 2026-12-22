@@ -351,7 +351,8 @@ async function searchTours(pool, args = {}) {
       central: ['Đà Nẵng', 'Hội An', 'Huế', 'Nha Trang', 'Khánh Hòa', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết', 'Mũi Né', 'Quảng Trị', 'Quảng Bình', 'Quảng Ngãi'],
       highland: ['Tây Nguyên', 'Đắk Lắk', 'Đà Lạt', 'Lâm Đồng', 'Pleiku', 'Gia Lai', 'Măng Đen', 'Buôn Ma Thuột', 'Kon Tum'],
       south: ['Cần Thơ', 'Miền Tây', 'Tây Ninh', 'Đồng Tháp', 'Vũng Tàu', 'Hồ Chí Minh', 'Bến Tre', 'Vĩnh Long', 'Cà Mau', 'Mỹ Tho', 'An Giang', 'Phú Quốc'],
-      beach: ['Phú Quốc', 'Nha Trang', 'Khánh Hòa', 'Đà Nẵng', 'Vũng Tàu', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết', 'Mũi Né', 'Côn Đảo']
+      beach: ['Phú Quốc', 'Nha Trang', 'Khánh Hòa', 'Đà Nẵng', 'Vũng Tàu', 'Quy Nhơn', 'Phú Yên', 'Phan Thiết', 'Mũi Né', 'Côn Đảo'],
+      mountain: ['Đà Lạt', 'Sapa', 'Hà Giang', 'Mộc Châu', 'Tây Nguyên', 'Măng Đen', 'Đắk Lắk', 'Pleiku', 'Buôn Ma Thuột', 'Kon Tum', 'Lâm Đồng']
     };
     const targetTerms = REGION_MAP[String(region).toLowerCase()];
     if (targetTerms && targetTerms.length > 0) {
