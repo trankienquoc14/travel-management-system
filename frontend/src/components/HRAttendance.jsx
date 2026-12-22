@@ -482,8 +482,14 @@ const HRAttendance = () => {
   // TỔ CHỨC DỮ LIỆU CHẤM CÔNG DẠNG LƯỚI THÁNG GIỐNG ẢNH
   const getMonthlyGridData = () => {
     const map = {};
-    // Khởi tạo tất cả nhân viên trước
+    const q = searchTerm.trim().toLowerCase();
+    // Khởi tạo tất cả nhân viên (có áp dụng bộ lọc tìm kiếm & chức danh)
     attendanceList.forEach(emp => {
+      if (filterRole !== 'All' && emp.role_name !== filterRole) return;
+      if (q) {
+        const hay = `${emp.full_name || ''} ${emp.email || ''} nv${emp.user_id}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
       map[emp.user_id] = {
         user_id: emp.user_id,
         full_name: emp.full_name,
@@ -655,9 +661,10 @@ const HRAttendance = () => {
             <select value={filterRole} onChange={(e) => setFilterRole(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#475569', outline: 'none' }}>
               <option value="All">Tất cả chức danh</option>
               <option value="HR Manager">HR Manager</option>
-              <option value="Tour Guide">Tour Guide</option>
-              <option value="Tour Operator">Tour Operator</option>
+              <option value="Tour Manager">Tour Manager</option>
               <option value="Office Staff">Office Staff</option>
+              <option value="Tour Guide">Tour Guide</option>
+              <option value="Driver">Driver</option>
             </select>
             <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#475569', outline: 'none' }}>
               <option value="All">Tất cả trạng thái</option>

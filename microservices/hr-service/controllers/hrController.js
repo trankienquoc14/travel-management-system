@@ -738,7 +738,7 @@ exports.getAttendance = async (req, res) => {
         JOIN roles r ON u.role_id = r.role_id
         LEFT JOIN timekeeping t ON u.user_id = t.employee_id AND t.work_date = ?
           AND COALESCE(t.notes, '') NOT LIKE 'Tự động chốt công ngày đi tour%'
-        WHERE u.role_id IN (2, 3, 4, 5) AND u.status = 'Active'
+        WHERE u.role_id IN (2, 3, 4, 5, 8) AND u.status = 'Active'
         ORDER BY u.user_id ASC
       `, { replacements: [date] });
 
@@ -756,7 +756,7 @@ exports.getAttendance = async (req, res) => {
             NULL as timekeeping_id, NULL as status, NULL as check_in, NULL as check_out, NULL as notes
           FROM users u
           JOIN roles r ON u.role_id = r.role_id
-          WHERE u.role_id IN (2, 3, 4, 5) AND u.status = 'Active'
+          WHERE u.role_id IN (2, 3, 4, 5, 8) AND u.status = 'Active'
           ORDER BY u.user_id ASC
         `);
         return res.status(200).json({
