@@ -411,6 +411,27 @@ const readMyBookingsCache = () => {
     }
 };
 
+const DISMISSED_EXPIRED_ALERTS_KEY = 'dismissed_expired_booking_alerts';
+
+const getDismissedExpiredAlerts = () => {
+    try {
+        const raw = localStorage.getItem(DISMISSED_EXPIRED_ALERTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? new Set(parsed) : new Set();
+    } catch {
+        return new Set();
+    }
+};
+
+const markExpiredAlertDismissed = (alertKey) => {
+    if (!alertKey) return;
+    try {
+        const set = getDismissedExpiredAlerts();
+        set.add(alertKey);
+        localStorage.setItem(DISMISSED_EXPIRED_ALERTS_KEY, JSON.stringify(Array.from(set).slice(-100)));
+    } catch {}
+};
+
 const MyBookings = () => {
     const initialCacheRef = useRef(readMyBookingsCache());
     const [bookings, setBookings] = useState(() => initialCacheRef.current?.data || []);
@@ -588,11 +609,12 @@ const MyBookings = () => {
                 isBankTransferBooking(bk)
             ) {
                 const remSec = getRemainingPaymentSeconds(bk, fetchedAtMs, nowMs);
-                if (remSec <= 0 && !autoCancelledIdsRef.current.has(`tour_${bk.booking_id}`)) {
-                    autoCancelledIdsRef.current.add(`tour_${bk.booking_id}`);
-                    // Cập nhật ngay trên giao diện sang trạng thái Đã hủy
-                    setBookings((prev) =>
-                        prev.map((item) =>
+                const alertKey = `tour_${bk.booking_id}`;
+                if (remSec <= 0 && !autoCancelledIdsRef.current.has(alertKey)) {
+                    autoCancelledIdsRef.current.add(alertKey);
+                    // Cập nhật ngay trên giao diện sang trạng thái Đã hủy và đồng bộ lại cache
+                    setBookings((prev) => {
+                        const updated = prev.map((item) =>
                             item.booking_id === bk.booking_id
                                 ? {
                                       ...item,
@@ -600,17 +622,27 @@ const MyBookings = () => {
                                       notes: `${item.notes || ''} [Tự động hủy: Hết thời gian thanh toán chuyển khoản 10 phút]`.trim()
                                   }
                                 : item
-                        )
-                    );
+                        );
+                        try {
+                            const cacheKey = getMyBookingsCacheKey();
+                            if (cacheKey) {
+                                sessionStorage.setItem(cacheKey, JSON.stringify({ data: updated, fetchedAt: fetchedAtMs }));
+                            }
+                        } catch {}
+                        return updated;
+                    });
                     setDetailBooking((prev) =>
                         prev && !prev.isService && prev.booking_id === bk.booking_id
                             ? { ...prev, booking_status: 'Cancelled' }
                             : prev
                     );
-                    setAlertMsg({
-                        type: 'error',
-                        text: `⏱️ Đơn hàng #BKG-${String(bk.booking_id).padStart(4, '0')} (${bk.tour_name}) đã tự động hủy do hết hạn thanh toán chuyển khoản (10 phút).`
-                    });
+                    if (!getDismissedExpiredAlerts().has(alertKey)) {
+                        setAlertMsg({
+                            type: 'error',
+                            dismissKey: alertKey,
+                            text: `⏱️ Đơn hàng #BKG-${String(bk.booking_id).padStart(4, '0')} (${bk.tour_name}) đã tự động hủy do hết hạn thanh toán chuyển khoản (10 phút).`
+                        });
+                    }
 
                     // Gọi API Backend để chốt hủy đơn và hoàn trả chỗ trống
                     const token = localStorage.getItem('token');
@@ -1133,7 +1165,10 @@ const renderTimeline = (bookingStatus, paymentStatus, booking = null) => {
                         <span>{alertMsg.text}</span>
                         <button
                             type="button"
-                            onClick={() => setAlertMsg({ type: '', text: '' })}
+                            onClick={() => {
+                            if (alertMsg.dismissKey) markExpiredAlertDismissed(alertMsg.dismissKey);
+                            setAlertMsg({ type: '', text: '' });
+                        }}
                             aria-label="Đóng thông báo"
                             style={{
                                 border: 'none',
