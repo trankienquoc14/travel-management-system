@@ -125,10 +125,6 @@ const CustomerNavbar = ({ activeTab = 'home' }) => {
                         const latest = newlyArrived[0];
                         notifyBell(latest.title, latest.content, latest.action_url || '/my-bookings');
                         newlyArrived.forEach(n => knownCustNotifIdsRef.current.add(n.notification_id));
-                    } else if (newUnread > prevCustUnreadCountRef.current && prevCustUnreadCountRef.current >= 0) {
-                        if (document.visibilityState === 'visible') {
-                            soundService.playNotificationBell();
-                        }
                     }
                 }
 

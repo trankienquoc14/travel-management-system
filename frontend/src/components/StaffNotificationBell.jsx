@@ -116,12 +116,6 @@ const StaffNotificationBell = ({ onNavigate, onNavigateToServiceRequest }) => {
 
             // Cập nhật danh sách đã biết
             newlyArrived.forEach(n => knownIdsRef.current.add(n.notification_id));
-          } else if (newUnread > prevUnreadCountRef.current && prevUnreadCountRef.current >= 0) {
-            if (document.visibilityState === 'visible') {
-              soundService.playNotificationBell();
-            }
-            setIsShaking(true);
-            setTimeout(() => setIsShaking(false), 1500);
           }
         }
 

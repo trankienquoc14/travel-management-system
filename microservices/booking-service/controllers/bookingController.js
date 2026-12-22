@@ -177,17 +177,25 @@ const autoCancelExpiredTransferBookings = async (customerId = null) => {
 
         if (exp.customer_id) {
           const orderCode = `#BKG-${String(exp.booking_id).padStart(4, '0')}`;
-          await sequelize.query(`
-            INSERT INTO notifications (user_id, title, content, type, target_role, is_read, action_url, created_at)
-            VALUES (?, ?, ?, 'BOOKING_CANCELLED_UNPAID', 'CUSTOMER', 0, '/my-bookings', NOW())
-          `, {
-            replacements: [
-              exp.customer_id,
-              `⚠️ Đơn đặt tour ${orderCode} đã bị hủy do quá hạn thanh toán`,
-              `Đơn đặt tour ${orderCode} (${exp.tour_name || 'Tour du lịch'}) đã tự động hủy do chưa hoàn tất thanh toán trong thời gian giữ chỗ 10 phút. Số chỗ tạm giữ đã được hoàn lại hệ thống.`
-            ],
-            transaction: tx
-          });
+          const [existingCancelNotif] = await sequelize.query(`
+            SELECT notification_id FROM notifications
+            WHERE user_id = ? AND type = 'BOOKING_CANCELLED_UNPAID' AND content LIKE ?
+            LIMIT 1
+          `, { replacements: [exp.customer_id, `%${orderCode}%`], transaction: tx });
+
+          if (existingCancelNotif.length === 0) {
+            await sequelize.query(`
+              INSERT INTO notifications (user_id, title, content, type, target_role, is_read, action_url, created_at)
+              VALUES (?, ?, ?, 'BOOKING_CANCELLED_UNPAID', 'CUSTOMER', 0, '/my-bookings', NOW())
+            `, {
+              replacements: [
+                exp.customer_id,
+                `⚠️ Đơn đặt tour ${orderCode} đã bị hủy do quá hạn thanh toán`,
+                `Đơn đặt tour ${orderCode} (${exp.tour_name || 'Tour du lịch'}) đã tự động hủy do chưa hoàn tất thanh toán trong thời gian giữ chỗ 10 phút. Số chỗ tạm giữ đã được hoàn lại hệ thống.`
+              ],
+              transaction: tx
+            });
+          }
         }
 
         await tx.commit();
@@ -3272,20 +3280,28 @@ exports.cancelExpiredBooking = async (req, res) => {
                     { replacements: [bookingId], transaction }
                 );
 
-                // Thông báo in-app cho khách hàng
+                // Thông báo in-app cho khách hàng (tránh tạo trùng nếu cron vừa tạo)
                 if (rows[0].customer_id) {
                     const orderCode = `#BKG-${String(bookingId).padStart(4, '0')}`;
-                    await sequelize.query(`
-                        INSERT INTO notifications (user_id, title, content, type, target_role, is_read, action_url, created_at)
-                        VALUES (?, ?, ?, 'BOOKING_CANCELLED_UNPAID', 'CUSTOMER', 0, '/my-bookings', NOW())
-                    `, {
-                        replacements: [
-                            rows[0].customer_id,
-                            `⚠️ Đơn đặt tour ${orderCode} đã bị hủy do quá hạn thanh toán`,
-                            `Đơn đặt tour ${orderCode} (${rows[0].tour_name || 'Tour du lịch'}) đã tự động hủy do chưa hoàn tất thanh toán trong thời gian giữ chỗ 10 phút. Số chỗ tạm giữ đã được hoàn lại hệ thống.`
-                        ],
-                        transaction
-                    });
+                    const [existingCancelNotif] = await sequelize.query(`
+                        SELECT notification_id FROM notifications
+                        WHERE user_id = ? AND type = 'BOOKING_CANCELLED_UNPAID' AND content LIKE ?
+                        LIMIT 1
+                    `, { replacements: [rows[0].customer_id, `%${orderCode}%`], transaction });
+
+                    if (existingCancelNotif.length === 0) {
+                        await sequelize.query(`
+                            INSERT INTO notifications (user_id, title, content, type, target_role, is_read, action_url, created_at)
+                            VALUES (?, ?, ?, 'BOOKING_CANCELLED_UNPAID', 'CUSTOMER', 0, '/my-bookings', NOW())
+                        `, {
+                            replacements: [
+                                rows[0].customer_id,
+                                `⚠️ Đơn đặt tour ${orderCode} đã bị hủy do quá hạn thanh toán`,
+                                `Đơn đặt tour ${orderCode} (${rows[0].tour_name || 'Tour du lịch'}) đã tự động hủy do chưa hoàn tất thanh toán trong thời gian giữ chỗ 10 phút. Số chỗ tạm giữ đã được hoàn lại hệ thống.`
+                            ],
+                            transaction
+                        });
+                    }
                 }
             }
 
