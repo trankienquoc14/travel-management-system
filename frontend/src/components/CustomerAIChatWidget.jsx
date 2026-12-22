@@ -96,6 +96,15 @@ const CustomerAIChatWidget = () => {
     setIsOpen(false);
   };
 
+  useEffect(() => {
+    if (isOpen && !isTyping) {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, isTyping]);
+
   const handleReset = () => {
     setMessages([]);
     sessionStorage.removeItem('travel_ai_chat_messages');
@@ -1035,7 +1044,6 @@ const CustomerAIChatWidget = () => {
                 value={inputQuestion}
                 onChange={e => setInputQuestion(e.target.value)}
                 placeholder="Hỏi về tour du lịch, giá vé, lịch trình, chính sách..."
-                disabled={isTyping}
                 style={{
                   flex: 1,
                   border: 'none',
